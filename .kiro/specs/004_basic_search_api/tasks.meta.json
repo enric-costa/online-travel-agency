@@ -1,0 +1,596 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `SearchResponse`, `OfferDto`, `PriceDto`, `SegmentDto` and `ProviderStatusDto` in `com.ota.infrastructure.web`, with `SearchResponse.from(AggregatedResult)`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225205
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008229908
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008258475
+      }
+    ],
+    "1.2 Write property test for the mapping": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225259
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008262766
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008305825
+      }
+    ],
+    "1.3 Write property test for JSON rendering of times and prices": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225285
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008265250
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008306500
+      }
+    ],
+    "2.1 Create `ParameterError`, `InvalidSearchRequestException` and `SearchRequestParser` in `com.ota.infrastructure.web`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225315
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008232024
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008258979
+      }
+    ],
+    "2.2 Write unit tests for the parser": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225340
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008267310
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008307209
+      }
+    ],
+    "3.1 Create `ItinerariesController` in `com.ota.infrastructure.web`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225365
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008269702
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008307681
+      }
+    ],
+    "3.2 Create `ItinerariesExceptionHandler` (`@RestControllerAdvice(assignableTypes = ItinerariesController.class)`)": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225399
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008272421
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008308350
+      }
+    ],
+    "3.3 Write property test for request forwarding and normalisation": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225436
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008311948
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008388895
+      }
+    ],
+    "3.4 Write property test for invalid requests": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225466
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008314384
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008389538
+      }
+    ],
+    "3.5 Write property test for error safety": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225494
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008316442
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008390263
+      }
+    ],
+    "3.6 Write controller example tests with a stubbed `SearchFlights`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225523
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008318832
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008390725
+      }
+    ],
+    "3.7 Add the architecture and wiring tests": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225549
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008320900
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008391404
+      }
+    ],
+    "4. Checkpoint: unit, property and architecture tests": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225574
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008395864
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008484787
+      }
+    ],
+    "5.1 Write an end-to-end test that calls the running backend for a known route": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225599
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008487962
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008526273
+      }
+    ],
+    "6.1 Write `docs/adr/0005-api-error-format.md` from the ADR template and add it to the ADR index": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225624
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008530453
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008595259
+      }
+    ],
+    "6.2 Add the API section to `SOLUTION.md`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225649
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008532592
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008595883
+      }
+    ],
+    "6.3 Review specs 000 to 003 and create the \"Assumptions and trade-offs\" section in `SOLUTION.md`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225674
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008600918
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008656449
+      }
+    ],
+    "6.4 Update `ROADMAP.md`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225699
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008534230
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008596493
+      }
+    ],
+    "6.5 Add the spec 004 entry to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225725
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008660103
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008675817
+      }
+    ],
+    "7. Final checkpoint: full verification": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008225750
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008680040
+      },
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008870214
+      }
+    ],
+    "1. Add the response DTOs and the mapper": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008306543
+      }
+    ],
+    "2. Add request parsing and validation": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008307238
+      }
+    ],
+    "3. Add the controller and the error handling": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008391445
+      }
+    ],
+    "5. End-to-end test against the compose stack": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008526317
+      }
+    ],
+    "6. Documentation and assumptions register": [
+      {
+        "executionId": "0abf30bb-0754-4afb-8cb7-5b6a45bb96eb",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797008675862
+      }
+    ],
+    "8.1 Change the mock `Money` to `long amountInCents` and a currency, and update `CatalogueGenerator`": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678680
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009684212
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009714912
+      }
+    ],
+    "8.2 Change the three writers": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678728
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009719826
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009803274
+      }
+    ],
+    "8.3 Update the existing mock tests and write the writer property test": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678753
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009810165
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010276992
+      }
+    ],
+    "9.1 Change the backend domain `Money` to `long amountInCents` and a currency": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678783
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009686578
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009715429
+      }
+    ],
+    "9.2 Update the three adapters": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678821
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009722592
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009803669
+      }
+    ],
+    "9.3 Update `PriceDto` to `long amountInCents` and the API mapping": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678843
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009724765
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009802893
+      }
+    ],
+    "9.4 Update the existing backend tests and write the adapter property test": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678869
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009813791
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010278028
+      }
+    ],
+    "9.5 Update the response tests of this spec": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678895
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009816846
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010278159
+      }
+    ],
+    "10. Checkpoint: both modules": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678917
+      },
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010281309
+      }
+    ],
+    "11.1 Extend `LiveItinerariesApiTest` and the live adapter tests": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678942
+      }
+    ],
+    "12.1 Update `SOLUTION.md`": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678967
+      }
+    ],
+    "12.2 Add the cents entries to the Assumptions and trade-offs section of `SOLUTION.md`": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009678989
+      }
+    ],
+    "12.3 Write `docs/adr/0006-money-as-integer-cents.md` and add it to the ADR index": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009679011
+      }
+    ],
+    "12.4 Update `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009679052
+      }
+    ],
+    "13. Final checkpoint: full verification": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797009679087
+      }
+    ],
+    "8. Change Money to integer cents in the mock module": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010277031
+      }
+    ],
+    "9. Change Money to integer cents in the backend": [
+      {
+        "executionId": "4c4ea220-6a02-41ce-8c02-a01eec3698ac",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010278186
+      }
+    ],
+    "8. Restore the BigDecimal price representation and verify": [
+      {
+        "executionId": "7afb0fe2-9949-4f5b-918b-b4c8dd4eb2d7",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010500157
+      },
+      {
+        "executionId": "7afb0fe2-9949-4f5b-918b-b4c8dd4eb2d7",
+        "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
+        "timestamp": 1797010645743
+      }
+    ]
+  }
+}

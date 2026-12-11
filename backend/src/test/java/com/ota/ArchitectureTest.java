@@ -6,10 +6,12 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 @AnalyzeClasses(packages = "com.ota", importOptions = ImportOption.DoNotIncludeTests.class)
@@ -47,6 +49,13 @@ class ArchitectureTest {
                     .orShould().dependOnClassesThat().resideInAnyPackage(
                             "org.springframework.web.client..",
                             "org.springframework.web.service..");
+
+    // The web adapter exposes its own DTOs; domain types are mapped internally.
+    @ArchTest
+    static final ArchRule webPublicMethodsDoNotReturnDomainTypes =
+            methods().that().arePublic()
+                    .and().areDeclaredInClassesThat().resideInAPackage("com.ota.infrastructure.web..")
+                    .should().notHaveRawReturnType(resideInAPackage("com.ota.domain.."));
 
     // Guards against the domain package being deleted or renamed. The package is
     // documented by package-info.java, which javac does not compile to a class
