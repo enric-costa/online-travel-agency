@@ -11,10 +11,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.SplittableRandom;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -30,7 +28,6 @@ import java.util.stream.Stream;
 public final class CatalogueGenerator {
 
     private static final String CURRENCY = "EUR";
-    private static final int MINUTES_PER_DAY = 24 * 60;
 
     private static final List<String> AIRPORT_CODES = List.of(
             "MAD", "BCN", "LHR", "CDG", "AMS", "FRA", "FCO", "LIS", "DUB", "ZRH", "VIE", "CPH");
@@ -43,19 +40,12 @@ public final class CatalogueGenerator {
     private static final int MIN_AIRPORTS = 5;
     private static final int MAX_AIRPORTS = 10;
     private static final int MIN_CARRIERS = 4;
-    // Direct flights plus the few shifted copies and defect segments stay below 999.
-    private static final int MIN_DIRECT_FLIGHTS = 200;
-    private static final int MAX_DIRECT_FLIGHTS = 600;
-    private static final int MIN_CONNECTIONS = 60;
-    private static final int MAX_CONNECTIONS = 150;
-    private static final int INVALID_PER_DEFECT = 2;
     private static final int FIRST_FLIGHT_NUMBER = 1000;
     // From this daily count upwards the sized path includes every kind of itinerary.
     private static final int MIN_COVERAGE_COUNT = 10;
 
     private static final int MIN_LAYOVER = 45;
     private static final int MAX_LAYOVER = 6 * 60;
-    private static final int MAX_DAY_OFFSET = 1;
     private static final DateTimeFormatter DAY_ID = DateTimeFormatter.BASIC_ISO_DATE;
 
     private static final List<Defect> DEFECTS = List.of(
@@ -65,8 +55,6 @@ public final class CatalogueGenerator {
 
     /** A scheduled flight with the base price (in cents) that provider prices derive from. */
     private record Flight(Segment segment, int baseCents) {}
-
-    private record Candidate(Flight first, Segment second) {}
 
     private record Draft(List<Segment> segments, int baseCents, Defect defect) {}
 
@@ -88,28 +76,10 @@ public final class CatalogueGenerator {
     }
 
     /**
-     * Generates the catalogue for the seed and window. The same seed and window always give an
-     * equal catalogue, and a date gives the same itineraries in any window that contains it.
-     */
-    public static FlightCatalogue generate(long seed, CatalogueWindow window) {
-        return generate(seed, window, CatalogueGenerator::buildDay);
-    }
-
-    /**
      * Generates a catalogue whose every day holds a number of itineraries inside the volume's
      * range. Depends only on the seed, the date and the volume, never on the window's extent.
      */
     public static FlightCatalogue generate(long seed, CatalogueWindow window, DailyVolume volume) {
-        return generate(seed, window,
-                (generator, airports, carriers) -> generator.buildSizedDay(airports, carriers, volume));
-    }
-
-    @FunctionalInterface
-    private interface DayBuilder {
-        List<CatalogueItinerary> build(CatalogueGenerator generator, List<String> airports, List<Carrier> carriers);
-    }
-
-    private static FlightCatalogue generate(long seed, CatalogueWindow window, DayBuilder dayBuilder) {
         SplittableRandom shared = new SplittableRandom(seed);
         List<String> airports = List.copyOf(shuffled(shared, AIRPORT_CODES).subList(0,
                 MIN_AIRPORTS + shared.nextInt(MAX_AIRPORTS - MIN_AIRPORTS + 1)));
@@ -117,9 +87,8 @@ public final class CatalogueGenerator {
                 MIN_CARRIERS + shared.nextInt(CARRIERS.size() - MIN_CARRIERS + 1)));
 
         List<CatalogueItinerary> itineraries = window.dates().stream()
-                .map(date -> dayBuilder.build(
-                        new CatalogueGenerator(new SplittableRandom(mix(seed, date.toEpochDay())), date),
-                        airports, carriers))
+                .map(date -> new CatalogueGenerator(new SplittableRandom(mix(seed, date.toEpochDay())), date)
+                        .buildDay(airports, carriers, volume))
                 .flatMap(List::stream)
                 .toList();
         return new FlightCatalogue(window, airports, itineraries);
@@ -136,28 +105,11 @@ public final class CatalogueGenerator {
         return z ^ (z >>> 31);
     }
 
-    private List<CatalogueItinerary> buildDay(List<String> airports, List<Carrier> carriers) {
-        List<Flight> flights = directFlights(airports, carriers);
-
-        List<Draft> directs = flights.stream()
-                .map(flight -> new Draft(List.of(flight.segment()), flight.baseCents(), Defect.NONE))
-                .toList();
-        List<Draft> connections = validConnections(flights);
-        List<Draft> invalid = invalidItineraries(flights, airports, carriers);
-
-        return Stream.of(
-                        assignProviders(directs, true),
-                        assignProviders(connections, true),
-                        assignProviders(invalid, false))
-                .flatMap(List::stream)
-                .toList();
-    }
-
     /**
      * Builds a day with a drawn count of itineraries. Connections are made by extending a direct
      * flight with a new second leg, so no pair search is needed and the cost is linear in the count.
      */
-    private List<CatalogueItinerary> buildSizedDay(List<String> airports, List<Carrier> carriers, DailyVolume volume) {
+    private List<CatalogueItinerary> buildDay(List<String> airports, List<Carrier> carriers, DailyVolume volume) {
         int count = volume.min() + random.nextInt(volume.max() - volume.min() + 1);
         int invalidCount = count < MIN_COVERAGE_COUNT ? 0 : DEFECTS.size();
         int connectingCount = count < MIN_COVERAGE_COUNT ? 0 : Math.max(2, count / 5);
@@ -173,7 +125,7 @@ public final class CatalogueGenerator {
         }
         List<Draft> invalid = invalidCount == 0
                 ? List.of()
-                : invalidItineraries(flights, airports, carriers, 1);
+                : invalidItineraries(flights, airports, carriers);
 
         return Stream.of(
                         assignProviders(directs, true),
@@ -197,11 +149,6 @@ public final class CatalogueGenerator {
         return new Draft(List.of(firstSegment, second), baseCents, Defect.NONE);
     }
 
-    private List<Flight> directFlights(List<String> airports, List<Carrier> carriers) {
-        int count = MIN_DIRECT_FLIGHTS + random.nextInt(MAX_DIRECT_FLIGHTS - MIN_DIRECT_FLIGHTS + 1);
-        return directFlights(count, airports, carriers);
-    }
-
     private List<Flight> directFlights(int count, List<String> airports, List<Carrier> carriers) {
         List<Flight> flights = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -216,71 +163,11 @@ public final class CatalogueGenerator {
         return flights;
     }
 
-    /** Pairs flights through a hub where some day offset gives a layover in the valid range. */
-    private List<Draft> validConnections(List<Flight> flights) {
-        List<Candidate> candidates = new ArrayList<>();
-        for (Flight first : flights) {
-            for (Flight second : flights) {
-                if (!first.segment().destination().equals(second.segment().origin())
-                        || second.segment().destination().equals(first.segment().origin())) {
-                    continue;
-                }
-                connectingCopy(first.segment(), second.segment())
-                        .ifPresent(shifted -> candidates.add(new Candidate(first, shifted)));
-            }
-        }
-        // The candidate pool is far larger than the maximum, so the draw below always completes.
-        int wanted = Math.min(candidates.size(),
-                MIN_CONNECTIONS + random.nextInt(MAX_CONNECTIONS - MIN_CONNECTIONS + 1));
-        Set<Integer> chosen = new LinkedHashSet<>();
-        while (chosen.size() < wanted) {
-            chosen.add(random.nextInt(candidates.size()));
-        }
-        return chosen.stream()
-                .map(candidates::get)
-                .map(c -> {
-                    Flight secondFlight = flightFor(flights, c.second());
-                    int baseCents = (c.first().baseCents() + secondFlight.baseCents()) * 90 / 100;
-                    return new Draft(List.of(c.first().segment(), c.second()), baseCents, Defect.NONE);
-                })
-                .toList();
-    }
-
-    /** The second flight moved to the day offset that gives a valid layover, if there is one. */
-    private Optional<Segment> connectingCopy(Segment first, Segment second) {
-        int arrival = arrivalMinutes(first);
-        int secondTimeOfDay = departureMinutes(second);
-        return IntStream.rangeClosed(0, MAX_DAY_OFFSET)
-                .filter(day -> {
-                    int layover = secondTimeOfDay + day * MINUTES_PER_DAY - arrival;
-                    return layover >= MIN_LAYOVER && layover <= MAX_LAYOVER;
-                })
-                .boxed()
-                .findFirst()
-                .map(day -> new Segment(second.carrierCode(), second.carrierName(),
-                        second.flightNumber(), second.origin(), second.destination(),
-                        second.departure().plus(Duration.ofDays(day)),
-                        second.arrival().plus(Duration.ofDays(day))));
-    }
-
-    private static Flight flightFor(List<Flight> flights, Segment shifted) {
-        return flights.stream()
-                .filter(flight -> flight.segment().flightNumber().equals(shifted.flightNumber()))
-                .findFirst()
-                .orElseThrow();
-    }
-
+    /** One invalid itinerary per defect kind. */
     private List<Draft> invalidItineraries(List<Flight> flights, List<String> airports, List<Carrier> carriers) {
-        return invalidItineraries(flights, airports, carriers, INVALID_PER_DEFECT);
-    }
-
-    private List<Draft> invalidItineraries(List<Flight> flights, List<String> airports, List<Carrier> carriers,
-                                           int perDefect) {
         List<Draft> drafts = new ArrayList<>();
         for (Defect defect : DEFECTS) {
-            for (int i = 0; i < perDefect; i++) {
-                drafts.add(invalidItinerary(defect, flights, airports, carriers));
-            }
+            drafts.add(invalidItinerary(defect, flights, airports, carriers));
         }
         return drafts;
     }
@@ -394,10 +281,6 @@ public final class CatalogueGenerator {
             copy.set(j, swap);
         }
         return copy;
-    }
-
-    private int departureMinutes(Segment segment) {
-        return (int) Duration.between(dayZero, segment.departure()).toMinutes();
     }
 
     private int arrivalMinutes(Segment segment) {

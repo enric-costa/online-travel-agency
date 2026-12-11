@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ota.mock.domain.CatalogueGenerator;
 import com.ota.mock.domain.CatalogueItinerary;
 import com.ota.mock.domain.CatalogueWindow;
+import com.ota.mock.domain.DailyVolume;
 import com.ota.mock.domain.FlightCatalogue;
 import com.ota.mock.domain.FlightSearch;
 import com.ota.mock.domain.ProviderId;
@@ -173,6 +174,7 @@ abstract class AbstractProviderEndpointTest {
         CatalogueItinerary itinerary = catalogue().itineraries().stream()
                 .filter(candidate -> candidate.priceByProvider().containsKey(provider()))
                 .filter(candidate -> !candidate.segments().isEmpty())
+                .filter(candidate -> candidate.departureDate().equals(DATE))
                 .findFirst()
                 .orElseThrow();
         return new SearchCriteria(Optional.of(itinerary.segments().getFirst().origin()),
@@ -180,6 +182,7 @@ abstract class AbstractProviderEndpointTest {
     }
 
     private static FlightCatalogue catalogue() {
-        return CatalogueGenerator.generate(SEED, new CatalogueWindow(LocalDate.of(2026, 1, 1), 7));
+        return CatalogueGenerator.generate(SEED, new CatalogueWindow(LocalDate.of(2026, 1, 1), 7),
+                new DailyVolume(10, 20));
     }
 }

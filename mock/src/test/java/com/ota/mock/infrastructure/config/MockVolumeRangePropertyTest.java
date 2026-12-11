@@ -63,7 +63,7 @@ class MockVolumeRangePropertyTest {
         if (wellFormed) {
             assertThat(MockConfiguration.parseVolume(Integer.toString(c.min()), Integer.toString(c.max())))
                     .as(context)
-                    .contains(new DailyVolume(c.min(), c.max()));
+                    .isEqualTo(new DailyVolume(c.min(), c.max()));
             return;
         }
 

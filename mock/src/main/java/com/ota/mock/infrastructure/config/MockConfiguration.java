@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -64,9 +63,8 @@ public class MockConfiguration {
     FlightCatalogue flightCatalogue(MockProperties properties) {
         long seed = parseSeed(properties.seed());
         CatalogueWindow window = new CatalogueWindow(parseStartDate(properties.startDate()), parseDays(properties.days()));
-        return parseVolume(properties.minItinerariesPerDay(), properties.maxItinerariesPerDay())
-                .map(volume -> CatalogueGenerator.generate(seed, window, volume))
-                .orElseGet(() -> CatalogueGenerator.generate(seed, window));
+        DailyVolume volume = parseVolume(properties.minItinerariesPerDay(), properties.maxItinerariesPerDay());
+        return CatalogueGenerator.generate(seed, window, volume);
     }
 
     @Bean
@@ -137,15 +135,15 @@ public class MockConfiguration {
                         + CatalogueWindow.MAX_DAYS + " but was '" + value + "'");
     }
 
-    static Optional<DailyVolume> parseVolume(String min, String max) {
+    static DailyVolume parseVolume(String min, String max) {
         if (isBlank(min) && isBlank(max)) {
-            return Optional.empty();
+            throw new IllegalStateException(MIN_VAR + " and " + MAX_VAR + " are required");
         }
         if (isBlank(max)) {
-            throw new IllegalStateException(MAX_VAR + " is required when " + MIN_VAR + " is set");
+            throw new IllegalStateException(MAX_VAR + " is required");
         }
         if (isBlank(min)) {
-            throw new IllegalStateException(MIN_VAR + " is required when " + MAX_VAR + " is set");
+            throw new IllegalStateException(MIN_VAR + " is required");
         }
         int minCount = parseCount(MIN_VAR, min);
         int maxCount = parseCount(MAX_VAR, max);
@@ -160,7 +158,7 @@ public class MockConfiguration {
             throw new IllegalStateException(MAX_VAR + " must not exceed " + DailyVolume.MAX_COUNT
                     + " but was '" + max + "'");
         }
-        return Optional.of(new DailyVolume(minCount, maxCount));
+        return new DailyVolume(minCount, maxCount);
     }
 
     private static int parseCount(String variable, String value) {

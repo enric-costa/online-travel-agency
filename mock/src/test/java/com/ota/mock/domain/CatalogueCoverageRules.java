@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The spec 001 coverage rules for one Catalogue Day, shared by the legacy and the sized coverage tests. */
+/** The spec 001 coverage rules for one Catalogue Day, shared by the coverage tests. */
 final class CatalogueCoverageRules {
 
     private static final int PROVIDER_COUNT = ProviderId.values().length;

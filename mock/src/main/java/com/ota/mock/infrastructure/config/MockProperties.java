@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Raw provider settings bound from {@code MOCK_PROVIDER_ID}, {@code MOCK_FORMAT}, {@code MOCK_SEED},
  * {@code MOCK_START_DATE}, {@code MOCK_DAYS}, {@code MOCK_MIN_ITINERARIES_PER_DAY} and
- * {@code MOCK_MAX_ITINERARIES_PER_DAY}. The two volume settings are optional and only valid together.
+ * {@code MOCK_MAX_ITINERARIES_PER_DAY}. The two volume settings are mandatory.
  * Values are kept as text; {@link MockConfiguration} validates them so startup fails with a clear message.
  */
 @ConfigurationProperties("mock")

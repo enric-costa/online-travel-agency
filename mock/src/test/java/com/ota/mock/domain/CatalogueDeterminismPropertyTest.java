@@ -11,6 +11,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class CatalogueDeterminismPropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final long MASTER_SEED = 20240601L;
     private static final int RANDOM_CASES = 120;
 
@@ -40,8 +42,8 @@ class CatalogueDeterminismPropertyTest {
     @ParameterizedTest(name = "Feature: 001_mock_provider_service, Property 1: Catalogue generation is deterministic [{0}]")
     @MethodSource("cases")
     void generatingTwiceWithTheSameSeedAndWindowGivesEqualCatalogues(Case c) {
-        FlightCatalogue first = CatalogueGenerator.generate(c.seed(), c.window());
-        FlightCatalogue second = CatalogueGenerator.generate(c.seed(), c.window());
+        FlightCatalogue first = CatalogueGenerator.generate(c.seed(), c.window(), VOLUME);
+        FlightCatalogue second = CatalogueGenerator.generate(c.seed(), c.window(), VOLUME);
 
         assertThat(second)
                 .as("catalogue generated twice from %s must be equal", c)

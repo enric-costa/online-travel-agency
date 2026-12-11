@@ -8,7 +8,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 
 /** Search endpoint scenarios for the ALPHA provider, which serves JSON. */
-@SpringBootTest(properties = {"mock.provider-id=ALPHA", "mock.format=JSON", "mock.seed=42"})
+@SpringBootTest(properties = {"mock.provider-id=ALPHA", "mock.format=JSON", "mock.seed=42",
+        "mock.min-itineraries-per-day=10", "mock.max-itineraries-per-day=20"})
 @AutoConfigureMockMvc
 class JSONEndpointTest extends AbstractProviderEndpointTest {
 

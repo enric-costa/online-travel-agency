@@ -392,6 +392,97 @@
         "chatSessionId": "sess_bfed852c-5729-4c51-8269-029c219d0af8",
         "timestamp": 1797012488971
       }
+    ],
+    "8.1 Make `parseVolume` strict": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015257373
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015367603
+      }
+    ],
+    "8.2 Write property test for mandatory settings": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015371344
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015436570
+      }
+    ],
+    "8.3 Remove the legacy generation path from `CatalogueGenerator`": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015441902
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015491464
+      }
+    ],
+    "8.4 Remove or convert the tests that depend on the legacy path": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015497201
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015582856
+      }
+    ],
+    "8.5 Align compose, README and live-test routes with the generated catalogue": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015589744
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015682635
+      }
+    ],
+    "8.6 Update the documentation": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015689398
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015839504
+      }
+    ],
+    "8.7 Verify": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015691672
+      },
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015839703
+      }
+    ],
+    "8. Amendment: make the settings mandatory and remove the legacy path": [
+      {
+        "executionId": "1f2c780b-10f6-4ff1-b7b1-01ea3106b6fb",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797015839727
+      }
     ]
   }
 }

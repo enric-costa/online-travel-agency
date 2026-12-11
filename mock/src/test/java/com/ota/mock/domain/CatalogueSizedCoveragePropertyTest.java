@@ -13,8 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * Feature: 005_configurable_mock_volume, Property 3: Coverage from ten itineraries upwards.
  *
  * <p>For any seed, window and {@link DailyVolume} with {@code min >= 10}, every Catalogue Day
- * satisfies the spec 001 coverage rules, checked by the same {@link CatalogueCoverageRules} as the
- * legacy coverage test.
+ * satisfies the spec 001 coverage rules, checked by {@link CatalogueCoverageRules}.
  *
  * <p>Validates: Requirements 2.6
  */

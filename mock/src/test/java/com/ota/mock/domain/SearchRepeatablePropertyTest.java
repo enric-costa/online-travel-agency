@@ -13,6 +13,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class SearchRepeatablePropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final CatalogueWindow WINDOW = new CatalogueWindow(LocalDate.of(2026, 1, 1), 3);
 
     private static final long MASTER_SEED = 20240607L;
@@ -35,8 +37,8 @@ class SearchRepeatablePropertyTest {
         // Two catalogues generated independently from the same seed, each with its own search instance.
         SplittableRandom random = new SplittableRandom(seed);
         CatalogueWindow window = new CatalogueWindow(WINDOW.startDate(), 1 + random.nextInt(3));
-        FlightCatalogue firstCatalogue = CatalogueGenerator.generate(seed, window);
-        FlightCatalogue secondCatalogue = CatalogueGenerator.generate(seed, window);
+        FlightCatalogue firstCatalogue = CatalogueGenerator.generate(seed, window, VOLUME);
+        FlightCatalogue secondCatalogue = CatalogueGenerator.generate(seed, window, VOLUME);
         FlightSearch firstSearch = new FlightSearch(firstCatalogue);
         FlightSearch secondSearch = new FlightSearch(secondCatalogue);
 

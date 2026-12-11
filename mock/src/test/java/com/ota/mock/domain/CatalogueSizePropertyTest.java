@@ -9,14 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Property 2: for any seed and window, 5 to 10 airports and 200 to 999 flights on every Catalogue Day. */
+/** Property 2: for any seed, window and volume, the catalogue has 5 to 10 airports. */
 class CatalogueSizePropertyTest {
 
     private static final int CASES = 200;
     private static final int MIN_AIRPORTS = 5;
     private static final int MAX_AIRPORTS = 10;
-    private static final int MIN_FLIGHTS = 200;
-    private static final int MAX_FLIGHTS = 999;
 
     /** A seed and a Catalogue Window of 1 to 3 days; the string form is used in test names and messages. */
     record Case(long seed, CatalogueWindow window) {
@@ -40,23 +38,16 @@ class CatalogueSizePropertyTest {
     }
 
     /**
-     * Feature: 001_mock_provider_service, Property 2: Catalogue size bounds
+     * Feature: 001_mock_provider_service, Property 2: Airport count bounds
      * <p><b>Validates: Requirements 3.1</b>
      */
-    @ParameterizedTest(name = "Feature: 001_mock_provider_service, Property 2: Catalogue size bounds [{0}]")
+    @ParameterizedTest(name = "Feature: 001_mock_provider_service, Property 2: Airport count bounds [{0}]")
     @MethodSource("cases")
     void catalogueSizeIsWithinBounds(Case c) {
-        FlightCatalogue catalogue = CatalogueGenerator.generate(c.seed(), c.window());
+        FlightCatalogue catalogue = CatalogueGenerator.generate(c.seed(), c.window(), new DailyVolume(1, 50));
 
         int airports = catalogue.airports().size();
         assertTrue(airports >= MIN_AIRPORTS && airports <= MAX_AIRPORTS,
                 c + ": airport count " + airports + " not in [" + MIN_AIRPORTS + ", " + MAX_AIRPORTS + "]");
-
-        c.window().dates().forEach(day -> {
-            int flights = catalogue.flightCountOn(day);
-            assertTrue(flights >= MIN_FLIGHTS && flights <= MAX_FLIGHTS,
-                    c + ", day=" + day + ": flight count " + flights + " not in ["
-                            + MIN_FLIGHTS + ", " + MAX_FLIGHTS + "]");
-        });
     }
 }

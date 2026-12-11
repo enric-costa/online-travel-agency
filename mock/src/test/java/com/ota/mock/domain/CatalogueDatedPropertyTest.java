@@ -17,6 +17,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** Property 13: the catalogue is dated, not a repeated schedule. */
 class CatalogueDatedPropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final int CASES = 200;
 
     /** A flight identity that ignores the date: flight numbers recur across days by design. */
@@ -56,7 +58,7 @@ class CatalogueDatedPropertyTest {
     @MethodSource("cases")
     void catalogueIsDatedAndDaysDiffer(Case testCase) {
         CatalogueWindow window = testCase.window();
-        FlightCatalogue catalogue = CatalogueGenerator.generate(testCase.seed(), window);
+        FlightCatalogue catalogue = CatalogueGenerator.generate(testCase.seed(), window, VOLUME);
 
         catalogue.itineraries().forEach(itinerary -> assertTrue(
                 window.contains(itinerary.departureDate()),

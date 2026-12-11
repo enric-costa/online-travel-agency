@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
  */
 class LiveSearchFlightsTest {
 
-    private static final FlightSearch SEARCH = new FlightSearch("ZRH", "DUB", LocalDate.of(2026, 1, 1));
+    private static final FlightSearch SEARCH = new FlightSearch("LIS", "FCO", LocalDate.of(2026, 1, 1));
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
 
     private static String url(String variable, String fallback) {

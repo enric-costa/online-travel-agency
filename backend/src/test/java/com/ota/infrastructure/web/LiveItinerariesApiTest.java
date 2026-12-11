@@ -74,7 +74,7 @@ class LiveItinerariesApiTest {
 
     @Test
     void knownRouteReturnsOffersFromAllThreeProvidersWithSuccess() throws Exception {
-        HttpResponse<String> response = get(backendUrl(), "origin=ZRH&destination=DUB&date=2026-01-01");
+        HttpResponse<String> response = get(backendUrl(), "origin=LIS&destination=FCO&date=2026-01-01");
 
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = JSON.readTree(response.body());

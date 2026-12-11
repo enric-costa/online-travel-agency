@@ -121,38 +121,45 @@ class MockConfigurationTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"  "})
-    void unsetVolumeYieldsEmpty(String blank) {
-        assertThat(MockConfiguration.parseVolume(blank, blank)).isEmpty();
-        assertThat(MockConfiguration.parseVolume(null, "")).isEmpty();
+    void bothMissingNamesBothVariables(String blank) {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume(blank, blank))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageContaining(MAX_VAR);
+        assertThatThrownBy(() -> MockConfiguration.parseVolume(null, ""))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageContaining(MAX_VAR);
     }
 
     @Test
     void bothSetYieldsDailyVolume() {
-        assertThat(MockConfiguration.parseVolume("5", "10")).contains(new DailyVolume(5, 10));
+        assertThat(MockConfiguration.parseVolume("5", "10")).isEqualTo(new DailyVolume(5, 10));
     }
 
     @Test
     void paddedValuesAreTrimmed() {
-        assertThat(MockConfiguration.parseVolume(" 5 ", "\t10\n")).contains(new DailyVolume(5, 10));
+        assertThat(MockConfiguration.parseVolume(" 5 ", "\t10\n")).isEqualTo(new DailyVolume(5, 10));
     }
 
     @Test
-    void onlyMinSetNamesMissingMax() {
+    void onlyMinSetNamesOnlyMissingMax() {
         assertThatThrownBy(() -> MockConfiguration.parseVolume("5", null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(MAX_VAR)
-                .hasMessageContaining(MIN_VAR);
+                .hasMessageNotContaining(MIN_VAR);
         assertThatThrownBy(() -> MockConfiguration.parseVolume("5", " "))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageStartingWith(MAX_VAR);
+                .hasMessageContaining(MAX_VAR)
+                .hasMessageNotContaining(MIN_VAR);
     }
 
     @Test
-    void onlyMaxSetNamesMissingMin() {
+    void onlyMaxSetNamesOnlyMissingMin() {
         assertThatThrownBy(() -> MockConfiguration.parseVolume("", "10"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageStartingWith(MIN_VAR)
-                .hasMessageContaining(MAX_VAR);
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageNotContaining(MAX_VAR);
     }
 
     @Test
@@ -193,7 +200,7 @@ class MockConfigurationTest {
 
     @Test
     void maxAtCapIsAccepted() {
-        assertThat(MockConfiguration.parseVolume("1", "1000000")).contains(new DailyVolume(1, 1_000_000));
+        assertThat(MockConfiguration.parseVolume("1", "1000000")).isEqualTo(new DailyVolume(1, 1_000_000));
     }
 
     @Test

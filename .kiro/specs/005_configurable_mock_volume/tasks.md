@@ -2,7 +2,7 @@
 
 ## Overview
 
-Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the mock provider. Both settings feed a `DailyVolume` value and a second, sized generation path in `CatalogueGenerator`. When the settings are unset, the legacy path runs unchanged. All changes are in the `mock` module, plus documentation; the backend is not changed. Language: Java 25, Maven, Spring Boot, JUnit 5. Property tests follow the project convention of a seeded `@ParameterizedTest` with 150 seeds, titled `Feature: 005_configurable_mock_volume, Property N: ...`.
+Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the mock provider. Both settings are mandatory and feed a `DailyVolume` value and a single sized generation path in `CatalogueGenerator`. Tasks 1 to 7 were delivered with an optional legacy path; the amendment in task 8 makes the settings mandatory and removes the legacy path. All changes are in the `mock` module, plus compose checks and documentation; the backend is not changed. Language: Java 25, Maven, Spring Boot, JUnit 5. Property tests follow the project convention of a seeded `@ParameterizedTest` with 150 seeds, titled `Feature: 005_configurable_mock_volume, Property N: ...`.
 
 ## Tasks
 
@@ -99,9 +99,44 @@ Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the moc
   - Remove the override file, run `docker compose down`, and ask the user if questions arise
   - _Requirements: 3.4, 5.1, 5.2, 5.3_
 
+- [x] 8. Amendment: make the settings mandatory and remove the legacy path
+  - [x] 8.1 Make `parseVolume` strict
+    - Change `parseVolume(min, max)` to return `DailyVolume`; blank or null for either variable fails startup naming every missing variable; the other checks and their order are unchanged
+    - The `flightCatalogue` bean passes the result to `CatalogueGenerator.generate(seed, window, volume)`; update the `MockProperties` Javadoc and the comment in `application.yml`
+    - Update `MockConfigurationTest` and the Property 7 test for the new behaviour (both missing, one missing, blank)
+    - _Requirements: 1.1, 1.2, 1.3, 6.1_
+  - [x] 8.2 Write property test for mandatory settings
+    - **Property 1: Both settings are required**
+    - Replace the legacy fingerprint property with a seeded parameterized test over null, blank and whitespace values; assert the message names every missing variable and none that is present
+    - **Validates: Requirements 1.1, 1.2, 1.3**
+  - [x] 8.3 Remove the legacy generation path from `CatalogueGenerator`
+    - Delete `generate(long, CatalogueWindow)`, `buildDay`, `validConnections`, `connectingCopy`, `flightFor`, the `Candidate` record, the `DayBuilder` interface and the legacy-only constants; inline the day builder in the remaining `generate`
+    - Keep `directFlights(count, ...)`, and keep `invalidItineraries` with one itinerary per defect kind; remove the unused imports and Javadoc references to the legacy path
+    - Output of the sized path must not change for any seed, window and volume: compare the catalogue before and after on a few seeds, windows and volumes before deleting code
+    - _Requirements: 1.2, 2.8, 3.1, 3.3, 3.5_
+  - [x] 8.4 Remove or convert the tests that depend on the legacy path
+    - Delete `LegacyCatalogueFingerprintPropertyTest` and `legacy-catalogue-fingerprints.properties`
+    - Tests that only need a catalogue (for example `SearchSharedPropertyTest`, the spec 001 coverage and endpoint tests and the format tests) call `generate(seed, window, volume)` with an explicit `DailyVolume`; tests that assert the 200 to 999 range or other legacy-only facts are deleted or rewritten to the Volume_Settings range
+    - Keep `CatalogueCoverageRules` and the sized coverage test (Property 3); Spring tests that start a mock context set both settings
+    - Add a startup example test: a context without one or both settings fails with a message naming the missing variables
+    - _Requirements: 1.2, 1.3, 2.6, 6.2, 6.3, 6.5_
+  - [x] 8.5 Align compose, README and live-test routes with the generated catalogue
+    - Confirm `docker-compose.yml` sets both variables on all three mocks with equal values (Requirement 5.1)
+    - Check that the routes used by the README examples, the backend live tests and the spec 006 M1 demo exist in the catalogue the compose values generate; fix any that do not, and record the confirmed route
+    - _Requirements: 5.1, 5.2_
+  - [x] 8.6 Update the documentation
+    - `SOLUTION.md`: the mock section ("Configurable volume" and the catalogue paragraph that still mention 200 to 999 flights and the unset behaviour), and the assumptions: replace A-31 (two paths) with a row recording that the settings are mandatory and the legacy path was removed, and adjust A-06 and A-32 accordingly
+    - `README.md`: the mock section that still states 200 to 999 flights per day and the route `ZRH` to `DUB`; document the mandatory variables
+    - `ROADMAP.md`: update the spec 005 entry (the two variables are mandatory, one generation path, startup fails when missing) and add a change-log row
+    - `docs/AI_WORKFLOW.md`: add the amendment to the spec 005 entry
+    - _Requirements: 7.1, 7.3, 7.4, 7.5_
+  - [x] 8.7 Verify
+    - Run `mvn test` in `mock` and `backend`; run `docker compose up --build -d --wait` and the backend live tests, then `docker compose down`
+    - _Requirements: 5.2, 5.3_
+
 ## Notes
 
-- Task 1 must run before any production change, because its expected hashes are taken from the current generator.
+- Task 1 pinned the legacy catalogue while two paths existed; task 8 removes that test together with the legacy path.
 - Task 3.8 is excluded from the default test run; it runs only with `-Dmock.measure=true`.
 - The backend is not changed. The wire formats and the domain model of both modules stay as they are.
 
@@ -118,7 +153,12 @@ Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the moc
     { "id": 5, "tasks": ["5"] },
     { "id": 6, "tasks": ["6.1", "6.2", "6.3"] },
     { "id": 7, "tasks": ["6.4"] },
-    { "id": 8, "tasks": ["7"] }
+    { "id": 8, "tasks": ["7"] },
+    { "id": 9, "tasks": ["8.1", "8.2"] },
+    { "id": 10, "tasks": ["8.3"] },
+    { "id": 11, "tasks": ["8.4"] },
+    { "id": 12, "tasks": ["8.5"] },
+    { "id": 13, "tasks": ["8.6", "8.7"] }
   ]
 }
 ```

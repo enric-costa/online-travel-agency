@@ -80,7 +80,7 @@ Out of scope: latency and failure simulation (spec 009), the 100k to 1M flights 
 
 #### Acceptance Criteria
 
-1. THE Catalogue Generator SHALL produce a Flight Catalogue with between 5 and 10 airports and, for each Catalogue Day, between 200 and 999 flights departing on that day.
+1. THE Catalogue Generator SHALL produce a Flight Catalogue with between 5 and 10 airports and, for each Catalogue Day, between 200 and 999 flights departing on that day. _(Superseded by spec 005: the daily count now comes from the mandatory `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, and the 200 to 999 range no longer applies.)_
 2. WHEN the Catalogue Generator runs twice with the same Seed and Catalogue Window, THE Catalogue Generator SHALL produce identical Flight Catalogues.
 3. THE Flight Catalogue SHALL contain Direct Itineraries and Connecting Itineraries.
 4. THE Flight Catalogue SHALL contain Shared Itineraries that are offered by at least two Provider Instances.

@@ -2,14 +2,14 @@
 
 ## Overview
 
-Spec 005 adds two optional settings to the mock provider, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`. When both are set, each Catalogue Day holds a number of itineraries drawn from that range. When neither is set, the generator runs today's code unchanged.
+Spec 005 adds two mandatory settings to the mock provider, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`. Each Catalogue Day holds a number of itineraries drawn from that range. A mock started without both settings fails to start.
 
 Each mock container builds its own catalogue in memory at startup. Generation is a pure function of the seed, the window and the volume settings, so three containers with the same settings hold identical catalogues and differ only in the itineraries assigned to them. Nothing is shared at runtime.
 
 Key decisions:
 
-- **Two generation paths.** Legacy generation stays byte-for-byte the same, and a new sized path is used only when the settings are present. Rewriting the legacy path on top of the sized one would change the random draw order and therefore every catalogue, every live-test route and every documented example. The cost is two code paths in one class; spec 019 can merge them when it reworks generation.
-- **Connections are built, not searched.** The sized path makes each connection by taking a generated direct flight and creating a second leg from its arrival airport with a valid layover. This always succeeds, needs no pair search, and is linear in the daily count. The legacy all-pairs search stays only in the legacy path.
+- **One generation path.** The settings are mandatory, so the spec 001 generation (200 to 999 flights per day, all-pairs connection search) is removed together with its `buildDay`, `validConnections`, `connectingCopy` and `flightFor` code. The random draw order of the sized path is unchanged, so catalogues generated with a given volume are the same as before this amendment. Catalogues of the removed path are gone, so documented routes and live-test routes that relied on them must be rechecked against the compose volume.
+- **Connections are built, not searched.** The sized path makes each connection by taking a generated direct flight and creating a second leg from its arrival airport with a valid layover. This always succeeds, needs no pair search, and is linear in the daily count. The legacy all-pairs search is removed with the legacy path.
 - **One count, split by a fixed rule.** The day draws its count first, then splits it into invalid, connecting and direct itineraries. Small counts are all direct; from 10 upwards every kind of spec 001 is present.
 - **A domain value for the range.** `DailyVolume(min, max)` holds and validates the range in the domain, like `CatalogueWindow` does for days. The Spring configuration only parses text and names variables in error messages.
 - **Cap of 1,000,000.** It matches the assignment's upper bound. The sized path is linear, so the cap is about capacity, not algorithm. Flight numbers grow beyond four digits as needed: the backend `FlightSegment` only requires the flight number to start with the carrier code, and `GammaCsvParser` takes the first two characters as the carrier code, so longer numbers parse.
@@ -20,11 +20,9 @@ Key decisions:
 flowchart LR
   Env[MOCK_* environment] --> Props[MockProperties]
   Props --> Cfg[MockConfiguration]
-  Cfg -->|Optional DailyVolume| Gen[CatalogueGenerator.generate]
-  Gen -->|empty| Legacy[buildDay legacy path]
-  Gen -->|present| Sized[buildSizedDay]
-  Legacy --> Cat[FlightCatalogue]
-  Sized --> Cat
+  Cfg -->|DailyVolume| Gen[CatalogueGenerator.generate]
+  Gen --> Sized[buildSizedDay]
+  Sized --> Cat[FlightCatalogue]
   Cat --> Search[FlightSearch]
 ```
 
@@ -45,11 +43,10 @@ public record DailyVolume(int min, int max) {
 ### CatalogueGenerator (domain, changed)
 
 ```java
-public static FlightCatalogue generate(long seed, CatalogueWindow window);               // unchanged, legacy
-public static FlightCatalogue generate(long seed, CatalogueWindow window, DailyVolume v); // sized
+public static FlightCatalogue generate(long seed, CatalogueWindow window, DailyVolume volume);
 ```
 
-The shared step (airports and carriers from `SplittableRandom(seed)`) and the per-day stream `SplittableRandom(mix(seed, epochDay))` are the same for both paths, so day independence and determinism carry over (Requirements 3.1, 3.3). The legacy `buildDay` is not edited.
+The shared step (airports and carriers from `SplittableRandom(seed)`) and the per-day stream `SplittableRandom(mix(seed, epochDay))` give day independence and determinism (Requirements 3.1, 3.3). The legacy `generate(long, CatalogueWindow)` overload, `buildDay`, the pair search (`validConnections`, `connectingCopy`, `flightFor`), the legacy-only constants (`MIN_DIRECT_FLIGHTS`, `MAX_DIRECT_FLIGHTS`, `MIN_CONNECTIONS`, `MAX_CONNECTIONS`, `INVALID_PER_DEFECT`) and the `DayBuilder` indirection are removed. `directFlights(count, ...)` and `invalidItineraries(..., perDefect)` stay, with the per-defect count fixed at 1.
 
 `buildSizedDay(airports, carriers, volume)` runs, in this order, on the day's stream:
 
@@ -62,10 +59,10 @@ The shared step (airports and carriers from `SplittableRandom(seed)`) and the pe
    | 10 or more | 3 (one per defect kind) | `max(2, n / 5)` | the rest |
 
    For `n = 10` that is 3 invalid, 2 connecting and 5 direct. Direct is never below 5 from 10 upwards, and at least 1 below (Requirements 2.3 to 2.7).
-3. Generate `direct` flights with the existing `directFlights` logic, parameterised by count instead of drawing 200 to 600. The sized path keeps each flight's base price in the draft and never calls the legacy `flightFor` scan, which is linear per connection.
-4. Build `connecting` connections: pick a direct flight with `random.nextInt`, set the layover to 45 to 360 minutes, and create a second leg from its destination to any airport other than both the hub and the first origin. The second leg is a new segment with its own flight number. The base price follows the legacy formula `(first + second) * 90 / 100`, using a newly drawn second-leg base price.
+3. Generate `direct` flights with the existing `directFlights` logic, parameterised by count instead of drawing 200 to 600. The sized path keeps each flight's base price in the draft and has no `flightFor` scan, which was linear per connection.
+4. Build `connecting` connections: pick a direct flight with `random.nextInt`, set the layover to 45 to 360 minutes, and create a second leg from its destination to any airport other than both the hub and the first origin. The second leg is a new segment with its own flight number. The base price follows the formula `(first + second) * 90 / 100`, using a newly drawn second-leg base price.
 5. Build the invalid itineraries with the existing `invalidItinerary` method, one per defect kind.
-6. Assign providers exactly as the legacy path does: forced prefix ALL, TWO, ONE for direct and connecting, random for invalid, and the existing `pricesFor` that keeps prices distinct. With `n = 1` the only itinerary gets ALL, so the Search API returns three offers at three different prices (Requirement 3.4).
+6. Assign providers: forced prefix ALL, TWO, ONE for direct and connecting, random for invalid, and the existing `pricesFor` that keeps prices distinct. With `n = 1` the only itinerary gets ALL, so the Search API returns three offers at three different prices (Requirement 3.4).
 
 Flight numbers come from a per-day counter starting at 1000 and going upward. A day creates at most `direct + connecting + invalid` segments, which is at most `n + n / 5 + 3`. That is about 1.2 million at the cap, so numbers range from 4 to 7 digits and stay unique within the day (Requirement 4.2). Itinerary ids keep the `D<date>-I%04d` format, which widens naturally beyond 9999.
 
@@ -73,7 +70,7 @@ The cost is linear (Requirement 4.3): about 2,400 segments per day at 2000 itine
 
 ### Capacity at large values
 
-Everything for every day is held in memory in each container. A rough estimate, not measured, is 0.5 to 1 GB of heap per day at 1,000,000 itineraries. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 019. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
+Everything for every day is held in memory in each container. A rough estimate, not measured, is 0.5 to 1 GB of heap per day at 1,000,000 itineraries. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 020. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
 
 ### MockProperties and application.yml (infrastructure, changed)
 
@@ -88,38 +85,40 @@ mock:
   max-itineraries-per-day: ${MOCK_MAX_ITINERARIES_PER_DAY:}
 ```
 
+The empty default only lets the binding succeed; `MockConfiguration` then rejects a blank value, like `MOCK_PROVIDER_ID` and `MOCK_FORMAT`.
+
 ### MockConfiguration (infrastructure, changed)
 
 ```java
-static Optional<DailyVolume> parseVolume(String min, String max);
+static DailyVolume parseVolume(String min, String max);
 ```
 
 | Input | Result |
 |---|---|
-| Both blank | `Optional.empty()`; the legacy path runs |
-| One blank | startup fails: "`MOCK_MAX_ITINERARIES_PER_DAY` is required when `MOCK_MIN_ITINERARIES_PER_DAY` is set" (and the symmetric case) |
+| Both blank or null | startup fails: "`MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` are required" |
+| One blank or null | startup fails: "`<VARIABLE>` is required" naming the missing variable |
 | Not an integer after trim | startup fails naming the variable and the value |
 | `min < 1` | startup fails naming the variable and the range 1 to 1,000,000 |
 | `max < min` | startup fails naming both variables and values |
 | `max > 1,000,000` | startup fails naming the variable and the cap |
 
-The checks run in this order and the first failure is reported, matching the style of `parseDays`. The error is an `IllegalStateException`, like the other settings. The `flightCatalogue` bean calls the overload that matches the parsed value.
+The checks run in this order and the first failure is reported, matching the style of `parseDays`. The error is an `IllegalStateException`, like the other settings. The `flightCatalogue` bean passes the parsed `DailyVolume` to `CatalogueGenerator.generate`.
 
 ### Compose
 
-`docker-compose.yml` is not changed (Requirement 5.1). Documentation shows how to add the two variables to the three mock services. Using the same values on all three keeps their catalogues identical.
+`docker-compose.yml` sets `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` explicitly on the three mock services (Requirement 5.1). Using the same values on all three keeps their catalogues identical. Because compose no longer falls back to the legacy catalogue, the README route, the backend live tests and the frontend demo route must exist in the catalogue those values generate.
 
 ## Data Models
 
 There is no new data model. `DailyVolume` is a validated value. `CatalogueItinerary`, `Segment`, `Money` and the wire formats are unchanged, so the backend needs no change.
 
-Example for a single result: `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and `MOCK_MAX_ITINERARIES_PER_DAY=1` on all three mocks. Each mock then holds one direct itinerary on `MOCK_START_DATE`. Calling a mock without filters shows its route. `GET /api/itineraries` for that route and date returns three offers, one per provider.
+Example for a single result (the compose configuration): `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and `MOCK_MAX_ITINERARIES_PER_DAY=1` on all three mocks. Each mock then holds one direct itinerary on `MOCK_START_DATE`. Calling a mock without filters shows its route. `GET /api/itineraries` for that route and date returns three offers, one per provider.
 
 ## Error Handling
 
 | Situation | Behaviour |
 |---|---|
-| Invalid volume settings | Startup fails with a message naming the variable(s); the container is unhealthy and compose reports it |
+| Missing, blank or invalid volume settings | Startup fails with a message naming the variable(s); the container is unhealthy and compose reports it |
 | `DailyVolume` built with invalid values in code | `IllegalArgumentException` from the record, a programming error |
 | Valid settings | No runtime error paths are added; search behaviour is unchanged |
 
@@ -127,25 +126,26 @@ Example for a single result: `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and
 
 The project convention for property tests is used: a seeded `java.util.Random` or `SplittableRandom` drives a JUnit `@ParameterizedTest` with at least 100 cases (150 here). Each test is titled `Feature: 005_configurable_mock_volume, Property N: ...` and prints its seed. No new dependency is added.
 
-- **Characterisation first.** Before any production change, a test pins a fingerprint of the legacy catalogue for 150 seeds and several windows. The fingerprint is a SHA-256 over a canonical rendering of every itinerary: id, segments, prices and defect. It is generated by the unchanged code and stored as a test resource. After the change, the same test proves Property 1.
+- **Legacy fingerprint removed.** The characterisation test that pinned the legacy catalogue (`LegacyCatalogueFingerprintPropertyTest` and `legacy-catalogue-fingerprints.properties`) was needed only while two paths existed and is deleted with the legacy path. Tests that used the legacy `generate(seed, window)` as a convenient catalogue now pass an explicit `DailyVolume`. Tests that only describe the removed 200 to 999 range are deleted.
 - **Property tests:** Properties 1 to 7 below.
-- **Configuration example tests** (`MockConfigurationTest`): unset, both set, padded values, one missing (both directions), `abc`, `0`, `-1`, `max < min`, `1000000` accepted, `1000001` rejected naming the variable and the cap.
+- **Configuration example tests** (`MockConfigurationTest`): both missing, blank, both set, padded values, one missing (both directions), `abc`, `0`, `-1`, `max < min`, `1000000` accepted, `1000001` rejected naming the variable and the cap.
 - **Edge example:** `min = max = 1`, one day, seed 42 gives exactly one direct itinerary offered by ALPHA, BETA and GAMMA at three distinct prices.
 - **Performance example:** generation at `DailyVolume(2000, 2000)` with 31 days finishes in under 10 seconds, measured with `System.nanoTime`. The real cost is expected to be well under a second, so the bound is deliberately loose to avoid flakiness.
 - **Measurement example (on demand):** a test enabled by a system property such as `-Dmock.measure=true`, skipped otherwise, generates `DailyVolume(1_000_000, 1_000_000)` for one day and prints the duration and used heap. It has no pass or fail threshold; its numbers go to `SOLUTION.md` (Requirement 4.4).
 - **Range sampling:** Property 2 states ranges up to 1,000,000, but the test samples mostly small ranges, with a few up to 20,000, to keep the run fast.
 - **Endpoint example:** a mock started with `min = max = 1` returns exactly one itinerary without filters.
-- **Regression:** the existing mock tests run unchanged against the legacy path, and so does the backend suite. With the stack running, the live tests confirm that compose without the settings is unchanged.
+- **Startup example:** a Spring context started without one or both settings fails with a message naming the missing variables.
+- **Regression:** the remaining mock tests run against the sized path with explicit volumes, and the backend suite runs unchanged. With the stack running, the live tests confirm the compose catalogue still serves the routes they use.
 
 ## Correctness Properties
 
 A property is a statement that must hold for every valid input. Each property below is implemented by one property test.
 
-### Property 1: Unset settings keep the legacy catalogue
+### Property 1: Both settings are required
 
-*For any* sampled seed and window, the catalogue generated without volume settings SHALL have the same fingerprint as the catalogue generated by the code before this spec.
+*For any* pair where one or both values are null or blank, `parseVolume` SHALL fail with a message that names every missing variable and no variable that is present.
 
-**Validates: Requirements 1.2, 3.5**
+**Validates: Requirements 1.1, 1.2, 1.3**
 
 ### Property 2: Each day holds a count inside the range
 

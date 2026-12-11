@@ -13,6 +13,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class SearchCasePropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final CatalogueWindow WINDOW = new CatalogueWindow(LocalDate.of(2026, 1, 1), 3);
 
     private static final long MASTER_SEED = 20240605L;
@@ -33,7 +35,7 @@ class SearchCasePropertyTest {
     void anyLetterCaseOfTheAirportCodesGivesTheUpperCaseResult(long seed) {
         SplittableRandom random = new SplittableRandom(seed);
         CatalogueWindow window = new CatalogueWindow(WINDOW.startDate(), 1 + random.nextInt(3));
-        FlightCatalogue catalogue = CatalogueGenerator.generate(seed, window);
+        FlightCatalogue catalogue = CatalogueGenerator.generate(seed, window, VOLUME);
         FlightSearch search = new FlightSearch(catalogue);
 
         ProviderId provider = ProviderId.values()[random.nextInt(ProviderId.values().length)];

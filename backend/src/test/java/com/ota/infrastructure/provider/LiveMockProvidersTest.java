@@ -28,7 +28,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 @EnabledIfEnvironmentVariable(named = "LIVE_MOCKS", matches = "true")
 class LiveMockProvidersTest {
 
-    private static final FlightSearch SEARCH = new FlightSearch("ZRH", "DUB", LocalDate.of(2026, 1, 1));
+    private static final FlightSearch SEARCH = new FlightSearch("LIS", "FCO", LocalDate.of(2026, 1, 1));
 
     private static String url(String variable, String fallback) {
         return Optional.ofNullable(System.getenv(variable)).filter(v -> !v.isBlank()).orElse(fallback);

@@ -13,6 +13,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class CatalogueDayIndependencePropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final long MASTER_SEED = 20240614L;
     private static final int CASES = 120;
     private static final LocalDate EARLIEST = LocalDate.of(2026, 1, 1);
@@ -55,9 +57,9 @@ class CatalogueDayIndependencePropertyTest {
     @MethodSource("cases")
     void aDayIsTheSameInOneDayAndLongerWindows(DayCase c) {
         List<CatalogueItinerary> alone = departingOn(
-                CatalogueGenerator.generate(c.seed(), new CatalogueWindow(c.date(), 1)), c.date());
+                CatalogueGenerator.generate(c.seed(), new CatalogueWindow(c.date(), 1), VOLUME), c.date());
         List<CatalogueItinerary> inside = departingOn(
-                CatalogueGenerator.generate(c.seed(), c.longWindow()), c.date());
+                CatalogueGenerator.generate(c.seed(), c.longWindow(), VOLUME), c.date());
 
         assertThat(alone)
                 .as("one-day window must produce itineraries for %s", c)

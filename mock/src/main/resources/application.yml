@@ -1,8 +1,9 @@
 server:
   port: ${SERVER_PORT:8080}
 
-# Provider identity, wire format and catalogue seed. Provider and format have no
-# default: startup validation fails when they are blank (see MockConfiguration).
+# Provider identity, wire format, catalogue seed and daily volume. Provider, format and the two
+# itineraries-per-day settings have no default: startup validation fails when they are blank
+# (see MockConfiguration).
 mock:
   provider-id: ${MOCK_PROVIDER_ID:}
   format: ${MOCK_FORMAT:}

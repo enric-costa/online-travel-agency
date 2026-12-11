@@ -22,6 +22,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class SearchReferencePropertyTest {
 
+    private static final DailyVolume VOLUME = new DailyVolume(10, 60);
+
     private static final LocalDate START = LocalDate.of(2026, 1, 1);
     private static final int CASES = 150;
     /** A multiple of 8, so every present/absent combination is exercised for every seed. */
@@ -47,7 +49,7 @@ class SearchReferencePropertyTest {
     void searchEqualsReferenceFilter(long seed) {
         SplittableRandom random = new SplittableRandom(seed ^ 0x5DEECE66DL);
         CatalogueWindow window = new CatalogueWindow(START, 1 + random.nextInt(3));
-        FlightCatalogue catalogue = CatalogueGenerator.generate(seed, window);
+        FlightCatalogue catalogue = CatalogueGenerator.generate(seed, window, VOLUME);
         FlightSearch search = new FlightSearch(catalogue);
 
         IntStream.range(0, QUERIES_PER_SEED).forEach(query -> {
