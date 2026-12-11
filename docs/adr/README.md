@@ -6,3 +6,4 @@ Each ADR records one decision with its context, options, decision, consequences 
 |---|---|---|
 | [0000](0000-template.md) | ADR template | Template |
 | [0001](0001-backend-framework.md) | Backend framework | Accepted |
+| [0002](0002-mock-provider-runtime.md) | Mock provider runtime | Accepted |

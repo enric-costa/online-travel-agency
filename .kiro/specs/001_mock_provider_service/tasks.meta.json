@@ -1,0 +1,996 @@
+{
+  "pbtResults": {
+    "3.5 Write property test for repeatable search": {
+      "status": "passed",
+      "lastRunTimestamp": 1797001241061
+    },
+    "3.4 Write property test for shared itinerary consistency across providers": {
+      "status": "passed",
+      "lastRunTimestamp": 1797001241357
+    },
+    "5.5 Write property test for XML nesting depth": {
+      "status": "passed",
+      "lastRunTimestamp": 1797001291670
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `mock/pom.xml` (Spring Boot 4.2.0 parent, Java 25, web and test starters, ArchUnit in test scope, pinned versions, no dependency on `backend/`), `MockApplication`, and `application.yml` binding `MOCK_PROVIDER_ID`, `MOCK_FORMAT`, `MOCK_SEED` and the server port": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888395
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000895561
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000929750
+      }
+    ],
+    "1.2 Create the `com.ota.mock.domain` and `com.ota.mock.infrastructure` packages and write `ArchitectureTest` forbidding domain dependencies on infrastructure, Spring, Jackson (`tools.jackson..`, `com.fasterxml..`) and `javax.xml..` / `jakarta.xml..`, plus the package-exists assertion": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888457
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000934363
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000969713
+      }
+    ],
+    "2.1 Create the domain types: `ProviderId`, `Money`, `Segment`, `ProviderOffer`, `SearchCriteria` (upper-cases codes), `ScheduledSegment`, `Defect`, `CatalogueItinerary` and `FlightCatalogue`": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888485
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000936518
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000970399
+      }
+    ],
+    "2.2 Implement `CatalogueGenerator.generate(long seed)` with `SplittableRandom`: airports, carriers, direct flights, valid connections, provider assignment with a forced prefix covering every kind, provider price factors, and the three invalid itinerary defects": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888521
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000974006
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001097363
+      }
+    ],
+    "2.3 Write property test for catalogue determinism": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888565
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001101865
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001160171
+      }
+    ],
+    "2.4 Write property test for catalogue size bounds": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888591
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001103622
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001161053
+      }
+    ],
+    "2.5 Write property test for catalogue coverage invariants": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888614
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001105486
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001161445
+      }
+    ],
+    "3.1 Implement `FlightSearch.search(provider, criteria)`: filter by provider membership, first origin, last destination and date, resolve the daily schedule to UTC `Segment`s, and sort by first departure then offer id (`<PROVIDER>-<itineraryId>`)": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888639
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001107891
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001162577
+      }
+    ],
+    "3.2 Write property test comparing search with a brute-force reference filter": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888664
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001208996
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001255582
+      }
+    ],
+    "3.3 Write property test for case-insensitive airport codes": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888691
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001211135
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001256268
+      }
+    ],
+    "3.4 Write property test for shared itinerary consistency across providers": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888714
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001213192
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001256903
+      }
+    ],
+    "3.5 Write property test for repeatable search": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888744
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001215310
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001257420
+      }
+    ],
+    "4. Checkpoint: domain tests pass": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888775
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001321358
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001338257
+      }
+    ],
+    "5.1 Create the `FlightFormatWriter` interface and `JsonFlightWriter` (array of itinerary objects, ISO-8601 instants, price as number, `[]` when empty)": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888810
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001110455
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001163083
+      }
+    ],
+    "5.2 Write property test for the JSON round trip, with hostile airline names and empty lists": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888846
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001217442
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001257948
+      }
+    ],
+    "5.3 Create `XmlFlightWriter` using StAX with the nested `FlightSearchResponse/Results/Result/Journey/Slice/Flight` structure, compact date-time and minor-unit prices": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888871
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001168972
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001203414
+      }
+    ],
+    "5.4 Write property test for the XML round trip, with `<`, `>`, `&`, quotes and non-ASCII airline names": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888897
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001262647
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001312376
+      }
+    ],
+    "5.5 Write property test for XML nesting depth": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888921
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001264537
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001313166
+      }
+    ],
+    "5.6 Create `CsvFlightWriter` with a header line, one record per itinerary, `|` and `:` segment encoding with percent-encoded reserved characters, epoch-second times, two-decimal price strings and RFC 4180 quoting": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888948
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001171524
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001204187
+      }
+    ],
+    "5.7 Write property test for the CSV round trip, with commas, quotes, line breaks, `|`, `:` and `%` in airline names": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000888973
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001267403
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001314052
+      }
+    ],
+    "5.8 Write property test for CSV one record per itinerary": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889003
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001269816
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001314551
+      }
+    ],
+    "5.9 Write example tests for the three Empty Payloads and for the differing field names, date-time and price notations across Alpha, Beta and Gamma": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889040
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001271837
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001315254
+      }
+    ],
+    "6.1 Create `MockProperties` and `MockConfiguration` (composition root): validate settings with the startup messages naming `MOCK_PROVIDER_ID` and `MOCK_FORMAT`, default the seed to `42`, generate the catalogue once, and build `FlightSearch` and the selected writer": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889065
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001342631
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001386170
+      }
+    ],
+    "6.2 Write example tests for configuration: missing provider id, missing format, invalid format (message lists accepted values), default seed, and each accepted format": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889090
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001391073
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001424651
+      }
+    ],
+    "6.3 Create `SearchController` (`GET /itineraries`, parameter validation, 400 `text/plain` naming the invalid parameter, 200 with the writer's content type) and `HealthController` (`GET /health`)": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889115
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001394207
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001423927
+      }
+    ],
+    "6.4 Write `@SpringBootTest` + MockMvc integration tests for each Output Format: status, content type and content of a known route, an unknown route returning the Empty Payload with 200, invalid and missing parameters returning 400, and `/health` returning 200": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889140
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001428961
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001492617
+      }
+    ],
+    "7. Checkpoint: the module passes locally": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889171
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001494977
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001514661
+      }
+    ],
+    "8.1 Create `mock/Dockerfile` (multi-stage, Maven on Temurin 25 to build, Temurin 25 JRE with `curl` and a non-root user to run, port 8080) and `mock/.dockerignore`": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889203
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001518151
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001623543
+      }
+    ],
+    "8.2 Add `mock-alpha` (8081), `mock-beta` (8082) and `mock-gamma` (8083) to `docker-compose.yml` with the same build context, distinct `MOCK_PROVIDER_ID` and `MOCK_FORMAT`, shared `MOCK_SEED=42`, a `/health` Healthcheck each, and no latency or failure variables": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889233
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001627232
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001645226
+      }
+    ],
+    "8.3 Run `docker compose up --build`, confirm all five containers are healthy, and `curl` `/itineraries` on ports 8081, 8082 and 8083 for a known route (status, content type, payload) and an unknown route (Empty Payload). Run the same request twice and compare the bytes": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889258
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001652435
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001735411
+      }
+    ],
+    "9.1 Write ADR `docs/adr/0002-mock-provider-runtime.md` comparing Spring Boot, a Node runtime and plain JDK `HttpServer`, add it to `docs/adr/README.md`": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889283
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001654464
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001736452
+      }
+    ],
+    "9.2 Fill `SOLUTION.md` section 4.1 (mock providers): the three formats with example responses, the endpoint, the environment variables and defaults, and a note that latency and failure variables arrive in spec 009": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889312
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001657105
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001737249
+      }
+    ],
+    "9.3 Update `README.md` with the `curl` commands and ports for the three mocks": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889340
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001659193
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001737889
+      }
+    ],
+    "9.4 Write the `docs/AI_WORKFLOW.md` entry for spec 001 with prompts used, agents and steering involved, corrections and verification": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889373
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001742103
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001756558
+      }
+    ],
+    "10. Final checkpoint": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000889409
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001759418
+      },
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001805845
+      }
+    ],
+    "1. Create the `mock/` module skeleton": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797000969742
+      }
+    ],
+    "2. Implement the domain model and the catalogue generator": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001161481
+      }
+    ],
+    "3. Implement the search rule": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001257451
+      }
+    ],
+    "5. Implement the Format Writers": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001315277
+      }
+    ],
+    "6. Implement configuration and the HTTP layer": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001492651
+      }
+    ],
+    "8. Containerise and add to the compose stack": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001735453
+      }
+    ],
+    "9. Write the documentation": [
+      {
+        "executionId": "c390239a-e7a2-4faf-8bc8-7a571efe4ff5",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797001756607
+      }
+    ],
+    "11.1 Add `CatalogueWindow(startDate, days)` with `contains` and `dates`. Change `CatalogueItinerary` to hold dated `Segment`s and expose `departureDate()`. Add the window to `FlightCatalogue`, replace `flightCount()` with `flightCountOn(date)`, and remove `ScheduledSegment`": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617634
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002626850
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002677087
+      }
+    ],
+    "11.2 Rework `CatalogueGenerator.generate(seed, window)`: shared airports and carriers from the catalogue stream, then one stream per Catalogue Day derived from the seed and the epoch day, 200 to 999 flights per day, connections that may cross midnight, day-prefixed itinerary ids, and the forced coverage prefix and three defects in every day": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617679
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002686656
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002771170
+      }
+    ],
+    "11.3 Update the property tests for determinism, size bounds and coverage to the new signature, using windows of 1 to 3 days, with per-day size bounds and per-day coverage": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617720
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002939060
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003028348
+      }
+    ],
+    "11.4 Write property test for a dated catalogue that is not a repeated schedule": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617747
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002943017
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003028840
+      }
+    ],
+    "11.5 Write property test for day independence from the rest of the window": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617774
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002947493
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003029761
+      }
+    ],
+    "12.1 Change `SearchCriteria` to `Optional` origin, destination and date with `SearchCriteria.any()`. Change `FlightSearch` to index itineraries by departure date, apply only the present filters, and return an empty list for a date outside the window": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617802
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002778199
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002805349
+      }
+    ],
+    "12.2 Update the reference-filter property test to draw each filter as present or absent, and dates inside and outside the window": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617839
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002952027
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003030806
+      }
+    ],
+    "12.3 Update the property tests for case-insensitive codes, shared itineraries and repeatable search to the new criteria and window": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617875
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002957087
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003031635
+      }
+    ],
+    "13.1 Add `startDate` and `days` to `MockProperties` and `application.yml` (`MOCK_START_DATE`, `MOCK_DAYS`). In `MockConfiguration`, default them to `2026-01-01` and `7`, fail startup with messages naming the variable for an invalid date or days outside 1 to 31, and build the `CatalogueWindow`": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617905
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002816249
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002930279
+      }
+    ],
+    "13.2 Write example tests for the start-date and days defaults, an invalid start date, days of 0, 32 and a non-integer, and the boundary values 1 and 31": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617932
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003038907
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003065232
+      }
+    ],
+    "13.3 Change `SearchController` so all three parameters are optional, treat absent or blank values as no constraint, and keep 400 `text/plain` only for malformed present values": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617957
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003042996
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003066243
+      }
+    ],
+    "13.4 Update the MockMvc integration tests for each Output Format: replace the missing-parameter 400 cases with 200 cases. Add tests that each single filter alone works, that blank values act as omitted, that no filters returns every offered itinerary, and that a date outside the window returns the Empty Payload. Keep the malformed-value 400 cases": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002617986
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003073117
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003103968
+      }
+    ],
+    "14. Checkpoint: the amended module passes locally": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618012
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003109373
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003154212
+      }
+    ],
+    "15.1 Add the shared `MOCK_START_DATE=2026-01-01` and `MOCK_DAYS=7` to `mock-alpha`, `mock-beta` and `mock-gamma` in `docker-compose.yml`": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618040
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003158874
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003173254
+      }
+    ],
+    "15.2 Run `docker compose up --build`, confirm all five containers are healthy, and `curl` each mock for a known route and date inside the window, a date outside the window (Empty Payload), a single-filter request and a request with no filters. Run the same request twice and compare the bytes": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618069
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003181241
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003238942
+      }
+    ],
+    "15.3 Update `SOLUTION.md` section 4.1 and `README.md`: optional filters, the Catalogue Window and its variables and defaults, 200 to 999 flights per day, and `curl` examples with a route and date verified inside the default window. Replace the README route and date that were never run": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618095
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003251395
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003304012
+      }
+    ],
+    "15.4 Add an amendment note to the spec 001 entry in `docs/AI_WORKFLOW.md`: the change request, why the daily schedule was replaced, what changed, and how it was verified": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618123
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003315088
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003330132
+      }
+    ],
+    "16. Final checkpoint for the amendment": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797002618153
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003335346
+      },
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003409012
+      }
+    ],
+    "11. Replace the daily schedule with a dated catalogue": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003029798
+      }
+    ],
+    "12. Make every Search Filter optional": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003031664
+      }
+    ],
+    "13. Update configuration and the HTTP layer": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003104005
+      }
+    ],
+    "15. Update the compose stack and the documentation": [
+      {
+        "executionId": "a2be99e4-8ac5-4cb2-a880-f56b1b6c70b0",
+        "chatSessionId": "sess_fdbf9058-f3f2-4dc0-a96b-56d86a6fa83f",
+        "timestamp": 1797003330174
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@ A flight aggregation system built in stages. This repository currently holds the
 To run the stack:
 
 - Docker with Docker Compose v2 (`docker compose`).
-- Free host ports `3000` and `8080`.
+- Free host ports `3000`, `8080`, `8081`, `8082` and `8083`.
 
 To run the tests or the applications outside Docker (optional):
 
@@ -30,6 +30,54 @@ The frontend container starts after the backend reports healthy.
 | Health Endpoint (backend) | http://localhost:8080/api/health |
 
 The Health Endpoint returns `{"status":"UP"}`. The frontend also reaches it through its own proxy at `http://localhost:3000/api/health`.
+
+## Mock providers
+
+Three mock providers simulate legacy GDS systems. They run from one image and serve the same catalogue (seed `42`) in different formats. Hosts ports `8081`, `8082` and `8083` must be free.
+
+| Provider | Format | Port |
+|---|---|---|
+| Alpha | JSON | 8081 |
+| Beta | XML | 8082 |
+| Gamma | CSV | 8083 |
+
+Search with `GET /itineraries?origin=&destination=&date=`. `origin` and `destination` are IATA codes (either letter case) and `date` is an ISO-8601 date. All three filters are optional: an absent or blank filter adds no constraint.
+
+The catalogue is dated. By default it covers 7 days from 2026-01-01 to 2026-01-07 (`MOCK_START_DATE` and `MOCK_DAYS`, set in `docker-compose.yml`), with 200 to 999 flights per day. The route `ZRH` to `DUB` on `2026-01-01` is offered by the providers at different prices.
+
+```sh
+curl -i 'http://localhost:8081/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Alpha, JSON
+curl -i 'http://localhost:8082/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Beta, XML
+curl -i 'http://localhost:8083/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Gamma, CSV
+```
+
+A single filter returns everything that matches it, here every itinerary leaving ZRH in the window:
+
+```sh
+curl -i 'http://localhost:8081/itineraries?origin=ZRH'
+```
+
+No filters returns the provider's whole catalogue for the window, about 2,000 itineraries over the 7 days, so the response is large:
+
+```sh
+curl -i 'http://localhost:8081/itineraries'
+```
+
+A date outside the window, or a route with no flights, returns HTTP 200 with the format's empty payload (`[]` for Alpha, an empty `Results` element for Beta, the header line only for Gamma):
+
+```sh
+curl -i 'http://localhost:8081/itineraries?date=2026-02-01'
+```
+
+A malformed present value returns HTTP 400 with a plain-text message such as `invalid parameter: date`.
+
+Each mock also has a health endpoint:
+
+```sh
+curl http://localhost:8081/health
+curl http://localhost:8082/health
+curl http://localhost:8083/health
+```
 
 ## Run the tests
 

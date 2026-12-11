@@ -1,5 +1,6 @@
 # Build output
 backend/target/
+mock/target/
 frontend/dist/
 frontend/*.tsbuildinfo
 *.class

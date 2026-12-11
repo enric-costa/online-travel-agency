@@ -61,3 +61,75 @@ The checks that were actually run (tests, builds, smoke checks, link checks, man
 - Markdown link check across the documents: all links resolve after the template fix.
 - Manual review of the documents against the requirements: no persistence or cache technology chosen, no business logic or mock provider.
 - Not verified: the page rendered in a real browser, since none was available. The final re-run of tests and smoke check is task 8.2.
+
+## Entry 001: mock_provider_service
+
+### Spec
+`.kiro/specs/001_mock_provider_service/`. A standalone `mock/` service that serves a deterministic flight and hotel catalogue as three provider mocks in three formats (JSON, XML and CSV), with a Dockerfile and compose wiring, a README with `curl` commands, and this log entry.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the mock provider service, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the foundation from spec 000. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated "run all tasks" prompt on spec 001. The orchestrator dispatched one `spec-task-execution` sub-agent per task (or wave of independent tasks) following the dependency graph in `tasks.md`.
+- Task 9.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: `com.ota.mock.domain` and `com.ota.mock.infrastructure` split, enforced by `ArchitectureTest` (domain may not depend on infrastructure, Spring, Jackson or `javax.xml` / `jakarta.xml`).
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `001`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- A sub-agent assumed in `FlightSearch` that the first segment of a flight has `dayOffset` 0. It was flagged during the run and checked against the catalogue generator. The generator does produce 0 for the first segment, so no change was needed.
+- The first Maven run failed during a wave of parallel edits and the cause was never explained. A re-run passed without any change, so it is likely related to files being edited concurrently, but this was not confirmed.
+- The XML writer does not handle XML-illegal control characters or carriage returns. This is a known limitation and not fixed. The catalogue never produces such characters, and the tests avoid them.
+- `MOCK_FORMAT` and `MOCK_PROVIDER_ID` are parsed leniently (case-insensitive, trimmed), which is more permissive than the spec text required. It was kept because it is harmless and covered by tests, but it is a deviation from the strict reading.
+
+### How the output was verified
+- `mvn test` in `mock/`: 2183 tests passed.
+- `docker compose` smoke check: all five containers reached healthy, the three mocks served their formats (JSON, XML and CSV), repeated requests returned identical bytes (deterministic), and invalid parameters returned 400.
+- Not verified: the XML writer with control characters or CR, which is a known gap. The first failed Maven run was not diagnosed.
+
+### Amendment: optional filters and a dated catalogue window
+
+#### Change request
+After the first run the author asked for two changes: "all origin, destination and date could be nullable" and "The catalogue is not a daily schedule, mocks may have multiple days and each day from 100000 to 1000000 when it's at scale."
+
+Decisions confirmed with the author through questions:
+- Amend spec 001 now. The 100k to 1M volume and the streaming stay in spec 019.
+- A request with no filters returns the whole catalogue.
+- The catalogue covers a configurable window: `MOCK_START_DATE` (default 2026-01-01) and `MOCK_DAYS` (default 7, range 1 to 31).
+- Each day has 200 to 999 flights.
+- The change is logged in the `ROADMAP.md` change log.
+
+#### Why the daily schedule was replaced
+The original design modelled flights as a repeating daily schedule, so every date returned the same flights. That was an AI design choice, not something the author asked for. It contradicted the author's intent and would not scale to per-day volumes. Each day is now generated from the seed and its own date (day independence, Property 14), so spec 019 can generate days lazily.
+
+#### What changed
+- New `CatalogueWindow`. `CatalogueItinerary` now holds dated `Segments`, and `ScheduledSegment` was removed.
+- `generate(seed, window)` replaces the previous generation entry point.
+- `SearchCriteria` fields are `Optional`, and `FlightSearch` is indexed by date.
+- `SearchController` accepts optional and blank parameters.
+- `MockProperties` and `MockConfiguration` read the new variables, and the compose environment passes them.
+- `SOLUTION.md` and `README.md` were updated.
+- New Properties 13 (the catalogue is dated, not a repeated schedule) and 14 (day independence).
+
+#### What the AI got wrong during the amendment
+- The original assumption of a daily schedule, described above.
+- `SearchSharedPropertyTest` failed after the mechanical edits. The cause was a test bug: it searched every shared itinerary on one random date. It now searches each itinerary on its own departure date. No main code changed.
+- A Maven run used stale classes and needed `mvn clean`.
+- The README example from the first run (DUB to CPH on 2026-06-15) had never been run and fell outside the new window. It was replaced by a route that was verified.
+
+#### Orchestration
+A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling. Task 13.1 also restored test compilation. The test tasks then ran in parallel.
+
+#### How the amendment was verified
+- `mvn clean test` in `mock/`: 2535 tests, 0 failures.
+- `docker compose`: all five containers healthy.
+- ZRH to DUB on 2026-01-01 returned results on all three providers.
+- Dates outside the window returned an Empty Payload.
+- Single-filter and no-filter requests returned 200. With no filters the catalogue held 2046 itineraries on ALPHA, 1993 on BETA and 2014 on GAMMA.
+- A blank parameter behaved like an omitted one.
+- `origin=XX` returned 400.
+- Repeated requests returned identical bytes, and different dates returned different payloads.
