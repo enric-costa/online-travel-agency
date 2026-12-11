@@ -196,3 +196,63 @@ A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling
 - Live mocks test: the integration test ran `SearchFlights` through the adapters against the three mocks started with `docker compose`, with offers from all three providers and `SUCCESS` outcomes.
 - Degradation check: with `mock-beta` stopped, the search still returned the offers of the other providers instead of failing.
 - Not verified: the spike measures fakes and not real network behaviour. Concurrency is unbounded by design and no load or limiter test was run (see the ADR, spec 010 and spec 021). Task 8 (final `docker compose up --build` and health check) is still pending at the time of this entry.
+
+## Entry 004: basic_search_api
+
+### Spec
+`.kiro/specs/004_basic_search_api/`. `GET /api/itineraries?origin=&destination=&date=` exposes `SearchFlights` through a thin controller in `com.ota.infrastructure.web`, with request validation, response DTOs separate from the domain types, RFC 9457 problem-detail errors (ADR 0005), an API section in `SOLUTION.md` and a consolidated "Assumptions and trade-offs" section.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the basic search API, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the aggregation from spec 003. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated "run all tasks" prompt on spec 004. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 6.5 (this entry) was a task prompt that listed the incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the controller, DTOs, parser and exception handler stay in `com.ota.infrastructure.web`, the domain package is unchanged, and an ArchUnit rule keeps domain types out of the public methods of the web package.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting, and the stream preference.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `004`, no commits unless asked. No commit was made during the run. The `ROADMAP.md` edit belongs to no spec by itself, so the prefix for it is left for the user to decide.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- HEAD behaviour under MockMvc: the expectation for `HEAD` on the endpoint did not match how MockMvc handles it. It was noticed when the controller example test ran, and the test was corrected to match the actual behaviour.
+- Logging test and the query string: the test for the 500 log entry did not account for how the query string is logged. It was noticed when the test failed, and the test was fixed.
+- `SearchFlights` is a final class, so it cannot be stubbed as a plain subclass. The controller tests use a real instance built with fake providers, or Mockito, instead.
+- Section name mismatch: the `SOLUTION.md` section name used in the spec did not match the one in `ROADMAP.md`. It was noticed while writing the documentation tasks and the two were reconciled.
+- Thread-name mismatch: ADR 0004 and section 4.3 of `SOLUTION.md` disagree on the thread name used by the executor. It was noticed during the documentation review. It is recorded here as a mismatch noticed. This entry does not say it was resolved.
+
+### How the output was verified
+- `mvn test` in `backend/`: 3614 tests, 0 failures.
+- Live `docker compose` run: the request and response examples in `SOLUTION.md` were taken from the running stack, for a known route and for an invalid request.
+- Not verified: the final checkpoint (task 7) was still pending at the time of this entry, and the thread-name mismatch above is not checked against the code here.
+
+## Entry 005: configurable_mock_volume
+
+### Spec
+`.kiro/specs/005_configurable_mock_volume/`. The number of itineraries the mocks generate per day became configurable through `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, allowing up to 1,000,000 per day. Scaling the backend and the stack for that volume is left for later.
+
+### Prompts used
+- The user asked whether the number of flights per mock is configurable.
+- The user then asked for `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, so that min=max=1 with `MOCK_DAYS=1` gives one result.
+- The user then asked that it allow 100,000 to 1,000,000 per day.
+- The user chose to add the settings now and leave backend and stack scaling for later.
+- The user questioned the initial cap of 2000.
+
+### Agents and steering involved
+- The Kiro orchestrator, with `spec-task-execution` sub-agents, and the requirements-first spec workflow.
+- Workspace steering: `.kiro/steering/architecture.md`, `.kiro/steering/engineering.md`, `.kiro/steering/spec_convention.md` and `.kiro/steering/git.md`.
+
+### What the AI got wrong and how it was corrected
+- The AI first said "200 to 600 direct flights" per day, conflating flights with itineraries. The user challenged it, and the AI corrected that the catalogue holds itineraries (directs, connections and invalid connections).
+- The AI proposed a cap of 2000, a leftover of the old pair-search generator and of keeping four-digit flight numbers. After the user challenged it, the AI checked that the backend accepts longer flight numbers and that the new sized path is linear, and raised the cap to 1,000,000.
+- Before this spec, an integer-cents `Money` change was started in spec 004 and cancelled by the user mid-run. It was reverted to `BigDecimal` (tracked files with `git restore`, new files by a sub-agent) and the spec 004 documents were restored.
+- Inserting spec 005 shifted the `ROADMAP.md` numbering by one. This left references to old spec numbers (006 onward) in `SOLUTION.md`, `PROPOSED_SOLUTION.md`, the ADRs, `AI_WORKFLOW.md` and earlier spec documents. They were listed for review rather than changed.
+
+### How the output was verified
+- A fingerprint test pinned the legacy catalogue for 150 seeds before any production change, and it stays green.
+- `mvn test` in `mock/`: 3778 tests, 0 failures, 2 skipped by design.
+- `mvn test` in `backend/`: 3613 tests, 0 failures, 4 skipped.
+- 2000 itineraries x 31 days were generated in well under a second (the test asserts under 10 s).
+- On-demand measurement of 1,000,000 itineraries for one day: about 1 s generation, about 0.15 s `FlightSearch` build, and about 440 MiB live heap after GC, on an Apple M1 Pro with OpenJDK 25.
+- Pending: the final compose check is task 7 and had not run at the time of this entry.

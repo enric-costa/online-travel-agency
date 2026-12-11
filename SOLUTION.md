@@ -103,7 +103,7 @@ All three filters are optional. An absent or blank filter adds no constraint, an
 
 #### Catalogue
 
-The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own 200 to 999 flights, generated from the seed and the date with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. Volumes of 100k to 1M flights per day arrive in spec 019. The catalogue has 5 to 10 airports. Every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so specs 006 and 007 can group and compare them. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
+The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own 200 to 999 flights, generated from the seed and the date with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume is 200 to 999 flights by default and can be set from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. Every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so specs 006 and 007 can group and compare them. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
 
 #### Output formats
 
@@ -166,15 +166,46 @@ Empty payload: the header line only.
 | `MOCK_SEED` | no | `42` | Seed of the catalogue. Use the same value in all three mocks so they share one catalogue. |
 | `MOCK_START_DATE` | no | `2026-01-01` | First day of the Catalogue Window, an ISO-8601 date. Use the same value in all three mocks. |
 | `MOCK_DAYS` | no | `7` | Number of days in the Catalogue Window, an integer from 1 to 31. Use the same value in all three mocks. |
+| `MOCK_MIN_ITINERARIES_PER_DAY` | no | unset | Lower bound of itineraries per day, an integer from 1 to 1,000,000. Set it together with `MOCK_MAX_ITINERARIES_PER_DAY` or not at all. |
+| `MOCK_MAX_ITINERARIES_PER_DAY` | no | unset | Upper bound of itineraries per day, an integer from the minimum to 1,000,000. Set it together with the minimum or not at all. |
 | `SERVER_PORT` | no | `8080` | Port inside the container. |
 
-`docker-compose.yml` sets `MOCK_SEED=42`, `MOCK_START_DATE=2026-01-01` and `MOCK_DAYS=7` identically in the three mock services.
+`docker-compose.yml` sets `MOCK_SEED=42` and `MOCK_START_DATE=2026-01-01` identically in the three mock services. It passes `MOCK_DAYS` (default `7`), `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` (default empty, meaning unset) through from the shell or a `.env` file, so one value set before `docker compose up` reaches all three mocks.
 
 If a setting is missing or invalid, startup fails with a message naming the variable, and the container exits. Examples:
 
 - `MOCK_FORMAT must be one of JSON, XML, CSV but was 'X'`
 - `MOCK_START_DATE must be an ISO-8601 date but was 'tomorrow'`
 - `MOCK_DAYS must be an integer between 1 and 31 but was '32'`
+
+#### Configurable volume
+
+`MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` set how many itineraries each day of the Catalogue Window has. Rules:
+
+- Set both or neither. If neither is set, the generator is the previous one, unchanged (200 to 999 flights per day), and the catalogue is the same as before this setting existed.
+- Each value is at most 1,000,000 per day. Each day draws its own count between the minimum and the maximum, from the seed and the date.
+- Split of one day's `n` itineraries: with 1 to 9, all are direct. From 10, exactly 3 are deliberately invalid, `max(2, n/5)` are connections, and the rest are direct.
+- The coverage guarantees (several providers per itinerary, every invalid kind present, direct and connecting both present) only hold from 10 itineraries per day. Below that, a day may lack some kinds.
+
+Each container generates its own catalogue in memory at startup. Example with a single itinerary. Set the three values when starting the stack. Compose passes them to all three mocks:
+
+```sh
+MOCK_DAYS=1 MOCK_MIN_ITINERARIES_PER_DAY=1 MOCK_MAX_ITINERARIES_PER_DAY=1 docker compose up --build -d --wait
+curl 'http://localhost:8081/itineraries'   # the one itinerary: LIS to FCO on 2026-01-01 with seed 42
+curl 'http://localhost:8080/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01'
+```
+
+The backend returns three offers, one per provider, for the same itinerary. The same variables can go in a `.env` file next to `docker-compose.yml`. Without them, the stack runs the unchanged default catalogue.
+
+example `curl 'http://localhost:8081/itineraries'`, to see the one route, and call `GET /api/itineraries` on the backend with that origin, destination and date. It returns three offers, one per provider, for the same itinerary.
+
+Memory and time. Measured in 2026 on an Apple M1 Pro (10 CPUs, 32 GiB, macOS, OpenJDK 25.0.3 Temurin) with `mvn test -Dtest=CatalogueMeasurementTest -Dmock.measure=true`:
+
+- 1,000,000 itineraries for one day take about 1.0 to 1.1 s to generate, plus about 0.11 to 0.15 s to build the `FlightSearch`, and about 440 MiB of live heap after GC. The run worked with `-Xmx768m`; lower values were not tried.
+- 2,000 itineraries per day for 31 days take well under a second. A test asserts less than 10 s.
+- Memory grows roughly linearly with days times itineraries. 31 days at 1,000,000 would need roughly 31 x 440 MiB. That is an extrapolation, not a measurement.
+- In a container the JVM defaults to about a quarter of the container memory. For large volumes set `JAVA_TOOL_OPTIONS=-Xmx...` and the container memory limit together, or use fewer days.
+- Responses to unfiltered or busy-route requests become very large. Reading them whole under one deadline in the backend is work for the large-dataset spec.
 
 #### Not yet available
 
@@ -277,7 +308,7 @@ The adapters are deliberately plain. These are not implemented here:
 
 ### 4.3 Real-time aggregation flow
 
-Delivered by spec 003. `SearchFlights` (in `com.ota.domain`) queries all configured providers at the same time and returns the offers of those that answered, plus one outcome per provider. Nothing calls it yet: spec 004 exposes it through the Search API. The concurrency model is recorded in [ADR 0004](docs/adr/0004-concurrency-model.md).
+Delivered by spec 003. `SearchFlights` (in `com.ota.domain`) queries all configured providers at the same time and returns the offers of those that answered, plus one outcome per provider. The Search API (section 4.4, spec 004) is its only caller and exposes it over HTTP. The concurrency model is recorded in [ADR 0004](docs/adr/0004-concurrency-model.md).
 
 ```mermaid
 sequenceDiagram
@@ -343,7 +374,119 @@ A missing, zero or negative value stops startup with a message that names the se
 
 ### 4.4 Search API
 
-Pending: spec 004 (endpoints and examples), extended by spec 013 (filters).
+Delivered by spec 004, extended by spec 013 (filters). The backend exposes the aggregated search of section 4.3 over HTTP. The controller is a thin delivery adapter in `com.ota.infrastructure.web`: it validates the query parameters, calls `SearchFlights` once and maps the `AggregatedResult` to DTO records. Domain records are never serialised, so the API contract can change independently of the domain. The error format decision is recorded in [ADR 0005](docs/adr/0005-api-error-format.md).
+
+#### Endpoint
+
+`GET /api/itineraries?origin=<IATA>&destination=<IATA>&date=<yyyy-MM-dd>`
+
+Other methods get 405, except `HEAD`, which Spring answers from the `GET` mapping. The old `/api/flights/search` path is not served.
+
+| Parameter | Required | Rule |
+|---|---|---|
+| `origin` | yes | Three letters, any case. Searched upper-cased (`zrh` becomes `ZRH`). |
+| `destination` | yes | Three letters, any case. Must differ from `origin` after case normalisation. |
+| `date` | yes | A real calendar date in `yyyy-MM-dd` (`2026-02-30` is rejected). |
+
+Unknown query parameters are ignored. The search is not paginated and has no filters yet (specs 013 and 014).
+
+#### Response (200, `application/json`)
+
+The body is an object so later specs can add fields without breaking clients.
+
+| Field | Meaning |
+|---|---|
+| `offers` | One entry per provider offer, in aggregation order (providers `ALPHA`, `BETA`, `GAMMA`, each in the order it returned). Empty when nothing matched. |
+| `offers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
+| `offers[].offerId` | The provider's offer id, for example `ALPHA-D20260101-I0036`. |
+| `offers[].price` | `{ "amount", "currency" }`. `amount` is a JSON number with two decimals and no floating-point error. `currency` is copied unchanged from the provider offer. |
+| `offers[].segments[]` | Ordered flight segments: `carrierCode`, `carrierName`, `flightNumber`, `origin`, `destination`, `departure`, `arrival`. Times are ISO-8601 UTC instants. |
+| `providers` | One entry per provider, always present, also when `offers` is empty. |
+| `providers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
+| `providers[].status` | `SUCCESS`, `FAILED` or `TIMED_OUT` (see section 4.3). |
+| `providers[].elapsedMs` | Time of the provider call in milliseconds. For `TIMED_OUT` it is the configured timeout. |
+
+A provider that fails or times out does not fail the request: the answer is still 200 with the offers of the other providers and that provider's status. Prices are in euros by project assumption. The API does not convert or validate currencies.
+
+#### Why provider statuses are in the response before spec 010
+
+The use case already tolerates failing or slow providers (spec 003). Without a status per provider, a search where all three providers failed would return `"offers": []`, identical to a route with no flights, and a client could not tell "no flights" from "providers down". Reporting the outcomes costs one small array and no new behaviour. Spec 010 still owns the failure policy, such as retries, a circuit breaker and an HTTP 503 when every provider fails. Until then a total failure answers 200 with an empty `offers` array and three non-`SUCCESS` statuses.
+
+#### Errors
+
+Errors use RFC 9457 problem details (`application/problem+json`). Bodies never contain exception messages, class names or stack traces.
+
+| Situation | Status | `code` |
+|---|---|---|
+| One or more invalid parameters | 400 | `INVALID_REQUEST`, with an `errors` entry per invalid parameter |
+| Search interrupted while waiting | 503 | `SEARCH_UNAVAILABLE` |
+| Unexpected exception in the use case | 500 | `INTERNAL_ERROR` (the query string and cause are logged) |
+| Method other than `GET` or `HEAD` | 405 | Spring default |
+
+Every invalid parameter is reported in one response, and the use case is not called. Each `errors` entry has `parameter`, `code` and `message`. Codes: `MISSING_PARAMETER`, `INVALID_AIRPORT_CODE`, `INVALID_DATE` and `SAME_AS_ORIGIN` (reported on `destination`, only when both airport codes are individually valid).
+
+#### Examples
+
+Both examples come from a live `docker compose up --build` run against the full stack (backend and the three mocks), calling the backend on port 8080 and trimmed as marked.
+
+Request, with a lower-case origin:
+
+```
+curl -i 'http://localhost:8080/api/itineraries?origin=zrh&destination=DUB&date=2026-01-01'
+```
+
+Response: the route returned 7 offers, from all three providers. All three providers answered `SUCCESS` in a few milliseconds. Only the first offer is shown. The same itinerary `I0036` also appears under `BETA` at 88.11.
+
+```
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+  "offers": [
+    {
+      "provider": "ALPHA",
+      "offerId": "ALPHA-D20260101-I0036",
+      "price": { "amount": 86.94, "currency": "EUR" },
+      "segments": [
+        {
+          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1035",
+          "origin": "ZRH", "destination": "DUB",
+          "departure": "2026-01-01T05:05:00Z", "arrival": "2026-01-01T10:20:00Z"
+        }
+      ]
+    }
+  ],
+  "providers": [
+    { "provider": "ALPHA", "status": "SUCCESS", "elapsedMs": 6 },
+    { "provider": "BETA", "status": "SUCCESS", "elapsedMs": 7 },
+    { "provider": "GAMMA", "status": "SUCCESS", "elapsedMs": 6 }
+  ]
+}
+```
+
+An invalid request, `origin=zz&destination=ZRH&date=2026-02-30`, answers 400 with every invalid parameter (`application/problem+json`, not trimmed apart from line breaks):
+
+```json
+{
+  "detail": "One or more request parameters are invalid.",
+  "status": 400,
+  "title": "Invalid search request",
+  "code": "INVALID_REQUEST",
+  "errors": [
+    { "parameter": "origin", "code": "INVALID_AIRPORT_CODE", "message": "origin must be a three-letter airport code" },
+    { "parameter": "date", "code": "INVALID_DATE", "message": "date must be a real calendar date in yyyy-MM-dd format" }
+  ]
+}
+```
+
+#### Not yet available
+
+- Price and carrier filters, sorting and pagination: specs 013 and 014.
+- Deduplication, cheapest selection and markup: specs 006 and 007. Offers are listed per provider, so the same itinerary can appear once per provider.
+- Itinerary validation: spec 008. The deliberately invalid mock itineraries are still returned.
+- Retries, a circuit breaker and the 503 policy for total provider failure: spec 010.
 
 ### 4.5 Frontend
 
@@ -369,9 +512,48 @@ Pending: spec 014 (sorting and keyset pagination).
 
 Pending: spec 019 (large volume handling), spec 020 (indexing, query plans and tuning results) and spec 021 (performance validation).
 
-## 10. Limitations and trade-offs
+## 10. Assumptions and trade-offs
 
-Pending: spec 018 (multi-instance behaviour) and spec 021 (measured limits), consolidated in spec 022.
+This section is the running register of every assumption made and every trade-off accepted, and it covers the system's limitations. Each spec adds its own rows when it is delivered (see the delivery conventions in [ROADMAP.md](ROADMAP.md)). IDs are never reused or renumbered. A row that a later spec resolves stays in the table, and its consequence column names the spec that resolves it.
+
+Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec). Rows were gathered by reviewing the requirements, design, ADRs and `SOLUTION.md` sections of each spec.
+
+| ID | Assumption or trade-off | Reason | Consequence | Introduced by |
+|---|---|---|---|---|
+| A-01 | The stack has no database, cache or message broker yet. Only the backend, frontend and three mock providers run. | Spec 000 delivers a minimal running stack with no business behaviour. | Nothing is persisted or cached. Every search calls all providers. Specs 011, 012 and 016 to 018 add storage and caching. | 000 |
+| A-02 | The frontend reaches the backend through an nginx proxy on one origin, so no CORS is configured. | A same-origin URL is the simplest setup for a local compose stack. | The backend does not accept cross-origin browser calls. Running the frontend from another origin needs CORS added. | 000 |
+| A-03 | Health is a small hand-written controller (`GET /api/health`), not Spring Boot Actuator. | It avoids a dependency and gives Docker and the frontend one stable URL. | There are no readiness details, metrics or dependency checks. Add Actuator if a later spec needs them. | 000 |
+| A-04 | Spring Boot 4.2.0 on Java 25 is the backend framework ([ADR 0001](docs/adr/0001-backend-framework.md)). The framework is confined to `infrastructure` and the composition root. | Ecosystem fit for HTTP clients, validation, data access and tests, plus Java 25 support. | The stack depends on recent Spring Boot 4.x and Java 25 images. Replacing the framework means rewriting `infrastructure` and the composition root, not the domain. | 000 |
+| A-05 | The mock providers are deterministic. One seed, start date and day count give the same catalogue every time, and all three mocks must be configured with the same values to share it. | Repeatable tests and demos, and shared itineraries that specs 006 and 007 can group and compare. | Results do not vary between runs, so the mocks do not model real-world churn. A mock configured differently from the others stops sharing itineraries. | 001 |
+| A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01), with 200 to 999 flights per day. It is not a daily schedule repeated every day. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M flights per day arrive in spec 019. | 001 |
+| A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 019 volumes this means very large responses. Streaming and large profiles are owned by spec 019. | 001 |
+| A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Spec 006 owns time zone normalisation when it defines itinerary identity. | 001 |
+| A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 006 to 008 realistic input to group, price and validate. | Real providers will not always agree so exactly on segment data. Deduplication in spec 006 may need to be more tolerant. Until spec 008 the invalid itineraries are returned by the API. | 001 |
+| A-10 | The mock runtime is Spring Boot, in a separate `mock/` module that does not depend on `backend/` ([ADR 0002](docs/adr/0002-mock-provider-runtime.md)). | Reuses the backend toolchain, build and boundary tests. | Three Spring Boot containers use more memory and start more slowly than a Node or plain JDK server. The `pom.xml` parent is duplicated, so version bumps are made twice. | 001 |
+| A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 006 to 008. | The model has no itinerary identity key and no base and final price. Those specs extend it. | 002 |
+| A-12 | `Money` is a `BigDecimal` of scale 2, and an amount with more than two decimals is rejected, never rounded. The currency is three upper-case letters and is not checked against a list. | Prevents silent loss of precision from a provider. | A provider that sends three decimals fails its whole payload (see A-14). A non-existent currency code is accepted. | 002 |
+| A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over an `@HttpExchange` interface on `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md)). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | The proxy is generated at runtime, so annotation mistakes show up at startup or call time. Per-provider transport differences need a change to the shared class. | 002 |
+| A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
+| A-15 | The whole provider response is read into a `String` and parsed in memory. | Fine at the current catalogue size, and simplest to test. | Does not hold for the large profiles of spec 019, which needs incremental parsing. | 002 |
+| A-16 | The Gamma CSV format has no carrier code field, so the carrier code is taken as the first two characters of the flight number. | The Gamma payload carries only the flight number. | A carrier with a code that is not two characters would be misread. The mock only uses two-letter codes. | 002 |
+| A-17 | Adapters do not retry. One failed call is one `ProviderCommunicationException`. A failure is never reported as an empty list. | Retry policy is a resilience decision. | A transient provider error loses that provider's offers for the search. Spec 010 decides retries and a circuit breaker. | 002 |
+| A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 021 decide whether to add a limiter or bulkhead. | 003 |
+| A-19 | One shared deadline applies to the whole search: `start + search.provider-timeout` (default 6 s). The HTTP connect and read timeouts use the same value. | Bounds the search at about one timeout however many providers hang. | There is no per-provider timeout and no separate connect and read setting. A slow but healthy provider gets no more time than a hung one. Spec 010 decides whether to tune this. | 003 |
+| A-20 | A failed or timed-out provider is dropped from the result. The search still succeeds with the offers of the others. The cause is logged, and the outcome carries only the status and elapsed time. | A provider failure must not break the search. | Callers see less data without an error. The outcome has no error detail, and a log is needed to diagnose it. Spec 010 builds the partial-result policy on top. | 003 |
+| A-21 | Offers are returned per provider, in the fixed order `ALPHA`, `BETA`, `GAMMA`, each in the order the provider returned them. There is no merging or ranking. | The result is the same for the same answers however the calls interleave. | The same itinerary appears once per provider. Deduplication and cheapest selection arrive in specs 006 and 007. | 003 |
+| A-22 | All prices are in euros (the Euro_Assumption). The API does not convert, default or validate currencies, and the mocks only emit `EUR`. Currency conversion is out of scope. | The OTA operates in euros only. | The `currency` field is copied unchanged from the provider offer. A provider that sent another currency would be shown as is, and offers in different currencies would not be comparable. | 004 |
+| A-23 | The API response includes one status per provider (`SUCCESS`, `FAILED`, `TIMED_OUT`) before spec 010 defines the failure policy. | Without it, a search where every provider failed looks the same as a route with no flights. | The contract exposes provider names and statuses to clients. A total failure answers 200 with an empty `offers` array, until spec 010 sets an HTTP 503 policy. | 004 |
+| A-24 | A search with the same origin and destination (compared after case normalisation) is rejected with 400 `SAME_AS_ORIGIN`. | A flight from an airport to itself is not a meaningful search. | The provider is never called for such a search, and the client gets an error and not an empty result. | 004 |
+| A-25 | The search endpoint has no pagination, sorting or filters. | They are owned by specs 013 and 014. | The whole result is returned in one response, which does not scale to large result sets. | 004 |
+| A-26 | Request validation is hand-written and reports every invalid parameter in one response. Bean Validation is not used. | It avoids a dependency, and gives one error path and message format for missing values, bad airport codes and bad dates. | Validation rules are maintained by hand and do not use Bean Validation annotations. | 004 |
+| A-27 | The API path is not versioned (`/api/itineraries`, no `/v1`). The response is a JSON object, not a bare array. | Versioning prefixes are out of scope. The object shape lets later specs add fields without breaking clients. | A breaking change to the contract has no version to hide behind. It would need a new path or a negotiated change. | 004 |
+| A-28 | The volume setting accepts at most 1,000,000 itineraries per day. | The cap matches the upper bound of the assignment. Generation is linear in the count, so the cap is about capacity and not about generation time. | A request above the cap makes the mock fail at startup with a message naming the variable and the cap. A larger volume needs a change to the cap. | 005 |
+| A-29 | From 100,000 itineraries per day upwards the mock needs more heap and fewer days. Measured: 1,000,000 itineraries for one day took about 440 MiB of live heap and about 1 s to generate on an Apple M1 Pro (see section 4.1). Everything is held in memory per container. | The catalogue is generated and kept in memory, so memory grows with days times itineraries. | Set `JAVA_TOOL_OPTIONS`/`-Xmx` and the container memory limit together, or use fewer days. The backend side of large volumes belongs to the large-dataset spec, now spec 020 in [ROADMAP.md](ROADMAP.md). | 005 |
+| A-30 | The coverage guarantees of spec 001 hold only from 10 itineraries per day. | Below 10 itineraries the day is too small to contain every kind of itinerary. | With fewer than 10 itineraries per day the catalogue may lack some itinerary kinds, so tests that need full coverage must use at least 10. | 005 |
+| A-31 | With the volume settings unset, the legacy generator runs unchanged, pinned by a fingerprint test. There are two generation paths. | Keeps the spec 001 catalogue byte for byte, so nothing that depends on it changes. | Two generators must be maintained until the large-dataset spec (spec 020) can merge them. | 005 |
+| A-32 | In the sized path, connections are built from a direct flight with a new second leg, instead of searching flight pairs. | Searching pairs does not scale to large counts, and the new leg keeps generation linear. | Connections may reuse fewer existing flights than in the legacy path, so the mix of shared flights differs between the two paths. | 005 |
+
+Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 
 ## 11. AI tools and workflows
 

@@ -28,7 +28,9 @@ services:
       MOCK_FORMAT: JSON
       MOCK_SEED: "42"
       MOCK_START_DATE: "2026-01-01"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
+      MOCK_MIN_ITINERARIES_PER_DAY: "1"
+      MOCK_MAX_ITINERARIES_PER_DAY: "1"
     ports:
       - "8081:8080"
     healthcheck:
@@ -45,7 +47,9 @@ services:
       MOCK_FORMAT: XML
       MOCK_SEED: "42"
       MOCK_START_DATE: "2026-01-01"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
+      MOCK_MIN_ITINERARIES_PER_DAY: "1"
+      MOCK_MAX_ITINERARIES_PER_DAY: "1"
     ports:
       - "8082:8080"
     healthcheck:
@@ -62,7 +66,9 @@ services:
       MOCK_FORMAT: CSV
       MOCK_SEED: "42"
       MOCK_START_DATE: "2026-01-01"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
+      MOCK_MIN_ITINERARIES_PER_DAY: "1"
+      MOCK_MAX_ITINERARIES_PER_DAY: "1"
     ports:
       - "8083:8080"
     healthcheck:

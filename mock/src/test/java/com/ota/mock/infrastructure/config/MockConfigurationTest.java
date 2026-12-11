@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.ota.mock.domain.DailyVolume;
 import com.ota.mock.domain.ProviderId;
 import com.ota.mock.infrastructure.config.MockConfiguration.OutputFormat;
 
@@ -112,6 +113,96 @@ class MockConfigurationTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("MOCK_DAYS")
                 .hasMessageContaining(value);
+    }
+
+    private static final String MIN_VAR = "MOCK_MIN_ITINERARIES_PER_DAY";
+    private static final String MAX_VAR = "MOCK_MAX_ITINERARIES_PER_DAY";
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  "})
+    void unsetVolumeYieldsEmpty(String blank) {
+        assertThat(MockConfiguration.parseVolume(blank, blank)).isEmpty();
+        assertThat(MockConfiguration.parseVolume(null, "")).isEmpty();
+    }
+
+    @Test
+    void bothSetYieldsDailyVolume() {
+        assertThat(MockConfiguration.parseVolume("5", "10")).contains(new DailyVolume(5, 10));
+    }
+
+    @Test
+    void paddedValuesAreTrimmed() {
+        assertThat(MockConfiguration.parseVolume(" 5 ", "\t10\n")).contains(new DailyVolume(5, 10));
+    }
+
+    @Test
+    void onlyMinSetNamesMissingMax() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("5", null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MAX_VAR)
+                .hasMessageContaining(MIN_VAR);
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("5", " "))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith(MAX_VAR);
+    }
+
+    @Test
+    void onlyMaxSetNamesMissingMin() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("", "10"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith(MIN_VAR)
+                .hasMessageContaining(MAX_VAR);
+    }
+
+    @Test
+    void nonIntegerMinNamesVariableAndValue() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("abc", "10"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageContaining("abc");
+    }
+
+    @Test
+    void nonIntegerMaxNamesVariableAndValue() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("5", "abc"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MAX_VAR)
+                .hasMessageContaining("abc");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1"})
+    void minBelowOneNamesVariableAndRange(String min) {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume(min, "10"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageContaining("1 to 1,000,000")
+                .hasMessageContaining(min);
+    }
+
+    @Test
+    void maxBelowMinNamesBothVariablesAndValues() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("10", "5"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MIN_VAR)
+                .hasMessageContaining(MAX_VAR)
+                .hasMessageContaining("'10'")
+                .hasMessageContaining("'5'");
+    }
+
+    @Test
+    void maxAtCapIsAccepted() {
+        assertThat(MockConfiguration.parseVolume("1", "1000000")).contains(new DailyVolume(1, 1_000_000));
+    }
+
+    @Test
+    void maxAboveCapNamesVariableAndCap() {
+        assertThatThrownBy(() -> MockConfiguration.parseVolume("1", "1000001"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(MAX_VAR)
+                .hasMessageContaining("1000000")
+                .hasMessageContaining("1000001");
     }
 
     @Test

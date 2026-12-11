@@ -9,3 +9,5 @@ mock:
   seed: ${MOCK_SEED:}
   start-date: ${MOCK_START_DATE:}
   days: ${MOCK_DAYS:}
+  min-itineraries-per-day: ${MOCK_MIN_ITINERARIES_PER_DAY:}
+  max-itineraries-per-day: ${MOCK_MAX_ITINERARIES_PER_DAY:}

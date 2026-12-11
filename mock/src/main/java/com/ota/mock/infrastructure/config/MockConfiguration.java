@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -12,6 +13,7 @@ import org.springframework.context.annotation.Configuration;
 
 import com.ota.mock.domain.CatalogueGenerator;
 import com.ota.mock.domain.CatalogueWindow;
+import com.ota.mock.domain.DailyVolume;
 import com.ota.mock.domain.FlightCatalogue;
 import com.ota.mock.domain.FlightSearch;
 import com.ota.mock.domain.ProviderId;
@@ -31,6 +33,9 @@ public class MockConfiguration {
     static final long DEFAULT_SEED = 42L;
     static final LocalDate DEFAULT_START_DATE = LocalDate.of(2026, 1, 1);
     static final int DEFAULT_DAYS = 7;
+    private static final String MIN_VAR = "MOCK_MIN_ITINERARIES_PER_DAY";
+    private static final String MAX_VAR = "MOCK_MAX_ITINERARIES_PER_DAY";
+    private static final String RANGE = DailyVolume.MIN_COUNT + " to 1,000,000";
 
     /** Output formats a provider can serve, each bound to its writer. */
     enum OutputFormat {
@@ -57,8 +62,11 @@ public class MockConfiguration {
 
     @Bean
     FlightCatalogue flightCatalogue(MockProperties properties) {
-        return CatalogueGenerator.generate(parseSeed(properties.seed()),
-                new CatalogueWindow(parseStartDate(properties.startDate()), parseDays(properties.days())));
+        long seed = parseSeed(properties.seed());
+        CatalogueWindow window = new CatalogueWindow(parseStartDate(properties.startDate()), parseDays(properties.days()));
+        return parseVolume(properties.minItinerariesPerDay(), properties.maxItinerariesPerDay())
+                .map(volume -> CatalogueGenerator.generate(seed, window, volume))
+                .orElseGet(() -> CatalogueGenerator.generate(seed, window));
     }
 
     @Bean
@@ -127,6 +135,40 @@ public class MockConfiguration {
         throw new IllegalStateException(
                 "MOCK_DAYS must be an integer between " + CatalogueWindow.MIN_DAYS + " and "
                         + CatalogueWindow.MAX_DAYS + " but was '" + value + "'");
+    }
+
+    static Optional<DailyVolume> parseVolume(String min, String max) {
+        if (isBlank(min) && isBlank(max)) {
+            return Optional.empty();
+        }
+        if (isBlank(max)) {
+            throw new IllegalStateException(MAX_VAR + " is required when " + MIN_VAR + " is set");
+        }
+        if (isBlank(min)) {
+            throw new IllegalStateException(MIN_VAR + " is required when " + MAX_VAR + " is set");
+        }
+        int minCount = parseCount(MIN_VAR, min);
+        int maxCount = parseCount(MAX_VAR, max);
+        if (minCount < DailyVolume.MIN_COUNT) {
+            throw new IllegalStateException(MIN_VAR + " must be between " + RANGE + " but was '" + min + "'");
+        }
+        if (maxCount < minCount) {
+            throw new IllegalStateException(MAX_VAR + " must not be lower than " + MIN_VAR
+                    + " but " + MAX_VAR + " was '" + max + "' and " + MIN_VAR + " was '" + min + "'");
+        }
+        if (maxCount > DailyVolume.MAX_COUNT) {
+            throw new IllegalStateException(MAX_VAR + " must not exceed " + DailyVolume.MAX_COUNT
+                    + " but was '" + max + "'");
+        }
+        return Optional.of(new DailyVolume(minCount, maxCount));
+    }
+
+    private static int parseCount(String variable, String value) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(variable + " must be an integer but was '" + value + "'", e);
+        }
     }
 
     private static boolean isBlank(String value) {
