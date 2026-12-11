@@ -1,0 +1,496 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `api/searchTypes.ts` with the Segment, Offer, ProviderStatus, SearchResponse and ProblemResponse types": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286192
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014290295
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014304217
+      }
+    ],
+    "1.2 Create `api/searchApi.ts` with `searchItineraries(query, signal)` and the `SearchResult` union": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286232
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014308215
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014335128
+      }
+    ],
+    "1.3 Write unit tests in `api/searchApi.test.ts` for every `SearchResult` kind": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286270
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014338413
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014363955
+      }
+    ],
+    "2.1 Create `format.ts` with `airlineNames`, `flightNumbers`, `formatUtc` and `formatPrice`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286307
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014292574
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014304803
+      }
+    ],
+    "2.2 Write unit tests in `format.test.ts`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286332
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014309738
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014334272
+      }
+    ],
+    "3.1 Create `SearchForm.tsx`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286356
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014311631
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014335519
+      }
+    ],
+    "3.2 Create `ResultsTable.tsx`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286380
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014313459
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014333821
+      }
+    ],
+    "3.3 Create `ResultsView.tsx`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286405
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014340284
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014363512
+      }
+    ],
+    "4.1 Create `SearchPage.tsx` with the `PageState` union (`idle`, `loading`, `success`, `failure`)": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286429
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014369585
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014395210
+      }
+    ],
+    "4.2 Update `App.tsx` to render the title, `SearchPage` and the existing `HealthPage`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286454
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014399151
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014448196
+      }
+    ],
+    "5.1 Create `SearchPage.test.tsx` for the success paths": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286480
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014401891
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014448804
+      }
+    ],
+    "5.2 Add tests for loading, empty and provider-problem states": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286506
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014455573
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014480654
+      }
+    ],
+    "5.3 Add tests for errors and validation": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286529
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014482360
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014511877
+      }
+    ],
+    "5.4 Add tests for stale responses and unmount": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286566
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014513633
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014544150
+      }
+    ],
+    "5.5 Extend `App.test.tsx` to assert the heading, the search form and the Health_Line are all present": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286607
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014546694
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014562190
+      }
+    ],
+    "6. Checkpoint: frontend tests and build": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286632
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014564349
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014576506
+      }
+    ],
+    "7.1 Run `docker compose up --build -d --wait` and confirm the frontend image builds with the page and passes its healthcheck": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286655
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014579274
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014611069
+      }
+    ],
+    "7.2 Confirm the Known_Route by reading the mock catalogue (`curl http://localhost:8081/itineraries`) and the backend answer for it": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286681
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014615371
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014626267
+      }
+    ],
+    "7.3 Run the end-to-end smoke check on demand with the `playwright-cli` skill": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286706
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014629243
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014688896
+      }
+    ],
+    "7.4 Stop the stack when finished (`docker compose down`)": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286732
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014691816
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014715429
+      }
+    ],
+    "8.1 Replace the pending frontend section 4.5 in `SOLUTION.md` with a short description of the Search_Page": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286758
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014693852
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014716276
+      }
+    ],
+    "8.2 Add the M1 demo steps to `README.md`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286783
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014695619
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014716787
+      }
+    ],
+    "8.3 Add the assumptions and trade-offs of this spec to the Assumptions_Section of `SOLUTION.md`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286811
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014721094
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014741887
+      }
+    ],
+    "8.4 Add the entry for this spec to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286841
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014746179
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014779045
+      }
+    ],
+    "8.5 Check that the `ROADMAP.md` entry for this spec still matches what was delivered, and record any difference in its change log": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286881
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014748191
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014779550
+      }
+    ],
+    "9. Final checkpoint": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014286906
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014785402
+      },
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014800356
+      }
+    ],
+    "2. Add the display helpers": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014334309
+      }
+    ],
+    "3. Build the form and results components": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014363550
+      }
+    ],
+    "1. Add the API contract and the search module": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014363988
+      }
+    ],
+    "4. Create the page and wire it into the app": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014448240
+      }
+    ],
+    "5. Write the component tests": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014562215
+      }
+    ],
+    "7. Verify against the running stack": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014715465
+      }
+    ],
+    "8. Update the documentation": [
+      {
+        "executionId": "ff9b5d01-fea3-4dbc-ae4a-62f92e2d641b",
+        "chatSessionId": "sess_dce00f9b-d871-4f8d-8995-30ca512fbe63",
+        "timestamp": 1797014779578
+      }
+    ]
+  }
+}

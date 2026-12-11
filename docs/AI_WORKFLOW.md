@@ -250,9 +250,56 @@ A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling
 - Inserting spec 005 shifted the `ROADMAP.md` numbering by one. This left references to old spec numbers (006 onward) in `SOLUTION.md`, `PROPOSED_SOLUTION.md`, the ADRs, `AI_WORKFLOW.md` and earlier spec documents. They were listed for review rather than changed.
 
 ### How the output was verified
-- A fingerprint test pinned the legacy catalogue for 150 seeds before any production change, and it stays green.
+- A fingerprint test pinned the legacy catalogue for 150 seeds before any production change, and it stayed green until the amendment below removed the legacy path and the test with it.
 - `mvn test` in `mock/`: 3778 tests, 0 failures, 2 skipped by design.
 - `mvn test` in `backend/`: 3613 tests, 0 failures, 4 skipped.
 - 2000 itineraries x 31 days were generated in well under a second (the test asserts under 10 s).
 - On-demand measurement of 1,000,000 itineraries for one day: about 1 s generation, about 0.15 s `FlightSearch` build, and about 440 MiB live heap after GC, on an Apple M1 Pro with OpenJDK 25.
-- Pending: the final compose check is task 7 and had not run at the time of this entry.
+- The final compose check (task 7) had not run when this entry was first written; it was run as part of the task 8 amendment below.
+
+### Amendment: settings mandatory, legacy path removed (task 8)
+
+**What was asked.** The user asked that `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` be mandatory, so that there is one generation path and a mock without them fails to start. This supersedes the earlier choice to keep the unchanged spec 001 generator when the settings were unset. The spec documents, `SOLUTION.md` (mock section and assumptions A-06, A-31 and A-32), `README.md` and `ROADMAP.md` (spec 005 entry and a change-log row) were amended to match. Spec 001's requirement of 200 to 999 flights per day is marked as superseded in its requirements.
+
+**What was done.** `parseVolume` now fails on a missing or blank variable and names every missing one. The legacy `generate`, `buildDay`, the pair search, its constants and the `DayBuilder` indirection were removed from `CatalogueGenerator`. The legacy fingerprint test and its resource were deleted, and the tests that used the legacy catalogue were converted to an explicit `DailyVolume`. A startup test covers a context without one or both settings. Compose sets 1, 1 and `MOCK_DAYS=1` on all three mocks, and the live tests and docs use the route that catalogue generates, `LIS` to `FCO` on 2026-01-01. The old `ZRH` to `DUB` examples in `SOLUTION.md` came from the removed catalogue, so they were replaced with output from a live run.
+
+**What the AI got wrong.** Documentation written for the first version still described the unset behaviour, a 200 to 999 default and `ZRH` to `DUB` examples. Those were found by searching the docs for the old range, the legacy wording and the old route, and fixed. The `ZRH` to `DUB` responses could not be edited by hand because the catalogue had changed, so they were regenerated.
+
+**Verification.**
+- Before the legacy code was deleted, the sized output was fingerprinted for several seeds, windows and volumes and compared with the output after the removal. The fingerprints were equal.
+- Tests were converted instead of dropped where they checked behaviour that still exists. Tests that only described the 200 to 999 range were deleted.
+- With the stack running, `GET /api/itineraries?origin=LIS&destination=FCO&date=2026-01-01` returned three offers (`ALPHA`, `BETA`, `GAMMA`) at 230.65, 224.67 and 252.57, all `SUCCESS`, and the three mocks returned the one `LIS` to `FCO` itinerary in JSON, XML and CSV.
+- Not part of this entry: the full `mvn test` runs and the backend live tests are task 8.7.
+
+## Entry 006: minimal_search_page
+
+### Spec
+`.kiro/specs/006_minimal_search_page/`. A minimal search page in the frontend with origin, destination and date fields, a results table fed by `GET /api/itineraries`, and states for loading, no results and errors, served through the Compose stack.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the minimal search page, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the search API from spec 004. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated "run all tasks" prompt on spec 006. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 8.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the page consumes the API through a thin client and keeps presentation separate from request logic.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `006`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Export style differed between `SearchForm` and `ResultsTable`: one used a default export and the other a named export, so imports did not match. It was noticed when the compile and tests failed on the imports, and the exports were aligned.
+- The response guard also validated provider status values, which is stricter than the contract needs and rejected valid responses. It was noticed in the tests with provider statuses, and the guard was relaxed to check only the shape it uses.
+- A typo in the URL of the Enter-key test made the test assert the wrong request. The assertion was fixed to match the real URL. No main code changed.
+- The design said to render the literal text `1 offers` for a single result. It was implemented as written and kept, because the design asked for it. It is a known wording flaw, not a plural-aware message.
+- Detection of an aborted request relies on `signal.aborted`, not on the error type. This is a design choice of the API module: its tests abort the controller before the mocked `fetch` rejects, so a bare `AbortError` with a live signal would be reported as a network error.
+
+### How the output was verified
+- `npm test` (vitest) in `frontend/`: 54 tests passed.
+- `npm run build` in `frontend/`: succeeded.
+- `docker compose up --build`: all containers reached healthy.
+- Browser smoke check with `playwright-cli` (via `npx -y @playwright/cli@latest`): opened `http://localhost:3000`, filled origin `LIS`, destination `FCO` and date `2026-01-01`, and clicked search. The table showed 3 rows: ALPHA 230.65, BETA 224.67 and GAMMA 252.57 EUR.
+- Same flow with `XXX` to `YYY`: the page showed `No results` and no table.
+- Not verified: other browsers, and the exact wording for a single result beyond the design text.

@@ -103,43 +103,41 @@ All three filters are optional. An absent or blank filter adds no constraint, an
 
 #### Catalogue
 
-The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own 200 to 999 flights, generated from the seed and the date with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume is 200 to 999 flights by default and can be set from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. Every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so specs 006 and 007 can group and compare them. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
+The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own itineraries, their number drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY`, generated from the seed, the date and that range with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume has no default: it must be set, from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. From 10 itineraries per day, every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so specs 006 and 007 can group and compare them. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
 
 #### Output formats
 
-Each format uses its own field names, date-time notation and price notation. The examples below come from a live `docker compose` run of `curl -i 'http://localhost:808{1,2,3}/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'` (ports 8081, 8082 and 8083) and are trimmed. Itinerary `I0036` is offered by both Alpha and Beta at different prices (86.94 in Alpha, 88.11 in Beta), because each provider applies its own price factor to one shared itinerary.
+Each format uses its own field names, date-time notation and price notation. The examples below come from a live `docker compose` run of `curl -i 'http://localhost:808{1,2,3}/itineraries'` (ports 8081, 8082 and 8083) with the compose catalogue (one day, one itinerary, `LIS` to `FCO` on 2026-01-01). Each response is complete. Itinerary `I0001` is offered by all three providers at different prices (230.65 in Alpha, 224.67 in Beta, 252.57 in Gamma), because each provider applies its own price factor to one shared itinerary.
 
-**Alpha, JSON** (`application/json`): a list of itineraries, ISO-8601 instants, price as a JSON number. Trimmed to the first itinerary.
+**Alpha, JSON** (`application/json`): a list of itineraries, ISO-8601 instants, price as a JSON number.
 
 ```json
-[{"id":"ALPHA-D20260101-I0036","price":{"amount":86.94,"currency":"EUR"},
-  "legs":[{"carrier":"VY","carrierName":"Vueling","flightNo":"VY1035",
-           "from":"ZRH","to":"DUB","departs":"2026-01-01T05:05:00Z","arrives":"2026-01-01T10:20:00Z"}]},
- ...]
+[{"id":"ALPHA-D20260101-I0001","price":{"amount":230.65,"currency":"EUR"},
+  "legs":[{"carrier":"VY","carrierName":"Vueling","flightNo":"VY1000",
+           "from":"LIS","to":"FCO","departs":"2026-01-01T13:50:00Z","arrives":"2026-01-01T20:00:00Z"}]}]
 ```
 
 Empty payload: `[]`.
 
-**Beta, XML** (`application/xml`): deeply nested, with a compact date-time `yyyyMMdd'T'HHmm'Z'` and the price in integer minor units. A segment sits at `FlightSearchResponse/Results/Result/Journey/Slice/Flight`. `Number` holds only the digits, so a reader joins `Airline/@code` and `Number` to get `VY1035`.
+**Beta, XML** (`application/xml`): deeply nested, with a compact date-time `yyyyMMdd'T'HHmm'Z'` and the price in integer minor units. A segment sits at `FlightSearchResponse/Results/Result/Journey/Slice/Flight`. `Number` holds only the digits, so a reader joins `Airline/@code` and `Number` to get `VY1000`.
 
 ```xml
-<!-- trimmed: first Result only, and the Flight element shown in the same shape the writer emits -->
+<!-- line breaks and indentation added; the response is on one line -->
 <FlightSearchResponse>
   <Results>
-    <Result ref="BETA-D20260101-I0036">
-      <Fare><Total currency="EUR" minor="8811"/></Fare>
+    <Result ref="BETA-D20260101-I0001">
+      <Fare><Total currency="EUR" minor="22467"/></Fare>
       <Journey>
         <Slice seq="1">
           <Flight>
             <Airline code="VY">Vueling</Airline>
-            <Number>1035</Number>
-            <Route><Origin>ZRH</Origin><Destination>DUB</Destination></Route>
-            <Times><Departure>20260101T0505Z</Departure><Arrival>20260101T1020Z</Arrival></Times>
+            <Number>1000</Number>
+            <Route><Origin>LIS</Origin><Destination>FCO</Destination></Route>
+            <Times><Departure>20260101T1350Z</Departure><Arrival>20260101T2000Z</Arrival></Times>
           </Flight>
         </Slice>
       </Journey>
     </Result>
-    ...
   </Results>
 </FlightSearchResponse>
 ```
@@ -148,11 +146,9 @@ Empty payload: `<FlightSearchResponse><Results/></FlightSearchResponse>`. Text a
 
 **Gamma, CSV** (`text/csv`): one line per itinerary after a header, epoch seconds, price as a two-decimal string. Segments in the `segments` field are separated by `|` and their parts by `:`. Reserved characters inside a part (`%`, `|`, `:`, `,`, CR, LF) are percent-encoded, and RFC 4180 quoting applies to any field with a comma, quote or line break. Lines end with `\n`.
 
-This response is complete, not trimmed. It has one connecting itinerary (ZRH to FCO to DUB):
-
 ```
 ref,total,ccy,segments
-GAMMA-D20260101-I0214,472.72,EUR,VY1011:Vueling:ZRH:FCO:1767272400:1767279000|KL1094:KLM:FCO:DUB:1767293100:1767311400
+GAMMA-D20260101-I0001,252.57,EUR,VY1000:Vueling:LIS:FCO:1767275400:1767297600
 ```
 
 Empty payload: the header line only.
@@ -166,38 +162,37 @@ Empty payload: the header line only.
 | `MOCK_SEED` | no | `42` | Seed of the catalogue. Use the same value in all three mocks so they share one catalogue. |
 | `MOCK_START_DATE` | no | `2026-01-01` | First day of the Catalogue Window, an ISO-8601 date. Use the same value in all three mocks. |
 | `MOCK_DAYS` | no | `7` | Number of days in the Catalogue Window, an integer from 1 to 31. Use the same value in all three mocks. |
-| `MOCK_MIN_ITINERARIES_PER_DAY` | no | unset | Lower bound of itineraries per day, an integer from 1 to 1,000,000. Set it together with `MOCK_MAX_ITINERARIES_PER_DAY` or not at all. |
-| `MOCK_MAX_ITINERARIES_PER_DAY` | no | unset | Upper bound of itineraries per day, an integer from the minimum to 1,000,000. Set it together with the minimum or not at all. |
+| `MOCK_MIN_ITINERARIES_PER_DAY` | yes | none | Lower bound of itineraries per day, an integer from 1 to 1,000,000. Use the same value in all three mocks. |
+| `MOCK_MAX_ITINERARIES_PER_DAY` | yes | none | Upper bound of itineraries per day, an integer from the minimum to 1,000,000. Use the same value in all three mocks. |
 | `SERVER_PORT` | no | `8080` | Port inside the container. |
 
-`docker-compose.yml` sets `MOCK_SEED=42` and `MOCK_START_DATE=2026-01-01` identically in the three mock services. It passes `MOCK_DAYS` (default `7`), `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` (default empty, meaning unset) through from the shell or a `.env` file, so one value set before `docker compose up` reaches all three mocks.
+`docker-compose.yml` sets `MOCK_SEED=42`, `MOCK_START_DATE=2026-01-01`, `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and `MOCK_MAX_ITINERARIES_PER_DAY=1` explicitly and identically in the three mock services, so the demo catalogue is one itinerary: `LIS` to `FCO` on 2026-01-01.
 
 If a setting is missing or invalid, startup fails with a message naming the variable, and the container exits. Examples:
 
 - `MOCK_FORMAT must be one of JSON, XML, CSV but was 'X'`
 - `MOCK_START_DATE must be an ISO-8601 date but was 'tomorrow'`
 - `MOCK_DAYS must be an integer between 1 and 31 but was '32'`
+- `MOCK_MIN_ITINERARIES_PER_DAY is required` (and the same for `MOCK_MAX_ITINERARIES_PER_DAY`; both are named when both are missing)
 
 #### Configurable volume
 
 `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` set how many itineraries each day of the Catalogue Window has. Rules:
 
-- Set both or neither. If neither is set, the generator is the previous one, unchanged (200 to 999 flights per day), and the catalogue is the same as before this setting existed.
+- Both are mandatory. There is a single generation path and no default: a mock started without both values fails at startup naming the missing variable(s). The spec 001 generator (200 to 999 flights per day) was removed, so its range no longer applies.
 - Each value is at most 1,000,000 per day. Each day draws its own count between the minimum and the maximum, from the seed and the date.
 - Split of one day's `n` itineraries: with 1 to 9, all are direct. From 10, exactly 3 are deliberately invalid, `max(2, n/5)` are connections, and the rest are direct.
 - The coverage guarantees (several providers per itinerary, every invalid kind present, direct and connecting both present) only hold from 10 itineraries per day. Below that, a day may lack some kinds.
 
-Each container generates its own catalogue in memory at startup. Example with a single itinerary. Set the three values when starting the stack. Compose passes them to all three mocks:
+Each container generates its own catalogue in memory at startup, so three mocks started with the same seed, window and volume values hold identical catalogues. `docker-compose.yml` sets both values to 1 and `MOCK_DAYS=1` on all three mocks, which gives the single-itinerary catalogue of the demo: `LIS` to `FCO` on 2026-01-01 with seed 42. To run with more data, edit the values in `docker-compose.yml` (the same on all three mocks) and rebuild:
 
 ```sh
-MOCK_DAYS=1 MOCK_MIN_ITINERARIES_PER_DAY=1 MOCK_MAX_ITINERARIES_PER_DAY=1 docker compose up --build -d --wait
-curl 'http://localhost:8081/itineraries'   # the one itinerary: LIS to FCO on 2026-01-01 with seed 42
+docker compose up --build -d --wait
+curl 'http://localhost:8081/itineraries'   # the one itinerary: LIS to FCO on 2026-01-01
 curl 'http://localhost:8080/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01'
 ```
 
-The backend returns three offers, one per provider, for the same itinerary. The same variables can go in a `.env` file next to `docker-compose.yml`. Without them, the stack runs the unchanged default catalogue.
-
-example `curl 'http://localhost:8081/itineraries'`, to see the one route, and call `GET /api/itineraries` on the backend with that origin, destination and date. It returns three offers, one per provider, for the same itinerary.
+The backend returns three offers, one per provider, for the same itinerary, at three different prices. Changing the volume, the seed or the window changes the catalogue, so the demo route must be read again with the call without filters.
 
 Memory and time. Measured in 2026 on an Apple M1 Pro (10 CPUs, 32 GiB, macOS, OpenJDK 25.0.3 Temurin) with `mvn test -Dtest=CatalogueMeasurementTest -Dmock.measure=true`:
 
@@ -398,7 +393,7 @@ The body is an object so later specs can add fields without breaking clients.
 |---|---|
 | `offers` | One entry per provider offer, in aggregation order (providers `ALPHA`, `BETA`, `GAMMA`, each in the order it returned). Empty when nothing matched. |
 | `offers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
-| `offers[].offerId` | The provider's offer id, for example `ALPHA-D20260101-I0036`. |
+| `offers[].offerId` | The provider's offer id, for example `ALPHA-D20260101-I0001`. |
 | `offers[].price` | `{ "amount", "currency" }`. `amount` is a JSON number with two decimals and no floating-point error. `currency` is copied unchanged from the provider offer. |
 | `offers[].segments[]` | Ordered flight segments: `carrierCode`, `carrierName`, `flightNumber`, `origin`, `destination`, `departure`, `arrival`. Times are ISO-8601 UTC instants. |
 | `providers` | One entry per provider, always present, also when `offers` is empty. |
@@ -427,15 +422,15 @@ Every invalid parameter is reported in one response, and the use case is not cal
 
 #### Examples
 
-Both examples come from a live `docker compose up --build` run against the full stack (backend and the three mocks), calling the backend on port 8080 and trimmed as marked.
+Both examples come from a live `docker compose up --build` run against the full stack (backend and the three mocks), calling the backend on port 8080. The first is complete apart from line breaks and indentation, and the second is not trimmed apart from line breaks.
 
 Request, with a lower-case origin:
 
 ```
-curl -i 'http://localhost:8080/api/itineraries?origin=zrh&destination=DUB&date=2026-01-01'
+curl -i 'http://localhost:8080/api/itineraries?origin=lis&destination=FCO&date=2026-01-01'
 ```
 
-Response: the route returned 7 offers, from all three providers. All three providers answered `SUCCESS` in a few milliseconds. Only the first offer is shown. The same itinerary `I0036` also appears under `BETA` at 88.11.
+Response: the compose catalogue holds one itinerary for this route, so the answer has 3 offers, one per provider, for the same flight at three different prices. All three providers answered `SUCCESS`.
 
 ```
 HTTP/1.1 200
@@ -447,26 +442,50 @@ Content-Type: application/json
   "offers": [
     {
       "provider": "ALPHA",
-      "offerId": "ALPHA-D20260101-I0036",
-      "price": { "amount": 86.94, "currency": "EUR" },
+      "offerId": "ALPHA-D20260101-I0001",
+      "price": { "amount": 230.65, "currency": "EUR" },
       "segments": [
         {
-          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1035",
-          "origin": "ZRH", "destination": "DUB",
-          "departure": "2026-01-01T05:05:00Z", "arrival": "2026-01-01T10:20:00Z"
+          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
+          "origin": "LIS", "destination": "FCO",
+          "departure": "2026-01-01T13:50:00Z", "arrival": "2026-01-01T20:00:00Z"
+        }
+      ]
+    },
+    {
+      "provider": "BETA",
+      "offerId": "BETA-D20260101-I0001",
+      "price": { "amount": 224.67, "currency": "EUR" },
+      "segments": [
+        {
+          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
+          "origin": "LIS", "destination": "FCO",
+          "departure": "2026-01-01T13:50:00Z", "arrival": "2026-01-01T20:00:00Z"
+        }
+      ]
+    },
+    {
+      "provider": "GAMMA",
+      "offerId": "GAMMA-D20260101-I0001",
+      "price": { "amount": 252.57, "currency": "EUR" },
+      "segments": [
+        {
+          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
+          "origin": "LIS", "destination": "FCO",
+          "departure": "2026-01-01T13:50:00Z", "arrival": "2026-01-01T20:00:00Z"
         }
       ]
     }
   ],
   "providers": [
-    { "provider": "ALPHA", "status": "SUCCESS", "elapsedMs": 6 },
-    { "provider": "BETA", "status": "SUCCESS", "elapsedMs": 7 },
-    { "provider": "GAMMA", "status": "SUCCESS", "elapsedMs": 6 }
+    { "provider": "ALPHA", "status": "SUCCESS", "elapsedMs": 67 },
+    { "provider": "BETA", "status": "SUCCESS", "elapsedMs": 64 },
+    { "provider": "GAMMA", "status": "SUCCESS", "elapsedMs": 64 }
   ]
 }
 ```
 
-An invalid request, `origin=zz&destination=ZRH&date=2026-02-30`, answers 400 with every invalid parameter (`application/problem+json`, not trimmed apart from line breaks):
+An invalid request, `origin=zz&destination=LIS&date=2026-02-30`, answers 400 with every invalid parameter (`application/problem+json`, not trimmed apart from line breaks):
 
 ```json
 {
@@ -490,7 +509,32 @@ An invalid request, `origin=zz&destination=ZRH&date=2026-02-30`, answers 400 wit
 
 ### 4.5 Frontend
 
-Pending: spec 005 (minimal search page), updated by spec 015.
+Delivered by spec 006 (minimal search page), updated by spec 015. The frontend has one page, the Search_Page, which replaces the placeholder of spec 000. It has a form with three labelled fields (origin, destination, date), a results area and the Health_Line from section 1.1 below the title. It shows the offers of section 4.4 exactly as the API returns them, with no grouping, sorting or arithmetic.
+
+#### States
+
+The page holds one state, `idle | loading | success | failure`, so an error and a table can never show together.
+
+| State | What the user sees |
+|---|---|
+| `idle` | The empty form. |
+| `loading` | A loading message in a polite live region and a disabled search button. Earlier results are cleared. |
+| `success` | The offer count and a table of offers (provider, carriers, flight numbers, departure and arrival in UTC, price with two decimals and currency). With no offers and no provider problems, `No results`. |
+| `failure` | An error message in an alert region and no table. The form values are kept. |
+
+- Empty fields are rejected in the browser, naming the fields, and no request is sent.
+- A 400 lists the messages from the API's `errors`. Any other status, a network failure or an unexpected body gives a generic message. Response bodies and exception text are never shown.
+- Starting a search aborts the previous request, and unmounting aborts the current one, so an older and slower answer never replaces a newer one.
+
+#### API call and provider warning
+
+The page calls `fetch` with the relative URL `/api/itineraries?origin=...&destination=...&date=...`. Values are URL-encoded and sent as typed, with no case change. The relative path means the page works on any host, with no configured backend address.
+
+Each response carries a status per provider. If any provider is not `SUCCESS`, the page shows a warning that names it and its status, for example `Some providers did not answer: ALPHA (timed out), BETA (failed).` The table is still shown when offers exist. When there are no offers and a provider failed, only the warning is shown, not `No results`.
+
+#### Same-origin proxy
+
+The browser only talks to the frontend container on port 3000. Its nginx serves the built page and proxies `/api/` to `backend:8080` (see section 1.1), so the browser uses one origin and the backend needs no CORS setup.
 
 ## 5. Resilience and failure handling
 
@@ -525,7 +569,7 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-03 | Health is a small hand-written controller (`GET /api/health`), not Spring Boot Actuator. | It avoids a dependency and gives Docker and the frontend one stable URL. | There are no readiness details, metrics or dependency checks. Add Actuator if a later spec needs them. | 000 |
 | A-04 | Spring Boot 4.2.0 on Java 25 is the backend framework ([ADR 0001](docs/adr/0001-backend-framework.md)). The framework is confined to `infrastructure` and the composition root. | Ecosystem fit for HTTP clients, validation, data access and tests, plus Java 25 support. | The stack depends on recent Spring Boot 4.x and Java 25 images. Replacing the framework means rewriting `infrastructure` and the composition root, not the domain. | 000 |
 | A-05 | The mock providers are deterministic. One seed, start date and day count give the same catalogue every time, and all three mocks must be configured with the same values to share it. | Repeatable tests and demos, and shared itineraries that specs 006 and 007 can group and compare. | Results do not vary between runs, so the mocks do not model real-world churn. A mock configured differently from the others stops sharing itineraries. | 001 |
-| A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01), with 200 to 999 flights per day. It is not a daily schedule repeated every day. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M flights per day arrive in spec 019. | 001 |
+| A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01; compose sets 1 day), with a number of itineraries per day drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY` (compose sets 1 to 1). It is not a daily schedule repeated every day. The spec 001 range of 200 to 999 flights per day is superseded. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M itineraries per day are possible with more heap (A-29); the backend side belongs to the large-dataset spec. | 001, 005 |
 | A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 019 volumes this means very large responses. Streaming and large profiles are owned by spec 019. | 001 |
 | A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Spec 006 owns time zone normalisation when it defines itinerary identity. | 001 |
 | A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 006 to 008 realistic input to group, price and validate. | Real providers will not always agree so exactly on segment data. Deduplication in spec 006 may need to be more tolerant. Until spec 008 the invalid itineraries are returned by the API. | 001 |
@@ -550,8 +594,13 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-28 | The volume setting accepts at most 1,000,000 itineraries per day. | The cap matches the upper bound of the assignment. Generation is linear in the count, so the cap is about capacity and not about generation time. | A request above the cap makes the mock fail at startup with a message naming the variable and the cap. A larger volume needs a change to the cap. | 005 |
 | A-29 | From 100,000 itineraries per day upwards the mock needs more heap and fewer days. Measured: 1,000,000 itineraries for one day took about 440 MiB of live heap and about 1 s to generate on an Apple M1 Pro (see section 4.1). Everything is held in memory per container. | The catalogue is generated and kept in memory, so memory grows with days times itineraries. | Set `JAVA_TOOL_OPTIONS`/`-Xmx` and the container memory limit together, or use fewer days. The backend side of large volumes belongs to the large-dataset spec, now spec 020 in [ROADMAP.md](ROADMAP.md). | 005 |
 | A-30 | The coverage guarantees of spec 001 hold only from 10 itineraries per day. | Below 10 itineraries the day is too small to contain every kind of itinerary. | With fewer than 10 itineraries per day the catalogue may lack some itinerary kinds, so tests that need full coverage must use at least 10. | 005 |
-| A-31 | With the volume settings unset, the legacy generator runs unchanged, pinned by a fingerprint test. There are two generation paths. | Keeps the spec 001 catalogue byte for byte, so nothing that depends on it changes. | Two generators must be maintained until the large-dataset spec (spec 020) can merge them. | 005 |
-| A-32 | In the sized path, connections are built from a direct flight with a new second leg, instead of searching flight pairs. | Searching pairs does not scale to large counts, and the new leg keeps generation linear. | Connections may reuse fewer existing flights than in the legacy path, so the mix of shared flights differs between the two paths. | 005 |
+| A-31 | The volume settings are mandatory and the legacy generator (200 to 999 flights per day, all-pairs connection search) was removed. A mock without both settings fails at startup naming the missing variable(s). There is one generation path. The compose stack sets both explicitly (1 and 1, with `MOCK_DAYS=1`). | Two generation paths meant two generators to maintain and a hidden default. One path keeps the catalogue explicit and the code smaller. The sized output was unchanged by the removal, checked by fingerprint equality before and after. | Nobody can start a mock with the old 200 to 999 catalogue. Routes and dates used in docs and live tests must exist in the catalogue the configured volume generates; the compose demo route is `LIS` to `FCO` on 2026-01-01. | 005 |
+| A-32 | Connections are built from a direct flight with a new second leg, instead of searching flight pairs. | Searching pairs does not scale to large counts, and the new leg keeps generation linear. | Connections reuse fewer existing flights than the removed pair search did, so the mix of shared flights differs from the spec 001 catalogue. | 005 |
+| A-33 | The search page shows offers per provider, exactly as the API returns them, with no deduplication, grouping or sorting. | Itinerary identity and deduplication are owned by specs 007 and 008. The page only renders what it receives. | The same itinerary can appear up to three times, once per provider, until specs 007 and 008 change what the API returns. The table does not need to change then. | 006 |
+| A-34 | The page shows all times in UTC, formatted from the instants the API returns. | The mocks and the backend work in UTC (A-08). A browser time zone would make the same offer read differently per user. | Local airport times are not shown. Users in other time zones read UTC times, so a departure can fall on a different calendar day from the one they expect. | 006 |
+| A-35 | Client validation is limited to empty fields. Airport code format, equal origin and destination, and date validity are left to the API, whose 400 errors the page shows next to the fields. | The backend is the single source of truth for the rules (A-24, A-26). A second copy in the browser could drift from it. | An invalid but non-empty search costs one round trip before the user sees the error. | 006 |
+| A-36 | The response guard is hand-written and reads only the fields the page uses. A response with a missing or mistyped used field is reported as invalid, and extra fields are ignored. No schema library is added. | It avoids a dependency, and ignoring unused fields lets the API add fields without breaking the page (A-27). | The guard is maintained by hand next to the API contract. A change to a used field must be made in both places. | 006 |
+| A-37 | The page is checked by an on-demand smoke test with `playwright-cli` against the running compose stack. It is not part of `npm test` or the build. | It needs the full stack and a browser, which would make the unit test run slow and dependent on Docker. | A regression in the full path from browser to mocks is only caught when someone runs the smoke test. Component tests cover the page logic on every run. | 006 |
 
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 

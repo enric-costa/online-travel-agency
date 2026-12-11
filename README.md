@@ -31,6 +31,26 @@ The frontend container starts after the backend reports healthy.
 
 The Health Endpoint returns `{"status":"UP"}`. The frontend also reaches it through its own proxy at `http://localhost:3000/api/health`.
 
+## M1 demo
+
+1. Start the stack:
+
+   ```sh
+   docker compose up --build
+   ```
+
+2. Open http://localhost:3000.
+3. Search the confirmed Known_Route: origin `LIS`, destination `FCO`, date `2026-01-01`.
+4. The page shows 3 offers for flight `VY1000` (Vueling), one from each provider:
+
+   | Provider | Price |
+   |---|---|
+   | ALPHA | 230.65 EUR |
+   | BETA | 224.67 EUR |
+   | GAMMA | 252.57 EUR |
+
+A route with no flights shows `No results`.
+
 ## Mock providers
 
 Three mock providers simulate legacy GDS systems. They run from one image and serve the same catalogue (seed `42`) in different formats. Hosts ports `8081`, `8082` and `8083` must be free.
@@ -43,21 +63,23 @@ Three mock providers simulate legacy GDS systems. They run from one image and se
 
 Search with `GET /itineraries?origin=&destination=&date=`. `origin` and `destination` are IATA codes (either letter case) and `date` is an ISO-8601 date. All three filters are optional: an absent or blank filter adds no constraint.
 
-The catalogue is dated. By default it covers 7 days from 2026-01-01 to 2026-01-07 (`MOCK_START_DATE` and `MOCK_DAYS`, set in `docker-compose.yml`), with 200 to 999 flights per day. The route `ZRH` to `DUB` on `2026-01-01` is offered by the providers at different prices.
+The catalogue is dated: it covers `MOCK_DAYS` days from `MOCK_START_DATE`. The number of itineraries per day is set by two mandatory variables, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` (1 to 1,000,000). A mock started without both fails at startup, naming the missing variable. Use the same values in all three mocks so they share one catalogue.
+
+`docker-compose.yml` sets `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and `MOCK_MAX_ITINERARIES_PER_DAY=1` on the three mocks, so each holds one itinerary: the route `LIS` to `FCO` on `2026-01-01`, offered by the three providers at different prices. To get more data, raise the values in `docker-compose.yml` (the same on all three mocks) and rebuild; the route above may then differ, so call the mock without filters to see what it holds.
 
 ```sh
-curl -i 'http://localhost:8081/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Alpha, JSON
-curl -i 'http://localhost:8082/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Beta, XML
-curl -i 'http://localhost:8083/itineraries?origin=ZRH&destination=DUB&date=2026-01-01'   # Gamma, CSV
+curl -i 'http://localhost:8081/itineraries?origin=LIS&destination=FCO&date=2026-01-01'   # Alpha, JSON
+curl -i 'http://localhost:8082/itineraries?origin=LIS&destination=FCO&date=2026-01-01'   # Beta, XML
+curl -i 'http://localhost:8083/itineraries?origin=LIS&destination=FCO&date=2026-01-01'   # Gamma, CSV
 ```
 
-A single filter returns everything that matches it, here every itinerary leaving ZRH in the window:
+A single filter returns everything that matches it, here every itinerary leaving LIS in the window (with the compose catalogue, the one itinerary):
 
 ```sh
-curl -i 'http://localhost:8081/itineraries?origin=ZRH'
+curl -i 'http://localhost:8081/itineraries?origin=LIS'
 ```
 
-No filters returns the provider's whole catalogue for the window, about 2,000 itineraries over the 7 days, so the response is large:
+No filters returns the provider's whole catalogue for the window (one itinerary with the compose values; with large volumes the response is very large):
 
 ```sh
 curl -i 'http://localhost:8081/itineraries'
