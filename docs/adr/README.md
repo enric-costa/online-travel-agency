@@ -8,3 +8,4 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0001](0001-backend-framework.md) | Backend framework | Accepted |
 | [0002](0002-mock-provider-runtime.md) | Mock provider runtime | Accepted |
 | [0003](0003-provider-http-client.md) | Provider HTTP client | Accepted |
+| [0004](0004-concurrency-model.md) | Concurrency model for provider calls | Accepted |

@@ -271,13 +271,75 @@ A failure is never reported as an empty list. `HttpFlightProvider` lets `Provide
 
 The adapters are deliberately plain. These are not implemented here:
 
-- Timeouts. The `RestClient` uses its default request factory settings, so a slow or hanging provider can block the calling thread. Spec 010 adds timeouts and partial results.
+- Per-provider timeout policy. The `RestClient` is built on a `JdkClientHttpRequestFactory` whose connect and read timeouts both equal `search.provider-timeout` (see `ProvidersConfiguration`), so a hanging provider ends its own call instead of blocking the thread indefinitely. There is one value for everything: no separate connect and read settings, and no per-provider values. Spec 010 decides whether to tune them and adds partial results.
 - Retries and circuit breaking. There is no retry: one failed call is one `ProviderCommunicationException`. Spec 010 decides the policy.
 - Streaming. The whole body is read into a `String` and parsed in memory. This is fine at the current catalogue size and will not hold for the large profiles of spec 019, which needs incremental parsing.
 
 ### 4.3 Real-time aggregation flow
 
-Pending: spec 003 (concurrent aggregation, with a sequence diagram).
+Delivered by spec 003. `SearchFlights` (in `com.ota.domain`) queries all configured providers at the same time and returns the offers of those that answered, plus one outcome per provider. Nothing calls it yet: spec 004 exposes it through the Search API. The concurrency model is recorded in [ADR 0004](docs/adr/0004-concurrency-model.md).
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant S as SearchFlights
+  participant X as Virtual-thread executor
+  participant A as FlightProvider ALPHA
+  participant B as FlightProvider BETA
+  participant G as FlightProvider GAMMA
+
+  C->>S: search(FlightSearch)
+  Note over S: start = now, deadline = start + providerTimeout
+  S->>X: submit one call per provider
+  par one virtual thread per provider
+    X->>A: search(FlightSearch)
+  and
+    X->>B: search(FlightSearch)
+  and
+    X->>G: search(FlightSearch)
+  end
+  A-->>S: offers (SUCCESS)
+  B-->>S: RuntimeException (FAILED)
+  Note over S,G: GAMMA does not answer before the deadline
+  S->>X: cancel(true) on the GAMMA call (interrupt)
+  S-->>C: AggregatedResult(ALPHA offers, [ALPHA SUCCESS, BETA FAILED, GAMMA TIMED_OUT])
+```
+
+#### Behaviour
+
+- One call per provider is submitted to an injected `ExecutorService`, then the caller collects the results in configured provider order. Because all calls run at once, the total time is bounded by the slowest answering provider or the deadline, not by the sum of the calls.
+- There is one shared deadline for the whole search, `start + providerTimeout`, not one timeout per provider. Each wait uses the time left until that deadline (never below zero), so a provider that is already finished is still collected after the deadline has passed.
+- Each provider ends in exactly one `ProviderOutcome` (`provider`, `status`, `elapsed`):
+
+| Status | When | Offers |
+|---|---|---|
+| `SUCCESS` | The provider returned a list, including an empty one. | Included. |
+| `FAILED` | The provider threw a `RuntimeException` (for example `ProviderCommunicationException` or `ProviderParsingException`), or the call failed with another exception. | Left out. |
+| `TIMED_OUT` | The provider had not answered when the shared deadline passed. Its `elapsed` is the configured timeout. | Left out. |
+
+- Graceful degradation: a failed or slow provider never fails the search. Its offers are left out, the cause is logged at `WARNING` with the provider id and elapsed time, and the outcome tells the caller what happened. If every provider fails, the result has no offers and three non-`SUCCESS` outcomes. Spec 010 builds the partial-result response and retry policy on top of this.
+- The offers keep the configured provider order (`ALPHA`, `BETA`, `GAMMA`, sorted by id in the composition point), and the offers of one provider keep the order it returned. The result is the same for the same answers however the calls interleave.
+- Interruption: if the calling thread is interrupted while it waits, all pending calls are cancelled, the interrupt flag is restored and `SearchInterruptedException` is thrown. This is the only way `search` fails.
+- Cancelling a call after the deadline interrupts its thread, so the thread is released when the provider code reacts to the interrupt. The HTTP adapters also have connect and read timeouts equal to `search.provider-timeout` (see section 4.2), so a call blocked in non-interruptible I/O keeps its virtual thread for about one timeout at most. This does not delay the response, because the search stops waiting at the deadline.
+
+#### Executor
+
+- `SearchConfiguration` (`com.ota.infrastructure.search`) creates the executor with `Executors.newThreadPerTaskExecutor` over a virtual-thread factory, named `provider-call-0`, `provider-call-1` and so on. Provider calls are blocking I/O, so a virtual thread per call needs no pool sizing or queue.
+- The executor is injected into `SearchFlights`, which does not close it. The Spring context closes it on shutdown (`destroyMethod = "close"`).
+- `SearchFlights` is framework-free and depends only on the `FlightProvider` port, so `ArchitectureTest` keeps passing. The wiring (providers sorted by id, executor, timeout) happens in `SearchConfiguration`.
+
+#### Configuration
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `search.provider-timeout` | `SEARCH_PROVIDER_TIMEOUT` | `PT6S` | Shared deadline for one search, an ISO-8601 duration. |
+
+A missing, zero or negative value stops startup with a message that names the setting, for example `search.provider-timeout must be a positive duration but was 'PT0S'`. `SearchFlights` itself also rejects a null, empty or duplicated provider list, a null executor and a non-positive timeout.
+
+#### Not yet available
+
+- Retries, a circuit breaker, separate or per-provider timeout settings and the partial-result API response: spec 010. (HTTP connect and read timeouts already exist, set from `search.provider-timeout`.)
+- Merging offers into itineraries, deduplication, pricing and validation: specs 006 to 008.
 
 ### 4.4 Search API
 

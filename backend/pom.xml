@@ -20,6 +20,9 @@
   <properties>
     <java.version>25</java.version>
     <archunit.version>1.5.1</archunit.version>
+    <!-- Spike tests (@Tag("spike")) are excluded from the default suite. Run them with -Pspike. -->
+    <test.excludedGroups>spike</test.excludedGroups>
+    <test.groups/>
   </properties>
 
   <dependencies>
@@ -53,6 +56,25 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <groups>${test.groups}</groups>
+          <excludedGroups>${test.excludedGroups}</excludedGroups>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <!-- On-demand concurrency spike: mvn test -Pspike -->
+      <id>spike</id>
+      <properties>
+        <test.groups>spike</test.groups>
+        <test.excludedGroups>none</test.excludedGroups>
+      </properties>
+    </profile>
+  </profiles>
 </project>

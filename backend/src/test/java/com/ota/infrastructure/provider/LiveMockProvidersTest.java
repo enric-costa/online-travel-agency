@@ -1,5 +1,6 @@
 package com.ota.infrastructure.provider;
 
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ota.domain.FlightProvider;
@@ -34,7 +35,7 @@ class LiveMockProvidersTest {
     }
 
     private static FlightProvider provider(ProviderPayloadParser parser, String variable, String fallback) {
-        return new HttpFlightProvider(parser, ProvidersConfiguration.api(url(variable, fallback)));
+        return new HttpFlightProvider(parser, ProvidersConfiguration.api(url(variable, fallback), Duration.ofSeconds(5)));
     }
 
     private static Map<String, List<FlightSegment>> segmentsByItinerary(List<ProviderOffer> offers) {

@@ -3,11 +3,15 @@ package com.ota.infrastructure.provider;
 import com.ota.domain.FlightProvider;
 import java.net.URI;
 import java.net.URISyntaxException;
+import com.ota.infrastructure.search.SearchProperties;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Locale;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.support.RestClientAdapter;
@@ -18,33 +22,38 @@ import org.springframework.web.service.invoker.HttpServiceProxyFactory;
  * a generated {@link ProviderHttpApi} proxy and the provider's payload parser.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(ProvidersProperties.class)
+@EnableConfigurationProperties({ProvidersProperties.class, SearchProperties.class})
 public class ProvidersConfiguration {
 
     @Bean
-    FlightProvider alphaFlightProvider(ProvidersProperties properties) {
+    FlightProvider alphaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.alpha-base-url", properties.alphaBaseUrl());
-        return new HttpFlightProvider(new AlphaJsonParser(), api(url));
+        return new HttpFlightProvider(new AlphaJsonParser(), api(url, search.providerTimeout()));
     }
 
     @Bean
-    FlightProvider betaFlightProvider(ProvidersProperties properties) {
+    FlightProvider betaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.beta-base-url", properties.betaBaseUrl());
-        return new HttpFlightProvider(new BetaXmlParser(), api(url));
+        return new HttpFlightProvider(new BetaXmlParser(), api(url, search.providerTimeout()));
     }
 
     @Bean
-    FlightProvider gammaFlightProvider(ProvidersProperties properties) {
+    FlightProvider gammaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.gamma-base-url", properties.gammaBaseUrl());
-        return new HttpFlightProvider(new GammaCsvParser(), api(url));
+        return new HttpFlightProvider(new GammaCsvParser(), api(url, search.providerTimeout()));
     }
 
     /**
      * The mocks (and real providers) may send content types without a charset, which Spring would
      * decode as ISO-8859-1. The payloads are UTF-8, so the String converter defaults to it.
+     * Connect and read timeouts equal the search timeout so an abandoned call ends by itself.
      */
-    static ProviderHttpApi api(String baseUrl) {
+    static ProviderHttpApi api(String baseUrl, Duration timeout) {
+        JdkClientHttpRequestFactory requestFactory =
+                new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(timeout).build());
+        requestFactory.setReadTimeout(timeout);
         RestClient client = RestClient.builder()
+                .requestFactory(requestFactory)
                 .baseUrl(baseUrl)
                 .configureMessageConverters(converters ->
                         converters.withStringConverter(new StringHttpMessageConverter(StandardCharsets.UTF_8)))

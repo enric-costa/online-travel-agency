@@ -1,5 +1,6 @@
 package com.ota.infrastructure.provider;
 
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -64,7 +65,7 @@ class HttpFlightProviderIntegrationTest {
     }
 
     private static HttpFlightProvider providerFor(ProviderId id, String baseUrl) {
-        return new HttpFlightProvider(parserFor(id), ProvidersConfiguration.api(baseUrl));
+        return new HttpFlightProvider(parserFor(id), ProvidersConfiguration.api(baseUrl, Duration.ofSeconds(5)));
     }
 
     private static ProviderPayloadParser parserFor(ProviderId id) {

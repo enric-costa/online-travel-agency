@@ -164,3 +164,35 @@ A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling
 - Live check against the Compose mocks passed.
 - Domain, fixture and integration tests found the four code defects above before the live check.
 - Not verified: behaviour under provider timeouts, retries and streaming, which are deferred (see `SOLUTION.md`).
+
+## Entry 003: concurrent_aggregation
+
+### Spec
+`.kiro/specs/003_concurrent_aggregation/`. A `SearchFlights` domain use case that queries the three providers concurrently with one shared deadline and graceful degradation, wired at the composition root with a `search.provider-timeout` setting (default `PT6S`). The concurrency model (virtual threads against `CompletableFuture` and structured concurrency) is recorded in `docs/adr/0004-concurrency-model.md`, backed by a spike.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the concurrent aggregation, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the adapters from spec 002. It went through requirements, design and tasks, which were reviewed before execution. The spec requires the concurrency choice to be decided by a spike and an ADR, not assumed.
+- Execution: an orchestrated "run all tasks" prompt on spec 003. The orchestrator dispatched one `spec-task-execution` sub-agent per task (or wave of independent tasks) following the dependency graph in `tasks.md`.
+- Task 7.2 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing. Waves ran in parallel where the dependency graph allowed it, for example the property tests, example tests and wiring tasks after `SearchFlights`.
+- `.kiro/steering/architecture.md`: `SearchFlights` and its result types live in `com.ota.domain` and depend only on JDK types (`ExecutorService`, `System.Logger`). The executor, the setting and the sorting of providers live in `com.ota.infrastructure.search`. `ArchitectureTest` enforces the boundary.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting, and the stream preference.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `003`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Spring normalises a negative `Duration` in the startup failure message, so a test assertion that expected the raw configured value failed. The behaviour was correct (startup fails and names `search.provider-timeout`). The assertion was adjusted to match the normalised message. No main code changed.
+- Parallel tasks briefly hit a compile error while a file was being edited by another task. It cleared once the other task finished and was not a defect in either change. This is the same pattern as the unexplained failed Maven run in entry 001, and here the cause was visible.
+- The example test `allCallsStartBeforeAnyIsReleased` in `SearchFlightsTest` submits the search to `Executors.newSingleThreadExecutor()` and never shuts it down. This was checked while writing this entry and it is still true. The executor is a non-daemon platform thread that outlives the test and is left to JVM exit. It is a test hygiene gap, not a behaviour error, and it was not fixed in this task because only this file was in scope. Closing it (try-with-resources or an `@AfterEach`) is a small follow-up.
+- `StructuredTaskScope` was not assumed to be final. It was checked on the project JDK (Temurin 25.0.3+9), where it does not compile without `--enable-preview`, so it is a preview API there. This kept it out of the choice and is recorded in the ADR. Option C was therefore not measured in the spike.
+
+### How the output was verified
+- `mvn test` in `backend/`: 2820 tests green, including `ArchitectureTest` (domain free of infrastructure and Spring).
+- Spike (test scope, excluded from the default suite): 3 providers at 200 ms gave median 205 ms and p95 208 ms for both candidates. With 500 concurrent searches the pool of 32 took 9605 ms and virtual threads took 217 ms. With one provider blocked forever both returned at about the timeout with two answers, but the pool run left one thread busy and the virtual-thread run left none. The figures and their limits (fakes, one machine, different thread baselines) are in the ADR.
+- Spring context tests: the bean is wired with the three providers in order, the default timeout applies, zero and negative timeouts fail startup naming `search.provider-timeout`, and the executor is closed on context close.
+- Live mocks test: the integration test ran `SearchFlights` through the adapters against the three mocks started with `docker compose`, with offers from all three providers and `SUCCESS` outcomes.
+- Degradation check: with `mock-beta` stopped, the search still returned the offers of the other providers instead of failing.
+- Not verified: the spike measures fakes and not real network behaviour. Concurrency is unbounded by design and no load or limiter test was run (see the ADR, spec 010 and spec 021). Task 8 (final `docker compose up --build` and health check) is still pending at the time of this entry.

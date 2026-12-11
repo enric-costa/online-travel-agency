@@ -1,0 +1,404 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `AggregatedResult`, `ProviderOutcome` (with the `Status` enum) and `SearchInterruptedException` in `com.ota.domain`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996108
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006000481
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006030616
+      }
+    ],
+    "1.2 Write unit tests for the type invariants": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996150
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006034424
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006149890
+      }
+    ],
+    "2.1 Create test-only `FakeFlightProvider` support in `com.ota.domain`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996176
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006002484
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006030927
+      }
+    ],
+    "2.2 Create the spike harness in test scope, excluded from the default suite": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996199
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006036798
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006150329
+      }
+    ],
+    "2.3 Verify on the project JDK that `StructuredTaskScope` is a preview API, then run the spike and keep the results": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996222
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006154146
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006212905
+      }
+    ],
+    "2.4 Write `docs/adr/0004-concurrency-model.md` from the ADR template and add it to the ADR index": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996245
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006220035
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006273676
+      }
+    ],
+    "3.1 Implement `SearchFlights` in `com.ota.domain` with the chosen executor strategy": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996269
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006277755
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006313537
+      }
+    ],
+    "3.2 Write property test for exactly-once invocation": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996292
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006318806
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006415247
+      }
+    ],
+    "3.3 Write property test for offers content and order": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996315
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006321099
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006415997
+      }
+    ],
+    "3.4 Write property test for outcomes": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996336
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006323733
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006416574
+      }
+    ],
+    "3.5 Write property test for concurrent search isolation": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996359
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006326160
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006417398
+      }
+    ],
+    "3.6 Write example tests for timing, timeout, logging, interruption, load and edge cases": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996384
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006422335
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006519977
+      }
+    ],
+    "4.1 Add `SearchProperties` and `SearchConfiguration` in `com.ota.infrastructure.search` and the `search.provider-timeout` setting (default `PT6S`) in `application.yml`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996411
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006329443
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006418133
+      }
+    ],
+    "4.2 Give the provider `RestClient` connect and read timeouts from `search.provider-timeout` in `ProvidersConfiguration`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996437
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006424337
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006520756
+      }
+    ],
+    "4.3 Write Spring context tests": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996461
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006523667
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006717482
+      }
+    ],
+    "5. Checkpoint: unit, property and architecture tests": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996487
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006721444
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006805517
+      }
+    ],
+    "6.1 Write an integration test that runs `SearchFlights` through the adapters against the three running mocks": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996508
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006808686
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006834922
+      }
+    ],
+    "6.2 Run the integration test against the mocks started with `docker compose`, and verify graceful degradation by stopping one mock": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996529
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006838485
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006883183
+      }
+    ],
+    "7.1 Add the real-time aggregation flow with a sequence diagram to `SOLUTION.md`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996553
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006886876
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006940236
+      }
+    ],
+    "7.2 Add the 003 entry to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996575
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006889674
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006918269
+      }
+    ],
+    "8. Final checkpoint: full verification": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797005996600
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006943105
+      },
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797007126611
+      }
+    ],
+    "1. Add the domain result types": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006149916
+      }
+    ],
+    "2. Run the concurrency spike and write the ADR": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006273716
+      }
+    ],
+    "3. Implement `SearchFlights`": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006520024
+      }
+    ],
+    "4. Wire the use case at the composition root": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006717524
+      }
+    ],
+    "6. Integration against the real mocks": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006883208
+      }
+    ],
+    "7. Documentation": [
+      {
+        "executionId": "4be05a05-ced6-4d46-871b-6d9416f59be0",
+        "chatSessionId": "sess_dbcff62a-8081-4bfd-97d9-f8988736e8d0",
+        "timestamp": 1797006940266
+      }
+    ]
+  }
+}

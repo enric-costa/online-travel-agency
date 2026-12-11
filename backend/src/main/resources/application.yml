@@ -5,3 +5,6 @@ providers:
   alpha-base-url: ${PROVIDERS_ALPHA_BASE_URL:http://localhost:8081}
   beta-base-url: ${PROVIDERS_BETA_BASE_URL:http://localhost:8082}
   gamma-base-url: ${PROVIDERS_GAMMA_BASE_URL:http://localhost:8083}
+
+search:
+  provider-timeout: ${SEARCH_PROVIDER_TIMEOUT:PT6S}
