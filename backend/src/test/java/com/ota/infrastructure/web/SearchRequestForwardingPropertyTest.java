@@ -8,6 +8,7 @@ import com.ota.domain.FlightProvider;
 import com.ota.domain.FlightSearch;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOffer;
+import com.ota.domain.Markup;
 import com.ota.domain.SearchFlights;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -64,7 +65,8 @@ class SearchRequestForwardingPropertyTest {
 
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
-            SearchFlights searchFlights = new SearchFlights(List.of(recording), executor, Duration.ofSeconds(5));
+            SearchFlights searchFlights = new SearchFlights(List.of(recording), executor, Duration.ofSeconds(5),
+                    new Markup(java.math.BigDecimal.ZERO));
             MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ItinerariesController(searchFlights)).build();
 
             mockMvc.perform(get("/api/itineraries")

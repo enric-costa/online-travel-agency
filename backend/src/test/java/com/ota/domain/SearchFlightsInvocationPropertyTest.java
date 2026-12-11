@@ -40,7 +40,7 @@ class SearchFlightsInvocationPropertyTest {
         FlightSearch search = randomSearch(random);
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            new SearchFlights(List.copyOf(providers), executor, TIMEOUT).search(search);
+            new SearchFlights(List.copyOf(providers), executor, TIMEOUT, new Markup(new BigDecimal("5"))).search(search);
         }
 
         for (FakeFlightProvider provider : providers) {

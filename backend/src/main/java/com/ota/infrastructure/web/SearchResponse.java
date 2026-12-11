@@ -10,7 +10,7 @@ public record SearchResponse(List<OfferDto> offers, List<ProviderStatusDto> prov
 
     public static SearchResponse from(AggregatedResult result) {
         return new SearchResponse(
-                result.offers().stream().map(OfferDto::from).toList(),
+                result.itineraries().stream().map(OfferDto::from).toList(),
                 result.outcomes().stream().map(ProviderStatusDto::from).toList());
     }
 }

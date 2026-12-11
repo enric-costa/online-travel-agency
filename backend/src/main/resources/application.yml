@@ -8,3 +8,6 @@ providers:
 
 search:
   provider-timeout: ${SEARCH_PROVIDER_TIMEOUT:PT6S}
+
+pricing:
+  markup-percent: ${PRICING_MARKUP_PERCENT:5}

@@ -7,10 +7,13 @@ import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightProvider;
 import com.ota.domain.FlightSearch;
 import com.ota.domain.ProviderId;
-import com.ota.domain.ProviderOffer;
+import com.ota.domain.Markup;
+import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderOutcome;
 import com.ota.domain.SearchFlights;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
@@ -20,7 +23,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -52,7 +54,7 @@ class LiveSearchFlightsTest {
     }
 
     @Test
-    void searchThroughRealAdaptersReturnsOffersFromAllThreeProvidersWithSuccess() {
+    void searchThroughRealAdaptersReturnsOneOfferPerItineraryWithAllThreeProvidersSuccessful() {
         String alphaUrl = url("PROVIDERS_ALPHA_BASE_URL", "http://localhost:8081");
         String betaUrl = url("PROVIDERS_BETA_BASE_URL", "http://localhost:8082");
         String gammaUrl = url("PROVIDERS_GAMMA_BASE_URL", "http://localhost:8083");
@@ -65,7 +67,7 @@ class LiveSearchFlightsTest {
                 new HttpFlightProvider(new GammaCsvParser(), ProvidersConfiguration.api(gammaUrl, TIMEOUT)));
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT).search(SEARCH);
+            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(new BigDecimal("5"))).search(SEARCH);
 
             assertThat(result.outcomes())
                     .extracting(ProviderOutcome::provider, ProviderOutcome::status)
@@ -73,8 +75,13 @@ class LiveSearchFlightsTest {
                             org.assertj.core.groups.Tuple.tuple(ProviderId.ALPHA, ProviderOutcome.Status.SUCCESS),
                             org.assertj.core.groups.Tuple.tuple(ProviderId.BETA, ProviderOutcome.Status.SUCCESS),
                             org.assertj.core.groups.Tuple.tuple(ProviderId.GAMMA, ProviderOutcome.Status.SUCCESS));
-            assertThat(result.offers().stream().map(ProviderOffer::provider).collect(Collectors.toSet()))
-                    .containsExactlyInAnyOrder(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA);
+            // The compose catalogue has one itinerary on the Known_Route, sold by all three providers.
+            // It comes back once, at the cheapest provider price plus the 5% markup.
+            assertThat(result.itineraries()).hasSize(1);
+            PricedItinerary itinerary = result.itineraries().get(0);
+            assertThat(itinerary.finalPrice().amount())
+                    .isEqualByComparingTo(itinerary.basePrice().amount().multiply(new BigDecimal("1.05"))
+                            .setScale(2, RoundingMode.HALF_UP));
         }
     }
 }

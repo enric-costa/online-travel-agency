@@ -36,7 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightSearch;
 import com.ota.domain.FlightSegment;
+import com.ota.domain.Markup;
 import com.ota.domain.Money;
+import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOffer;
 import com.ota.domain.ProviderOutcome;
@@ -111,6 +113,8 @@ class ItinerariesControllerTest {
                 .andExpect(jsonPath("$.offers.length()").value(2))
                 .andExpect(jsonPath("$.offers[0].provider").value("ALPHA"))
                 .andExpect(jsonPath("$.offers[0].offerId").value("A-1001"))
+                .andExpect(jsonPath("$.offers[0].itineraryId").value("IB|IB3210|MAD|BCN|2026-06-01T08:00:00Z"))
+                .andExpect(jsonPath("$.offers[0].price.amount").value(132.55))
                 .andExpect(jsonPath("$.offers[0].price.currency").value("EUR"))
                 .andExpect(jsonPath("$.offers[0].segments[0].carrierCode").value("IB"))
                 .andExpect(jsonPath("$.offers[0].segments[0].carrierName").value("Iberia"))
@@ -127,8 +131,8 @@ class ItinerariesControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(body)
-                .contains("\"amount\":120.50")
-                .contains("\"amount\":99.00")
+                .contains("\"amount\":132.55")
+                .contains("\"amount\":108.90")
                 .contains("\"departure\":\"2026-06-01T08:00:00Z\"")
                 .contains("\"arrival\":\"2026-06-01T09:15:00Z\"");
         assertThat(body.indexOf("A-1001")).isLessThan(body.indexOf("B-2002"));
@@ -274,9 +278,12 @@ class ItinerariesControllerTest {
         return new ProviderOutcome(provider, status, Duration.ofMillis(millis));
     }
 
-    private static ProviderOffer offer(ProviderId provider, String offerId, BigDecimal amount) {
+    /** Prices the offer with a 10% markup, so the final price differs from the provider price. */
+    private static PricedItinerary offer(ProviderId provider, String offerId, BigDecimal amount) {
         FlightSegment segment = new FlightSegment("IB", "Iberia", "IB3210", "MAD", "BCN",
                 Instant.parse("2026-06-01T08:00:00Z"), Instant.parse("2026-06-01T09:15:00Z"));
-        return new ProviderOffer(provider, offerId, List.of(segment), new Money(amount, "EUR"));
+        return PricedItinerary.of(
+                new ProviderOffer(provider, offerId, List.of(segment), new Money(amount, "EUR")),
+                new Markup(BigDecimal.TEN));
     }
 }

@@ -29,11 +29,11 @@ class SearchFlightsIsolationPropertyTest {
     }
 
     /** What a search yields, ignoring elapsed times, which differ between runs. */
-    private record Observed(List<ProviderOffer> offers, List<ProviderId> providers,
+    private record Observed(List<PricedItinerary> itineraries, List<ProviderId> providers,
                             List<ProviderOutcome.Status> statuses) {
         static Observed of(AggregatedResult result) {
             return new Observed(
-                    result.offers(),
+                    result.itineraries(),
                     result.outcomes().stream().map(ProviderOutcome::provider).toList(),
                     result.outcomes().stream().map(ProviderOutcome::status).toList());
         }
@@ -53,7 +53,7 @@ class SearchFlightsIsolationPropertyTest {
 
         try (ExecutorService providerExecutor = Executors.newVirtualThreadPerTaskExecutor();
                 ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
-            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT);
+            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT, new Markup(new BigDecimal("5")));
 
             List<Observed> alone = searches.stream().map(s -> Observed.of(useCase.search(s))).toList();
 

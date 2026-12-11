@@ -21,7 +21,7 @@ export function ResultsTable({ offers }: ResultsTableProps) {
       </thead>
       <tbody>
         {offers.map((offer) => (
-          <tr key={offer.offerId}>
+          <tr key={offer.itineraryId}>
             <td>{airlineNames(offer.segments)}</td>
             <td>{flightNumbers(offer.segments)}</td>
             <td>{formatUtc(offer.segments[0].departure)}</td>

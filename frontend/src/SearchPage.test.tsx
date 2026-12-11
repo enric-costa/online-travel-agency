@@ -23,6 +23,7 @@ function offer(overrides: Partial<Offer> = {}): Offer {
   return {
     provider: 'ALPHA',
     offerId: 'alpha-1',
+    itineraryId: `itinerary-${overrides.offerId ?? 'alpha-1'}`,
     price: { amount: 86.94, currency: 'EUR' },
     segments: [segment()],
     ...overrides,
@@ -194,6 +195,22 @@ describe('SearchPage success paths', () => {
     expect(row[2]).toBe('2026-01-01 23:59')
     expect(row[3]).toBe('2026-01-02 00:05')
     expect(row[4]).toBe('0.50 USD')
+  })
+
+  it('shows each row with the price returned by the API, unchanged', async () => {
+    stubFetch(
+      searchResponse([
+        offer({ offerId: 'a-1', price: { amount: 95.5, currency: 'EUR' } }),
+        offer({ provider: 'BETA', offerId: 'b-1', price: { amount: 103, currency: 'EUR' } }),
+      ]),
+    )
+    const user = userEvent.setup()
+    render(<SearchPage />)
+    await fillForm(user, lisFco)
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+
+    await screen.findByRole('table')
+    expect(bodyRows().map((row) => row[4])).toEqual(['95.50 EUR', '103.00 EUR'])
   })
 
   it('sends exactly one request with encoded values and unchanged case', async () => {

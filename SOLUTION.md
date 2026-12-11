@@ -66,7 +66,37 @@ Enforcement: `ArchitectureTest` (ArchUnit, test scope) checks both domain rules 
 
 ## 3. Domain and data model
 
-The common provider offer model (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`) is delivered by spec 002 and described in [section 4.2](#42-ports-and-adapters). It is extended by spec 006 (itinerary identity and deduplication), spec 007 (pricing rules) and spec 008 (validation rules).
+The common provider offer model (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`) is delivered by spec 002 and described in [section 4.2](#42-ports-and-adapters). It is extended by spec 007 (itinerary identity, cheapest selection and markup, described below) and spec 008 (validation rules).
+
+### 3.1 Itinerary identity, cheapest selection and markup
+
+Delivered by spec 007. Three rules in `com.ota.domain` make every itinerary appear once, at the cheapest provider price plus the OTA markup. The decision and its alternatives are recorded in the itinerary ADR in `docs/adr/`.
+
+| Type | Responsibility |
+|---|---|
+| `ItineraryKey` | The identity of an itinerary. One `SegmentKey` per segment, in travel order, made of carrier code, flight number, origin, destination and departure instant. `asText()` gives the `itineraryId`. |
+| `CheapestOffers` | `select(List<ProviderOffer>)` reduces offers to one per `ItineraryKey`. |
+| `Markup` | A percent from 0 to 100. `applyTo(Money)` returns the final price. |
+| `PricedItinerary` | One deduplicated itinerary: `itineraryId`, the winning `ProviderOffer`, `basePrice`, `markupPercent` and `finalPrice`. |
+
+Identity rules:
+
+- Two offers are the same itinerary if and only if they have the same number of segments and equal key fields in each position. Carrier name, arrival instant, price, provider and offer id are not part of the key, so they never split an itinerary.
+- Segment order matters. The same segments in another order are a different itinerary. Two flights with the same flight number but different departure instants are different itineraries.
+- Departures are compared as instants (UTC), so the same instant formatted differently by a provider gives the same key. Carrier code, origin and destination are already trimmed and upper-cased by `FlightSegment`, and the key does the same for the flight number.
+- The text form (`itineraryId`) joins the fields of a segment with `|` and segments with `>`, for example `VY|VY1000|LIS|FCO|2026-01-01T13:50:00Z`. The characters `%`, `|` and `>` inside a field are percent-encoded, so different keys never give the same text.
+
+Cheapest selection:
+
+- One offer is kept per key: the lowest base price. On equal prices the provider first in `ALPHA`, `BETA`, `GAMMA` order wins, and on a full tie within one provider the offer that appeared first wins. The result does not depend on which call finished first.
+- The kept offer is returned unchanged, and the result is ordered by the first appearance of each key.
+- Prices are compared by amount only, in line with the euro assumption (A-22).
+
+Markup:
+
+- `finalPrice = basePrice x (1 + percent / 100)`, rounded `HALF_UP` to two decimals, in the currency of the base price. All arithmetic is `BigDecimal`. For example 100.00 becomes 105.00 and 224.67 becomes 235.90 at 5%.
+- `SearchFlights` collects the offers of the providers that answered exactly as in section 4.3, then selects and prices them. Failed or timed-out providers are left out of the selection and keep their outcome. One `DEBUG` log line per search reports the offers received and the duplicates dropped.
+- The base price and the markup percent stay in the domain (`PricedItinerary`) so a later spec can persist them. The Search API does not expose them (section 4.4).
 
 ## 4. Provider integration and aggregation flow
 
@@ -103,11 +133,11 @@ All three filters are optional. An absent or blank filter adds no constraint, an
 
 #### Catalogue
 
-The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own itineraries, their number drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY`, generated from the seed, the date and that range with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume has no default: it must be set, from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. From 10 itineraries per day, every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so specs 006 and 007 can group and compare them. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
+The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own itineraries, their number drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY`, generated from the seed, the date and that range with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume has no default: it must be set, from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. From 10 itineraries per day, every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so spec 007 can match them and keep the cheapest. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
 
 #### Output formats
 
-Each format uses its own field names, date-time notation and price notation. The examples below come from a live `docker compose` run of `curl -i 'http://localhost:808{1,2,3}/itineraries'` (ports 8081, 8082 and 8083) with the compose catalogue (one day, one itinerary, `LIS` to `FCO` on 2026-01-01). Each response is complete. Itinerary `I0001` is offered by all three providers at different prices (230.65 in Alpha, 224.67 in Beta, 252.57 in Gamma), because each provider applies its own price factor to one shared itinerary.
+Each format uses its own field names, date-time notation and price notation. The examples below come from a live `docker compose` run of `curl -i 'http://localhost:808{1,2,3}/itineraries'` (ports 8081, 8082 and 8083) with the compose catalogue (one day, one itinerary, `LIS` to `FCO` on 2026-01-01). Each response is complete. Itinerary `I0001` is offered by all three providers at different prices (230.65 in Alpha, 224.67 in Beta, 252.57 in Gamma), because each provider applies its own price factor to one shared itinerary. The mock still returns all three, one per provider. The backend reduces them to one (section 3.1).
 
 **Alpha, JSON** (`application/json`): a list of itineraries, ISO-8601 instants, price as a JSON number.
 
@@ -192,7 +222,7 @@ curl 'http://localhost:8081/itineraries'   # the one itinerary: LIS to FCO on 20
 curl 'http://localhost:8080/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01'
 ```
 
-The backend returns three offers, one per provider, for the same itinerary, at three different prices. Changing the volume, the seed or the window changes the catalogue, so the demo route must be read again with the call without filters.
+The three mocks offer this one itinerary at three different prices (230.65, 224.67 and 252.57), but the backend returns it once: the cheapest offer (Beta, 224.67) at the final price 235.90 with the default 5% markup (see section 3.1 and section 4.4). Changing the volume, the seed or the window changes the catalogue, so the demo route must be read again with the call without filters.
 
 Memory and time. Measured in 2026 on an Apple M1 Pro (10 CPUs, 32 GiB, macOS, OpenJDK 25.0.3 Temurin) with `mvn test -Dtest=CatalogueMeasurementTest -Dmock.measure=true`:
 
@@ -245,7 +275,7 @@ flowchart LR
 | `FlightSearch` | `origin`, `destination` (three letters, upper-cased) and `date` (`LocalDate`). |
 | `FlightProvider` | The port: `ProviderId id()` and `List<ProviderOffer> search(FlightSearch)`. It returns an empty list only when the provider answered and nothing matched. |
 
-The model is minimal on purpose. Itinerary identity, deduplication, pricing and validation rules arrive in specs 006 to 008. The domain imports no JSON, XML or HTTP types, which `ArchitectureTest` now enforces: `com.ota.domain` must not depend on `tools.jackson`, `com.fasterxml`, `javax.xml`, `jakarta.xml` or `org.springframework.web`, and those types may only be used from `com.ota.infrastructure`.
+The model is minimal on purpose. Itinerary identity, cheapest selection and markup were added by spec 007 (section 3.1) and validation rules arrive in spec 008. The domain imports no JSON, XML or HTTP types, which `ArchitectureTest` now enforces: `com.ota.domain` must not depend on `tools.jackson`, `com.fasterxml`, `javax.xml`, `jakarta.xml` or `org.springframework.web`, and those types may only be used from `com.ota.infrastructure`.
 
 #### Adapter and parser structure (`com.ota.infrastructure.provider`)
 
@@ -303,7 +333,7 @@ The adapters are deliberately plain. These are not implemented here:
 
 ### 4.3 Real-time aggregation flow
 
-Delivered by spec 003. `SearchFlights` (in `com.ota.domain`) queries all configured providers at the same time and returns the offers of those that answered, plus one outcome per provider. The Search API (section 4.4, spec 004) is its only caller and exposes it over HTTP. The concurrency model is recorded in [ADR 0004](docs/adr/0004-concurrency-model.md).
+Delivered by spec 003, extended by spec 007. `SearchFlights` (in `com.ota.domain`) queries all configured providers at the same time and returns the offers of those that answered, plus one outcome per provider. Since spec 007 the offers are then reduced to one per itinerary and priced with the markup (section 3.1), so the result holds `PricedItinerary` values and not provider offers. The provider calls, deadline and outcomes described here are unchanged. The Search API (section 4.4, spec 004) is its only caller and exposes it over HTTP. The concurrency model is recorded in [ADR 0004](docs/adr/0004-concurrency-model.md).
 
 ```mermaid
 sequenceDiagram
@@ -331,6 +361,8 @@ sequenceDiagram
   S-->>C: AggregatedResult(ALPHA offers, [ALPHA SUCCESS, BETA FAILED, GAMMA TIMED_OUT])
 ```
 
+The diagram shows the provider calls only. After the calls, spec 007 selects the cheapest offer per itinerary and applies the markup before returning.
+
 #### Behaviour
 
 - One call per provider is submitted to an injected `ExecutorService`, then the caller collects the results in configured provider order. Because all calls run at once, the total time is bounded by the slowest answering provider or the deadline, not by the sum of the calls.
@@ -344,7 +376,7 @@ sequenceDiagram
 | `TIMED_OUT` | The provider had not answered when the shared deadline passed. Its `elapsed` is the configured timeout. | Left out. |
 
 - Graceful degradation: a failed or slow provider never fails the search. Its offers are left out, the cause is logged at `WARNING` with the provider id and elapsed time, and the outcome tells the caller what happened. If every provider fails, the result has no offers and three non-`SUCCESS` outcomes. Spec 010 builds the partial-result response and retry policy on top of this.
-- The offers keep the configured provider order (`ALPHA`, `BETA`, `GAMMA`, sorted by id in the composition point), and the offers of one provider keep the order it returned. The result is the same for the same answers however the calls interleave.
+- The offers are collected in the configured provider order (`ALPHA`, `BETA`, `GAMMA`, sorted by id in the composition point), and the offers of one provider keep the order it returned. This collected list is the input of the cheapest selection of spec 007, which orders its result by the first appearance of each itinerary. The result is the same for the same answers however the calls interleave.
 - Interruption: if the calling thread is interrupted while it waits, all pending calls are cancelled, the interrupt flag is restored and `SearchInterruptedException` is thrown. This is the only way `search` fails.
 - Cancelling a call after the deadline interrupts its thread, so the thread is released when the provider code reacts to the interrupt. The HTTP adapters also have connect and read timeouts equal to `search.provider-timeout` (see section 4.2), so a call blocked in non-interruptible I/O keeps its virtual thread for about one timeout at most. This does not delay the response, because the search stops waiting at the deadline.
 
@@ -359,17 +391,20 @@ sequenceDiagram
 | Property | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `search.provider-timeout` | `SEARCH_PROVIDER_TIMEOUT` | `PT6S` | Shared deadline for one search, an ISO-8601 duration. |
+| `pricing.markup-percent` | `PRICING_MARKUP_PERCENT` | `5` | OTA markup in percent, applied to the cheapest base price of each itinerary (spec 007, section 3.1). |
 
-A missing, zero or negative value stops startup with a message that names the setting, for example `search.provider-timeout must be a positive duration but was 'PT0S'`. `SearchFlights` itself also rejects a null, empty or duplicated provider list, a null executor and a non-positive timeout.
+A missing, zero or negative timeout stops startup with a message that names the setting, for example `search.provider-timeout must be a positive duration but was 'PT0S'`. `SearchFlights` itself also rejects a null, empty or duplicated provider list, a null executor, a non-positive timeout and a null markup.
+
+`pricing.markup-percent` must be a number from 0 to 100, with `0` meaning no markup. `PricingProperties` binds it and `SearchConfiguration` builds the `Markup`. A negative value, a value over 100 or an empty value stops startup with a message that names the setting and the value, for example `pricing.markup-percent must be between 0 and 100 but was '100.01'`. A value that is not a number fails in Spring binding, whose message also names the property and the value.
 
 #### Not yet available
 
 - Retries, a circuit breaker, separate or per-provider timeout settings and the partial-result API response: spec 010. (HTTP connect and read timeouts already exist, set from `search.provider-timeout`.)
-- Merging offers into itineraries, deduplication, pricing and validation: specs 006 to 008.
+- Validation of itineraries: spec 008.
 
 ### 4.4 Search API
 
-Delivered by spec 004, extended by spec 013 (filters). The backend exposes the aggregated search of section 4.3 over HTTP. The controller is a thin delivery adapter in `com.ota.infrastructure.web`: it validates the query parameters, calls `SearchFlights` once and maps the `AggregatedResult` to DTO records. Domain records are never serialised, so the API contract can change independently of the domain. The error format decision is recorded in [ADR 0005](docs/adr/0005-api-error-format.md).
+Delivered by spec 004, extended by spec 013 (filters) and spec 007 (one offer per itinerary at the final price). The backend exposes the aggregated search of section 4.3 over HTTP. The controller is a thin delivery adapter in `com.ota.infrastructure.web`: it validates the query parameters, calls `SearchFlights` once and maps the `AggregatedResult` to DTO records. Domain records are never serialised, so the API contract can change independently of the domain. The error format decision is recorded in [ADR 0005](docs/adr/0005-api-error-format.md).
 
 #### Endpoint
 
@@ -391,10 +426,11 @@ The body is an object so later specs can add fields without breaking clients.
 
 | Field | Meaning |
 |---|---|
-| `offers` | One entry per provider offer, in aggregation order (providers `ALPHA`, `BETA`, `GAMMA`, each in the order it returned). Empty when nothing matched. |
-| `offers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
-| `offers[].offerId` | The provider's offer id, for example `ALPHA-D20260101-I0001`. |
-| `offers[].price` | `{ "amount", "currency" }`. `amount` is a JSON number with two decimals and no floating-point error. `currency` is copied unchanged from the provider offer. |
+| `offers` | One entry per distinct itinerary, in order of the first appearance of each itinerary in the aggregation (providers `ALPHA`, `BETA`, `GAMMA`, each in the order it returned). Empty when nothing matched. |
+| `offers[].provider` | `ALPHA`, `BETA` or `GAMMA`: the provider of the cheapest offer for the itinerary. |
+| `offers[].offerId` | The offer id of the cheapest offer, for example `BETA-D20260101-I0001`. |
+| `offers[].itineraryId` | The stable identity of the itinerary (section 3.1), for example `VY|VY1000|LIS|FCO|2026-01-01T13:50:00Z`. |
+| `offers[].price` | `{ "amount", "currency" }`. `amount` is the final price: the cheapest base price plus the markup, a JSON number with two decimals and no floating-point error. `currency` is copied unchanged from the provider offer. The base price and the markup percent are not in the response. |
 | `offers[].segments[]` | Ordered flight segments: `carrierCode`, `carrierName`, `flightNumber`, `origin`, `destination`, `departure`, `arrival`. Times are ISO-8601 UTC instants. |
 | `providers` | One entry per provider, always present, also when `offers` is empty. |
 | `providers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
@@ -422,7 +458,7 @@ Every invalid parameter is reported in one response, and the use case is not cal
 
 #### Examples
 
-Both examples come from a live `docker compose up --build` run against the full stack (backend and the three mocks), calling the backend on port 8080. The first is complete apart from line breaks and indentation, and the second is not trimmed apart from line breaks.
+The examples call the backend on port 8080 of the full stack (backend and the three mocks) started with `docker compose up --build`. The first is complete apart from line breaks and indentation. The second comes from the live run of spec 004 and is not trimmed apart from line breaks.
 
 Request, with a lower-case origin:
 
@@ -430,7 +466,7 @@ Request, with a lower-case origin:
 curl -i 'http://localhost:8080/api/itineraries?origin=lis&destination=FCO&date=2026-01-01'
 ```
 
-Response: the compose catalogue holds one itinerary for this route, so the answer has 3 offers, one per provider, for the same flight at three different prices. All three providers answered `SUCCESS`.
+Response: the compose catalogue holds one itinerary for this route. The three providers offer it at 230.65 (Alpha), 224.67 (Beta) and 252.57 (Gamma), and the answer has one offer: Beta's, the cheapest, at the final price 235.90 (224.67 plus the default 5% markup, rounded half up). All three providers answered `SUCCESS`. The offer shown is derived from the documented mock prices and the markup rule, not copied from a live run after spec 007; the provider statuses keep the values of the live run of spec 004.
 
 ```
 HTTP/1.1 200
@@ -441,33 +477,10 @@ Content-Type: application/json
 {
   "offers": [
     {
-      "provider": "ALPHA",
-      "offerId": "ALPHA-D20260101-I0001",
-      "price": { "amount": 230.65, "currency": "EUR" },
-      "segments": [
-        {
-          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
-          "origin": "LIS", "destination": "FCO",
-          "departure": "2026-01-01T13:50:00Z", "arrival": "2026-01-01T20:00:00Z"
-        }
-      ]
-    },
-    {
       "provider": "BETA",
       "offerId": "BETA-D20260101-I0001",
-      "price": { "amount": 224.67, "currency": "EUR" },
-      "segments": [
-        {
-          "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
-          "origin": "LIS", "destination": "FCO",
-          "departure": "2026-01-01T13:50:00Z", "arrival": "2026-01-01T20:00:00Z"
-        }
-      ]
-    },
-    {
-      "provider": "GAMMA",
-      "offerId": "GAMMA-D20260101-I0001",
-      "price": { "amount": 252.57, "currency": "EUR" },
+      "itineraryId": "VY|VY1000|LIS|FCO|2026-01-01T13:50:00Z",
+      "price": { "amount": 235.90, "currency": "EUR" },
       "segments": [
         {
           "carrierCode": "VY", "carrierName": "Vueling", "flightNumber": "VY1000",
@@ -503,13 +516,12 @@ An invalid request, `origin=zz&destination=LIS&date=2026-02-30`, answers 400 wit
 #### Not yet available
 
 - Price and carrier filters, sorting and pagination: specs 013 and 014.
-- Deduplication, cheapest selection and markup: specs 006 and 007. Offers are listed per provider, so the same itinerary can appear once per provider.
 - Itinerary validation: spec 008. The deliberately invalid mock itineraries are still returned.
 - Retries, a circuit breaker and the 503 policy for total provider failure: spec 010.
 
 ### 4.5 Frontend
 
-Delivered by spec 006 (minimal search page), updated by spec 015. The frontend has one page, the Search_Page, which replaces the placeholder of spec 000. It has a form with three labelled fields (origin, destination, date), a results area and the Health_Line from section 1.1 below the title. It shows the offers of section 4.4 exactly as the API returns them, with no grouping, sorting or arithmetic.
+Delivered by spec 006 (minimal search page), updated by spec 015. The frontend has one page, the Search_Page, which replaces the placeholder of spec 000. It has a form with three labelled fields (origin, destination, date), a results area and the Health_Line from section 1.1 below the title. It shows the offers of section 4.4 exactly as the API returns them, with no grouping, sorting or arithmetic. Since spec 007 each offer is one itinerary at its final price, so the page shows that price as received and uses `itineraryId` as the row key. The response guard now also requires `itineraryId` to be a string. Columns, empty state and provider warning are unchanged.
 
 #### States
 
@@ -568,13 +580,13 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-02 | The frontend reaches the backend through an nginx proxy on one origin, so no CORS is configured. | A same-origin URL is the simplest setup for a local compose stack. | The backend does not accept cross-origin browser calls. Running the frontend from another origin needs CORS added. | 000 |
 | A-03 | Health is a small hand-written controller (`GET /api/health`), not Spring Boot Actuator. | It avoids a dependency and gives Docker and the frontend one stable URL. | There are no readiness details, metrics or dependency checks. Add Actuator if a later spec needs them. | 000 |
 | A-04 | Spring Boot 4.2.0 on Java 25 is the backend framework ([ADR 0001](docs/adr/0001-backend-framework.md)). The framework is confined to `infrastructure` and the composition root. | Ecosystem fit for HTTP clients, validation, data access and tests, plus Java 25 support. | The stack depends on recent Spring Boot 4.x and Java 25 images. Replacing the framework means rewriting `infrastructure` and the composition root, not the domain. | 000 |
-| A-05 | The mock providers are deterministic. One seed, start date and day count give the same catalogue every time, and all three mocks must be configured with the same values to share it. | Repeatable tests and demos, and shared itineraries that specs 006 and 007 can group and compare. | Results do not vary between runs, so the mocks do not model real-world churn. A mock configured differently from the others stops sharing itineraries. | 001 |
+| A-05 | The mock providers are deterministic. One seed, start date and day count give the same catalogue every time, and all three mocks must be configured with the same values to share it. | Repeatable tests and demos, and shared itineraries that spec 007 can match and compare. | Results do not vary between runs, so the mocks do not model real-world churn. A mock configured differently from the others stops sharing itineraries. | 001 |
 | A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01; compose sets 1 day), with a number of itineraries per day drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY` (compose sets 1 to 1). It is not a daily schedule repeated every day. The spec 001 range of 200 to 999 flights per day is superseded. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M itineraries per day are possible with more heap (A-29); the backend side belongs to the large-dataset spec. | 001, 005 |
 | A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 019 volumes this means very large responses. Streaming and large profiles are owned by spec 019. | 001 |
-| A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Spec 006 owns time zone normalisation when it defines itinerary identity. | 001 |
-| A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 006 to 008 realistic input to group, price and validate. | Real providers will not always agree so exactly on segment data. Deduplication in spec 006 may need to be more tolerant. Until spec 008 the invalid itineraries are returned by the API. | 001 |
+| A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Itinerary identity (spec 007) compares UTC instants. | 001 |
+| A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 007 and 008 realistic input to deduplicate, price and validate. | Real providers will not always agree so exactly on segment data. The exact key of spec 007 (A-39) would then fail to merge them and may need to be more tolerant. Until spec 008 the invalid itineraries are returned by the API. | 001 |
 | A-10 | The mock runtime is Spring Boot, in a separate `mock/` module that does not depend on `backend/` ([ADR 0002](docs/adr/0002-mock-provider-runtime.md)). | Reuses the backend toolchain, build and boundary tests. | Three Spring Boot containers use more memory and start more slowly than a Node or plain JDK server. The `pom.xml` parent is duplicated, so version bumps are made twice. | 001 |
-| A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 006 to 008. | The model has no itinerary identity key and no base and final price. Those specs extend it. | 002 |
+| A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 007 and 008. | The model had no itinerary identity key and no base and final price. Spec 007 added them (`ItineraryKey`, `Markup`, `PricedItinerary`, A-38 to A-45). Spec 008 extends it with validation. | 002, 007 |
 | A-12 | `Money` is a `BigDecimal` of scale 2, and an amount with more than two decimals is rejected, never rounded. The currency is three upper-case letters and is not checked against a list. | Prevents silent loss of precision from a provider. | A provider that sends three decimals fails its whole payload (see A-14). A non-existent currency code is accepted. | 002 |
 | A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over an `@HttpExchange` interface on `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md)). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | The proxy is generated at runtime, so annotation mistakes show up at startup or call time. Per-provider transport differences need a change to the shared class. | 002 |
 | A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
@@ -584,7 +596,7 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 021 decide whether to add a limiter or bulkhead. | 003 |
 | A-19 | One shared deadline applies to the whole search: `start + search.provider-timeout` (default 6 s). The HTTP connect and read timeouts use the same value. | Bounds the search at about one timeout however many providers hang. | There is no per-provider timeout and no separate connect and read setting. A slow but healthy provider gets no more time than a hung one. Spec 010 decides whether to tune this. | 003 |
 | A-20 | A failed or timed-out provider is dropped from the result. The search still succeeds with the offers of the others. The cause is logged, and the outcome carries only the status and elapsed time. | A provider failure must not break the search. | Callers see less data without an error. The outcome has no error detail, and a log is needed to diagnose it. Spec 010 builds the partial-result policy on top. | 003 |
-| A-21 | Offers are returned per provider, in the fixed order `ALPHA`, `BETA`, `GAMMA`, each in the order the provider returned them. There is no merging or ranking. | The result is the same for the same answers however the calls interleave. | The same itinerary appears once per provider. Deduplication and cheapest selection arrive in specs 006 and 007. | 003 |
+| A-21 | Offers are returned per provider, in the fixed order `ALPHA`, `BETA`, `GAMMA`, each in the order the provider returned them. There is no merging or ranking. | The result is the same for the same answers however the calls interleave. | This order is the input of the cheapest selection and decides ties between providers. Since spec 007 the API no longer lists the same itinerary once per provider: it returns the cheapest offer per itinerary (A-38). | 003, 007 |
 | A-22 | All prices are in euros (the Euro_Assumption). The API does not convert, default or validate currencies, and the mocks only emit `EUR`. Currency conversion is out of scope. | The OTA operates in euros only. | The `currency` field is copied unchanged from the provider offer. A provider that sent another currency would be shown as is, and offers in different currencies would not be comparable. | 004 |
 | A-23 | The API response includes one status per provider (`SUCCESS`, `FAILED`, `TIMED_OUT`) before spec 010 defines the failure policy. | Without it, a search where every provider failed looks the same as a route with no flights. | The contract exposes provider names and statuses to clients. A total failure answers 200 with an empty `offers` array, until spec 010 sets an HTTP 503 policy. | 004 |
 | A-24 | A search with the same origin and destination (compared after case normalisation) is rejected with 400 `SAME_AS_ORIGIN`. | A flight from an airport to itself is not a meaningful search. | The provider is never called for such a search, and the client gets an error and not an empty result. | 004 |
@@ -596,11 +608,20 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-30 | The coverage guarantees of spec 001 hold only from 10 itineraries per day. | Below 10 itineraries the day is too small to contain every kind of itinerary. | With fewer than 10 itineraries per day the catalogue may lack some itinerary kinds, so tests that need full coverage must use at least 10. | 005 |
 | A-31 | The volume settings are mandatory and the legacy generator (200 to 999 flights per day, all-pairs connection search) was removed. A mock without both settings fails at startup naming the missing variable(s). There is one generation path. The compose stack sets both explicitly (1 and 1, with `MOCK_DAYS=1`). | Two generation paths meant two generators to maintain and a hidden default. One path keeps the catalogue explicit and the code smaller. The sized output was unchanged by the removal, checked by fingerprint equality before and after. | Nobody can start a mock with the old 200 to 999 catalogue. Routes and dates used in docs and live tests must exist in the catalogue the configured volume generates; the compose demo route is `LIS` to `FCO` on 2026-01-01. | 005 |
 | A-32 | Connections are built from a direct flight with a new second leg, instead of searching flight pairs. | Searching pairs does not scale to large counts, and the new leg keeps generation linear. | Connections reuse fewer existing flights than the removed pair search did, so the mix of shared flights differs from the spec 001 catalogue. | 005 |
-| A-33 | The search page shows offers per provider, exactly as the API returns them, with no deduplication, grouping or sorting. | Itinerary identity and deduplication are owned by specs 007 and 008. The page only renders what it receives. | The same itinerary can appear up to three times, once per provider, until specs 007 and 008 change what the API returns. The table does not need to change then. | 006 |
+| A-33 | The search page shows offers per provider, exactly as the API returns them, with no deduplication, grouping or sorting. | Itinerary identity and deduplication are owned by spec 007. The page only renders what it receives. | Resolved by spec 007: the API now returns one offer per itinerary at its final price, so the page shows each itinerary once. The table columns did not change, only the row key (`itineraryId`) and the response guard. | 006, 007 |
 | A-34 | The page shows all times in UTC, formatted from the instants the API returns. | The mocks and the backend work in UTC (A-08). A browser time zone would make the same offer read differently per user. | Local airport times are not shown. Users in other time zones read UTC times, so a departure can fall on a different calendar day from the one they expect. | 006 |
 | A-35 | Client validation is limited to empty fields. Airport code format, equal origin and destination, and date validity are left to the API, whose 400 errors the page shows next to the fields. | The backend is the single source of truth for the rules (A-24, A-26). A second copy in the browser could drift from it. | An invalid but non-empty search costs one round trip before the user sees the error. | 006 |
 | A-36 | The response guard is hand-written and reads only the fields the page uses. A response with a missing or mistyped used field is reported as invalid, and extra fields are ignored. No schema library is added. | It avoids a dependency, and ignoring unused fields lets the API add fields without breaking the page (A-27). | The guard is maintained by hand next to the API contract. A change to a used field must be made in both places. | 006 |
 | A-37 | The page is checked by an on-demand smoke test with `playwright-cli` against the running compose stack. It is not part of `npm test` or the build. | It needs the full stack and a browser, which would make the unit test run slow and dependent on Docker. | A regression in the full path from browser to mocks is only caught when someone runs the smoke test. Component tests cover the page logic on every run. | 006 |
+
+| A-38 | Only the cheapest offer of each itinerary is kept and returned. The other providers' offers for it are dropped, not grouped under the itinerary. | The assignment defines deduplication as reducing identical itineraries to the cheapest option. A grouped list was tried first and discarded: it would change the API twice and expose data no requirement uses. | The API and the page cannot show alternative providers or prices for an itinerary. The dropped offers are only counted in a debug log. Showing them later needs a contract change. | 007 |
+| A-39 | Itinerary identity is exact: carrier code, flight number, origin, destination and departure instant of every segment, in travel order. Arrival, carrier name, price, provider and offer id are not part of it. The key uses no tolerance or fuzzy matching. | It follows the assignment ("same airline, flight numbers, connections, and departure times"), and the mocks share identical segment data (A-09). | Offers whose departure differs by even a minute are different itineraries. Two providers that disagree on a flight number format are not merged. Arrival is ignored, so a provider with a wrong arrival still merges with the others. | 007 |
+| A-40 | Cheapest offers are compared by amount only, with no check of the currency. | All prices are euros by assumption (A-22). | If a provider sent another currency, its amount would be compared with euro amounts and could win wrongly. Revisit this when currency conversion or validation exists. | 007 |
+| A-41 | On equal prices for one itinerary, the provider first in `ALPHA`, `BETA`, `GAMMA` order wins. Within one provider, the first offer in its response wins. | A fixed tie-break gives the same result whatever call finishes first. | The order favours Alpha on ties and is not related to quality or commercial terms. | 007 |
+| A-42 | The markup is one global percentage, `pricing.markup-percent` (env `PRICING_MARKUP_PERCENT`, default 5), applied to the cheapest base price. It is not per route, per provider or per date, and it is read at startup. | The assignment asks for a default 5% operational markup. A single setting is the simplest rule that meets it. | Changing the markup needs a restart. A value outside 0 to 100 or not a number stops startup. No dynamic or differentiated pricing. | 007 |
+| A-43 | Final prices are rounded `HALF_UP` to two decimals, once, on the cheapest base price. Cheapest selection compares base prices, and the markup is applied after it. | Rounding once on the winner avoids accumulated error. A uniform percentage never changes which offer is cheapest, except that two different base prices could round to the same final price. | Two itineraries priced at different base amounts can show the same final price. The final price is not guaranteed to be an exact percentage of the base price (224.67 gives 235.90, not 235.9035). | 007 |
+| A-44 | The API shows only the final price in `price`. The base price and the markup percent are kept in the domain (`PricedItinerary`) and are not returned. | The OTA margin is not for clients, and no requirement uses it. A later spec can persist the provenance. | A client cannot tell the markup from the price, and `price` changed meaning from the provider price to the final price in spec 007. Clients written against spec 004 see higher amounts and one offer per itinerary. | 007 |
+| A-45 | The `itineraryId` is a readable text key (`VY\|VY1000\|LIS\|FCO\|2026-01-01T13:50:00Z`, segments joined with `>`), not a hash. The characters `%`, `\|` and `>` in fields are percent-encoded. | A readable key is easy to debug and cannot collide. | The id is long for connecting itineraries, and its format is part of the API contract. A shorter or opaque id would be a contract change. | 007 |
 
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 

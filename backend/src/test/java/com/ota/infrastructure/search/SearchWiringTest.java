@@ -15,6 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.ota.domain.FakeFlightProvider;
 import com.ota.domain.FlightProvider;
 import com.ota.domain.FlightSearch;
+import com.ota.domain.Markup;
 import com.ota.domain.ProviderId;
 import com.ota.domain.SearchFlights;
 import com.ota.infrastructure.provider.ProvidersConfiguration;
@@ -67,6 +68,26 @@ class SearchWiringTest {
                         assertThat(timeoutOf(context.getBean(SearchFlights.class))).isEqualTo(Duration.ofSeconds(2)));
     }
 
+    @Test
+    void markupDefaultsToFivePercentAndCanBeOverridden() {
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA).run(context ->
+                assertThat(markupOf(context.getBean(SearchFlights.class)).percent()).isEqualByComparingTo("5"));
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA)
+                .withPropertyValues("pricing.markup-percent=10")
+                .run(context ->
+                        assertThat(markupOf(context.getBean(SearchFlights.class)).percent()).isEqualByComparingTo("10"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "100.01", "abc"})
+    void startupFailsNamingTheSettingWhenTheMarkupIsInvalid(String value) {
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA)
+                .withPropertyValues("pricing.markup-percent=" + value)
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasStackTraceContaining("pricing.markup-percent")
+                        .hasStackTraceContaining(value));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"PT0S", "-PT1S"})
     void startupFailsNamingTheSettingWhenTheTimeoutIsNotPositive(String value) {
@@ -102,6 +123,10 @@ class SearchWiringTest {
         return ((List<FlightProvider>) ReflectionTestUtils.getField(searchFlights, "providers")).stream()
                 .map(FlightProvider::id)
                 .toList();
+    }
+
+    private static Markup markupOf(SearchFlights searchFlights) {
+        return (Markup) ReflectionTestUtils.getField(searchFlights, "markup");
     }
 
     private static Duration timeoutOf(SearchFlights searchFlights) {

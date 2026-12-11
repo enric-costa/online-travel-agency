@@ -15,7 +15,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightSegment;
+import com.ota.domain.Markup;
 import com.ota.domain.Money;
+import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOffer;
 import com.ota.domain.ProviderOutcome;
@@ -42,16 +44,19 @@ class SearchResponseMappingPropertyTest {
 
         SearchResponse response = SearchResponse.from(result);
 
-        assertThat(response.offers()).as("offer count, seed %d", seed).hasSameSizeAs(result.offers());
-        IntStream.range(0, result.offers().size()).forEach(i -> {
-            ProviderOffer offer = result.offers().get(i);
+        assertThat(response.offers()).as("offer count, seed %d", seed).hasSameSizeAs(result.itineraries());
+        IntStream.range(0, result.itineraries().size()).forEach(i -> {
+            PricedItinerary itinerary = result.itineraries().get(i);
+            ProviderOffer offer = itinerary.offer();
             OfferDto dto = response.offers().get(i);
             assertThat(dto.provider()).as("provider of offer %d, seed %d", i, seed).isEqualTo(offer.provider().name());
             assertThat(dto.offerId()).as("offerId of offer %d, seed %d", i, seed).isEqualTo(offer.offerId());
             assertThat(dto.price().amount()).as("amount of offer %d, seed %d", i, seed)
-                    .isEqualTo(offer.price().amount());
+                    .isEqualTo(itinerary.finalPrice().amount());
+            assertThat(dto.itineraryId()).as("itineraryId of offer %d, seed %d", i, seed)
+                    .isEqualTo(itinerary.itineraryId());
             assertThat(dto.price().currency()).as("currency of offer %d, seed %d", i, seed)
-                    .isEqualTo(offer.price().currency());
+                    .isEqualTo(itinerary.finalPrice().currency());
             assertThat(dto.segments()).as("segment count of offer %d, seed %d", i, seed)
                     .hasSameSizeAs(offer.segments());
             IntStream.range(0, offer.segments().size()).forEach(j -> {
@@ -77,8 +82,8 @@ class SearchResponseMappingPropertyTest {
     }
 
     private static AggregatedResult randomResult(Random random) {
-        List<ProviderOffer> offers = IntStream.range(0, random.nextInt(11))
-                .mapToObj(i -> randomOffer(random, i))
+        List<PricedItinerary> offers = IntStream.range(0, random.nextInt(11))
+                .mapToObj(i -> PricedItinerary.of(randomOffer(random, i), new Markup(new BigDecimal("7.5"))))
                 .toList();
         ProviderOutcome.Status[] statuses = ProviderOutcome.Status.values();
         List<ProviderOutcome> outcomes = IntStream.range(0, random.nextInt(ProviderId.values().length + 1))

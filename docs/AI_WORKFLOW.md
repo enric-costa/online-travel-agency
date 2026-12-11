@@ -303,3 +303,49 @@ A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling
 - Browser smoke check with `playwright-cli` (via `npx -y @playwright/cli@latest`): opened `http://localhost:3000`, filled origin `LIS`, destination `FCO` and date `2026-01-01`, and clicked search. The table showed 3 rows: ALPHA 230.65, BETA 224.67 and GAMMA 252.57 EUR.
 - Same flow with `XXX` to `YYY`: the page showed `No results` and no table.
 - Not verified: other browsers, and the exact wording for a single result beyond the design text.
+
+## Entry 007: cheapest_itinerary_with_markup
+
+### Spec
+`.kiro/specs/007_cheapest_itinerary_with_markup/`. Identical itineraries are reduced to the cheapest provider offer and priced with the OTA markup (`pricing.markup-percent`, default 5). The search API keeps its flat list of offers: `price` is now the final price and each offer gains an `itineraryId`. The base price and the markup stay in the domain. ADR 0006 records the identity and pricing decisions.
+
+### Prompts used
+- A first spec prompt for two separate specs, `007_itinerary_identity_and_dedup` and `008_cheapest_offer_and_markup`. It produced a design that grouped every provider offer under one itinerary. That attempt was discarded (see below).
+- A follow-up prompt from the author saying that deduplication without choosing the cheapest offer does not make sense on its own, and that the assignment defines identical itineraries as reduced to the cheapest one. It asked to merge both specs into `007_cheapest_itinerary_with_markup` and renumber the roadmap.
+- Spec creation for the merged spec: requirements, design and tasks, reviewed before execution. The tasks say how to reuse the discarded identity code from the stash.
+- Execution: an orchestrated run of the tasks of spec 007. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 9.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: `ItineraryKey`, `CheapestOffers`, `Markup` and `PricedItinerary` live in `com.ota.domain` with no framework types. The setting, its validation and the DTO changes live in `com.ota.infrastructure`. `ArchitectureTest` was left unchanged and stayed green.
+- `.kiro/steering/engineering.md`: simplicity (keep the cheapest offer instead of grouping), `BigDecimal` only for money, streams, and verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`, and no reuse of a number. Folders 000 to 006 exist, and the first attempt at 007 was never committed.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `007`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### The discarded first attempt
+The first attempt followed the original roadmap, where 007 was deduplication and 008 was the cheapest offer and markup. It grouped every provider offer under one itinerary, so the API would have returned an `offers` list per itinerary. The work was parked in `git stash` entry `stash@{0}` ("007 first attempt: grouped offers per itinerary (discarded)") and was never committed. The stash is not applied.
+
+It was dropped for these reasons, recorded in the design and in ADR 0006:
+- The assignment defines identical itineraries as reduced to the cheapest option, not as grouped offers.
+- Deduplication without the cheapest choice has no use on its own.
+- A grouped list would have changed the API twice (grouped now, flat later) and exposed data that no requirement uses.
+
+What was reused: the `ItineraryKey` idea and some identity tests, adapted through `git show 'stash@{0}^3:<path>'`.
+
+### The 007 and 008 merge and the renumbering
+`007_itinerary_identity_and_dedup` and `008_cheapest_offer_and_markup` became one spec, `007_cheapest_itinerary_with_markup`. Every later spec shifted down by one: `009_itinerary_validation` became 008, up to `023_solution_report_final`, which became 022. There are now 23 specs, 000 to 022, and the stage ranges are 000 to 006, 007 to 015 and 016 to 022. The change is in the `ROADMAP.md` change log. No existing spec folder number was reused. As with the shift in entry 005, the old numbers remain in earlier change-log rows, which keep the numbers that were valid when they were written. Task 9 updates the documents that referred to the old numbers.
+
+### What the AI got wrong and how it was corrected
+- The first design grouped offers per itinerary, which does not match the assignment. The author noticed it and it was replaced by the merged spec described above.
+- Markup arithmetic: the markup must be computed in one rounding step, `base × (100 + percent) / 100` rounded HALF_UP to scale 2 at the end, and not by rounding a markup amount or a percent factor first. Rounding in two steps can differ by a cent. `Markup.applyTo` rounds once, and the property test (Property 7) and the example 224.67 at 5% giving 235.90 pin it.
+- Tasks 5.2 and 5.6: the existing tests and the new mapping property test needed fixes after the wiring change in 5.1. They were test-side fixes found when the suites ran, and not changes to the intended behaviour. The run did not keep a detailed record of each one, so they are not listed one by one here.
+- Task 5.1 deliberately breaks the build for every caller of `AggregatedResult.offers()` and of the `SearchFlights` constructor, and task 5.2 restores it. This was planned in `tasks.md`, so it is not a defect.
+
+### How the output was verified
+- Domain tests (task 4) and the full backend `mvn test` (task 6), including the unchanged `ArchitectureTest`, `SearchRequestParserTest`, `ErrorSafetyPropertyTest` and `ItinerariesInvalidRequestPropertyTest`.
+- Property tests are seeded `@ParameterizedTest`s with at least 100 seeds and no new dependency: key identity (Properties 1 to 4), cheapest selection and determinism (5, 6), the markup formula (7), pricing in the use case (8) and the API mapping without exposing the margin (9).
+- Configuration tests: default 5, configured 10, and startup failure naming the setting and value for `-1`, `100.01` and `abc`.
+- Frontend: `npm test` (task 8) with `itineraryId` in the contract and the fixtures.
+- Not verified at the time of this entry: the final run of task 10 (`mvn test`, `npm test`, `docker compose up --build`, and a search on the Known_Route returning one offer per itinerary at the cheapest price plus 5%), the documentation tasks 9.1 to 9.3, and the single-currency assumption against real provider data.

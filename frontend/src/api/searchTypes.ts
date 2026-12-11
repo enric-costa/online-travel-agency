@@ -13,6 +13,7 @@ export type Segment = {
 export type Offer = {
   provider: ProviderId
   offerId: string
+  itineraryId: string
   price: { amount: number; currency: string }
   segments: Segment[]
 }

@@ -10,3 +10,4 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0003](0003-provider-http-client.md) | Provider HTTP client | Accepted |
 | [0004](0004-concurrency-model.md) | Concurrency model for provider calls | Accepted |
 | [0005](0005-api-error-format.md) | API error format | Accepted |
+| [0006](0006-itinerary-identity-and-pricing.md) | Itinerary identity, cheapest offer and markup | Accepted |

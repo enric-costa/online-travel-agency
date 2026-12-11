@@ -4,13 +4,13 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The outcome of a search across all providers: the offers of the providers that answered,
+ * The outcome of a search across all providers: the priced cheapest itineraries of the providers that answered,
  * and one outcome per configured provider.
  */
-public record AggregatedResult(List<ProviderOffer> offers, List<ProviderOutcome> outcomes) {
+public record AggregatedResult(List<PricedItinerary> itineraries, List<ProviderOutcome> outcomes) {
 
     public AggregatedResult {
-        offers = immutableCopy("offers", offers);
+        itineraries = immutableCopy("itineraries", itineraries);
         outcomes = immutableCopy("outcomes", outcomes);
     }
 

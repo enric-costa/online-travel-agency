@@ -29,6 +29,7 @@ const isOffer = (value: unknown): boolean =>
   isRecord(value) &&
   isString(value.provider) &&
   isString(value.offerId) &&
+  isString(value.itineraryId) &&
   isRecord(value.price) &&
   typeof value.price.amount === 'number' &&
   Number.isFinite(value.price.amount) &&

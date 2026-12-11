@@ -38,6 +38,8 @@ class SearchFlightsTest {
     private static final FlightSearch SEARCH = new FlightSearch("BCN", "LHR", LocalDate.of(2030, 1, 15));
     private static final Duration LONG_TIMEOUT = Duration.ofSeconds(5);
 
+    private static final Markup MARKUP = new Markup(new BigDecimal("5"));
+
     private ExecutorService executor;
 
     @BeforeEach
@@ -78,7 +80,7 @@ class SearchFlightsTest {
                     }
                 })
                 .toList();
-        SearchFlights searchFlights = new SearchFlights(providers, executor, LONG_TIMEOUT);
+        SearchFlights searchFlights = new SearchFlights(providers, executor, LONG_TIMEOUT, MARKUP);
 
         Future<AggregatedResult> result = Executors.newSingleThreadExecutor().submit(() -> searchFlights.search(SEARCH));
         assertThat(allStarted.await(2, TimeUnit.SECONDS))
@@ -94,13 +96,13 @@ class SearchFlightsTest {
     @DisplayName("three delayed providers finish near one delay, not three")
     void delayedProvidersFinishNearOneDelay() {
         Duration delay = Duration.ofMillis(300);
-        SearchFlights searchFlights = new SearchFlights(delayedProviders(delay), executor, LONG_TIMEOUT);
+        SearchFlights searchFlights = new SearchFlights(delayedProviders(delay), executor, LONG_TIMEOUT, MARKUP);
 
         long start = System.nanoTime();
         AggregatedResult result = searchFlights.search(SEARCH);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
-        assertThat(result.offers()).hasSize(3);
+        assertThat(result.itineraries()).hasSize(3);
         assertThat(elapsed).isGreaterThanOrEqualTo(delay).isLessThan(delay.multipliedBy(2));
     }
 
@@ -114,14 +116,15 @@ class SearchFlightsTest {
         SearchFlights searchFlights = new SearchFlights(List.of(
                 FakeFlightProvider.returning(ProviderId.ALPHA, alpha),
                 blocked,
-                FakeFlightProvider.returning(ProviderId.GAMMA, gamma)), executor, timeout);
+                FakeFlightProvider.returning(ProviderId.GAMMA, gamma)), executor, timeout, MARKUP);
 
         long start = System.nanoTime();
         AggregatedResult result = searchFlights.search(SEARCH);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(elapsed).isGreaterThanOrEqualTo(timeout).isLessThan(timeout.plusMillis(500));
-        assertThat(result.offers()).containsExactlyElementsOf(concat(alpha, gamma));
+        assertThat(result.itineraries().stream().map(PricedItinerary::offer).toList())
+                .containsExactlyElementsOf(concat(alpha, gamma));
         assertThat(result.outcomes().stream().map(ProviderOutcome::status).toList()).containsExactly(
                 ProviderOutcome.Status.SUCCESS, ProviderOutcome.Status.TIMED_OUT, ProviderOutcome.Status.SUCCESS);
         assertThat(blocked.awaitInterrupted(Duration.ofSeconds(2))).as("blocked call was interrupted").isTrue();
@@ -158,17 +161,21 @@ class SearchFlightsTest {
         logger.addHandler(handler);
         AggregatedResult result;
         try {
-            result = new SearchFlights(providers, executor, Duration.ofMillis(200)).search(SEARCH);
+            result = new SearchFlights(providers, executor, Duration.ofMillis(200), MARKUP).search(SEARCH);
         } finally {
             logger.removeHandler(handler);
             logger.setLevel(previous);
         }
 
-        assertThat(records).hasSize(2).allMatch(r -> r.getLevel().intValue() >= Level.WARNING.intValue());
-        LogRecord failed = records.stream().filter(r -> r.getMessage().contains("BETA")).findFirst().orElseThrow();
+        // The search also logs a DEBUG summary of dropped duplicates, so only warnings count here.
+        List<LogRecord> warnings = records.stream()
+                .filter(r -> r.getLevel().intValue() >= Level.WARNING.intValue())
+                .toList();
+        assertThat(warnings).hasSize(2);
+        LogRecord failed = warnings.stream().filter(r -> r.getMessage().contains("BETA")).findFirst().orElseThrow();
         assertThat(failed.getMessage()).contains("FAILED").containsPattern("\\d+ ms");
         assertThat(failed.getThrown()).isSameAs(cause);
-        LogRecord timedOut = records.stream().filter(r -> r.getMessage().contains("GAMMA")).findFirst().orElseThrow();
+        LogRecord timedOut = warnings.stream().filter(r -> r.getMessage().contains("GAMMA")).findFirst().orElseThrow();
         assertThat(timedOut.getMessage()).contains("TIMED_OUT").containsPattern("\\d+ ms");
         assertThat(timedOut.getThrown()).isNotNull();
 
@@ -187,7 +194,7 @@ class SearchFlightsTest {
         FakeFlightProvider second = FakeFlightProvider.blockingUntilInterrupted(ProviderId.BETA);
         SearchFlights searchFlights = new SearchFlights(
                 List.of(first, second, FakeFlightProvider.blockingUntilInterrupted(ProviderId.GAMMA)),
-                executor, LONG_TIMEOUT);
+                executor, LONG_TIMEOUT, MARKUP);
         AtomicReference<Throwable> thrown = new AtomicReference<>();
         AtomicBoolean flagKept = new AtomicBoolean();
         Thread caller = new Thread(() -> {
@@ -216,7 +223,7 @@ class SearchFlightsTest {
     @DisplayName("100 concurrent searches with 200 ms providers complete without errors in bounded time")
     void hundredConcurrentSearchesComplete() throws Exception {
         Duration delay = Duration.ofMillis(200);
-        SearchFlights searchFlights = new SearchFlights(delayedProviders(delay), executor, LONG_TIMEOUT);
+        SearchFlights searchFlights = new SearchFlights(delayedProviders(delay), executor, LONG_TIMEOUT, MARKUP);
 
         long start = System.nanoTime();
         List<AggregatedResult> results;
@@ -232,7 +239,7 @@ class SearchFlightsTest {
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(results).hasSize(100).allSatisfy(r -> {
-            assertThat(r.offers()).hasSize(3);
+            assertThat(r.itineraries()).hasSize(3);
             assertThat(r.outcomes()).allMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS);
         });
         assertThat(elapsed).isLessThan(Duration.ofSeconds(3));
@@ -245,16 +252,16 @@ class SearchFlightsTest {
                 .<FlightProvider>map(id -> FakeFlightProvider.returning(id, List.of()))
                 .toList();
 
-        AggregatedResult result = new SearchFlights(providers, executor, LONG_TIMEOUT).search(SEARCH);
+        AggregatedResult result = new SearchFlights(providers, executor, LONG_TIMEOUT, MARKUP).search(SEARCH);
 
-        assertThat(result.offers()).isEmpty();
+        assertThat(result.itineraries()).isEmpty();
         assertThat(result.outcomes()).hasSize(3).allMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS);
     }
 
     @Test
     @DisplayName("constructor rejects an empty provider list")
     void rejectsEmptyProviders() {
-        assertThatThrownBy(() -> new SearchFlights(List.of(), executor, LONG_TIMEOUT))
+        assertThatThrownBy(() -> new SearchFlights(List.of(), executor, LONG_TIMEOUT, MARKUP))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -264,7 +271,7 @@ class SearchFlightsTest {
         List<FlightProvider> providers = List.of(
                 FakeFlightProvider.returning(ProviderId.ALPHA, List.of()),
                 FakeFlightProvider.returning(ProviderId.ALPHA, List.of()));
-        assertThatThrownBy(() -> new SearchFlights(providers, executor, LONG_TIMEOUT))
+        assertThatThrownBy(() -> new SearchFlights(providers, executor, LONG_TIMEOUT, MARKUP))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ALPHA");
     }
@@ -273,9 +280,9 @@ class SearchFlightsTest {
     @DisplayName("constructor rejects a zero or negative timeout")
     void rejectsNonPositiveTimeout() {
         List<FlightProvider> providers = List.of(FakeFlightProvider.returning(ProviderId.ALPHA, List.of()));
-        assertThatThrownBy(() -> new SearchFlights(providers, executor, Duration.ZERO))
+        assertThatThrownBy(() -> new SearchFlights(providers, executor, Duration.ZERO, MARKUP))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new SearchFlights(providers, executor, Duration.ofMillis(-1)))
+        assertThatThrownBy(() -> new SearchFlights(providers, executor, Duration.ofMillis(-1), MARKUP))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -294,7 +301,7 @@ class SearchFlightsTest {
     private static List<ProviderOffer> offers(ProviderId id, int count) {
         return IntStream.range(0, count)
                 .mapToObj(n -> new ProviderOffer(id, id + "-" + n, List.of(new FlightSegment(
-                        "IB", "Iberia", "IB" + (100 + n), "BCN", "LHR",
+                        "IB", "Iberia", "IB" + (100 + id.ordinal() * 10 + n), "BCN", "LHR",
                         Instant.parse("2030-01-15T08:00:00Z"), Instant.parse("2030-01-15T10:00:00Z"))),
                         new Money(BigDecimal.valueOf(100 + n), "EUR")))
                 .toList();

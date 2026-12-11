@@ -41,13 +41,13 @@ The Health Endpoint returns `{"status":"UP"}`. The frontend also reaches it thro
 
 2. Open http://localhost:3000.
 3. Search the confirmed Known_Route: origin `LIS`, destination `FCO`, date `2026-01-01`.
-4. The page shows 3 offers for flight `VY1000` (Vueling), one from each provider:
+4. The page shows one offer for flight `VY1000` (Vueling). All three providers sell this itinerary, so only the cheapest is kept, with the 5% OTA markup applied (configurable with `pricing.markup-percent`):
 
-   | Provider | Price |
+   | Provider price | Price with markup |
    |---|---|
-   | ALPHA | 230.65 EUR |
-   | BETA | 224.67 EUR |
-   | GAMMA | 252.57 EUR |
+   | ALPHA 230.65 EUR | |
+   | BETA 224.67 EUR | 235.90 EUR (shown) |
+   | GAMMA 252.57 EUR | |
 
 A route with no flights shows `No results`.
 

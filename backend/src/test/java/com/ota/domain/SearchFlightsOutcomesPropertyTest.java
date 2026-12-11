@@ -64,7 +64,7 @@ class SearchFlightsOutcomesPropertyTest {
 
         AggregatedResult result;
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            result = new SearchFlights(providers, executor, TIMEOUT).search(SEARCH);
+            result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO)).search(SEARCH);
         }
 
         assertThat(result.outcomes()).as("one outcome per provider, seed %d", seed).hasSize(ids.length);
@@ -73,9 +73,10 @@ class SearchFlightsOutcomesPropertyTest {
         assertThat(result.outcomes().stream().map(ProviderOutcome::status).toList())
                 .as("statuses for %s, seed %d", kinds, seed)
                 .containsExactlyElementsOf(kinds.stream().map(SearchFlightsOutcomesPropertyTest::expectedStatus).toList());
-        assertThat(result.offers()).as("offers, seed %d", seed).isEqualTo(expectedOffers);
+        assertThat(result.itineraries().stream().map(PricedItinerary::offer).toList())
+                .as("offers, seed %d", seed).isEqualTo(CheapestOffers.select(expectedOffers));
         if (allFail) {
-            assertThat(result.offers()).as("all-fail yields no offers, seed %d", seed).isEmpty();
+            assertThat(result.itineraries()).as("all-fail yields no offers, seed %d", seed).isEmpty();
             assertThat(result.outcomes()).as("no success, seed %d", seed)
                     .noneMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS);
         }

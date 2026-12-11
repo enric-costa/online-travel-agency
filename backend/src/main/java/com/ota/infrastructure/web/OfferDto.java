@@ -1,18 +1,21 @@
 package com.ota.infrastructure.web;
 
+import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderOffer;
 import java.util.List;
 
 /**
- * One itinerary offered by one provider.
+ * The winning offer of one itinerary, with the final price shown to the customer.
  */
-public record OfferDto(String provider, String offerId, PriceDto price, List<SegmentDto> segments) {
+public record OfferDto(String provider, String offerId, String itineraryId, PriceDto price, List<SegmentDto> segments) {
 
-    static OfferDto from(ProviderOffer offer) {
+    static OfferDto from(PricedItinerary itinerary) {
+        ProviderOffer offer = itinerary.offer();
         return new OfferDto(
                 offer.provider().name(),
                 offer.offerId(),
-                PriceDto.from(offer.price()),
+                itinerary.itineraryId(),
+                PriceDto.from(itinerary.finalPrice()),
                 offer.segments().stream().map(SegmentDto::from).toList());
     }
 }

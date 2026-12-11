@@ -73,12 +73,16 @@ class LiveItinerariesApiTest {
     }
 
     @Test
-    void knownRouteReturnsOffersFromAllThreeProvidersWithSuccess() throws Exception {
+    void knownRouteReturnsOneOfferPerItineraryWithAllThreeProvidersSuccessful() throws Exception {
         HttpResponse<String> response = get(backendUrl(), "origin=LIS&destination=FCO&date=2026-01-01");
 
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = JSON.readTree(response.body());
-        assertThat(texts(body.get("offers"), "provider")).containsExactlyInAnyOrder("ALPHA", "BETA", "GAMMA");
+        // One itinerary on the Known_Route, sold by all three providers: one offer, at the cheapest price plus markup.
+        assertThat(body.get("offers")).hasSize(1);
+        assertThat(body.get("offers").get(0).get("itineraryId").asText()).isNotBlank();
+        assertThat(body.get("offers").get(0).get("price").get("amount").decimalValue())
+                .isEqualByComparingTo("235.90");
         assertThat(body.get("providers")).hasSize(3);
         assertThat(texts(body.get("providers"), "provider")).containsExactlyInAnyOrder("ALPHA", "BETA", "GAMMA");
         assertThat(texts(body.get("providers"), "status")).containsExactly("SUCCESS");

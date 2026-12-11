@@ -97,7 +97,7 @@ class SearchResponseJsonPropertyTest {
         List<SegmentDto> segments = IntStream.range(0, 1 + random.nextInt(3))
                 .mapToObj(s -> segment(random))
                 .toList();
-        return new OfferDto("ALPHA", "offer-" + index, new PriceDto(amount, "EUR"), segments);
+        return new OfferDto("ALPHA", "offer-" + index, "itinerary-" + index, new PriceDto(amount, "EUR"), segments);
     }
 
     private static SegmentDto segment(Random random) {

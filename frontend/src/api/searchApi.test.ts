@@ -16,6 +16,7 @@ const segment = {
 const offer = {
   provider: 'ALPHA',
   offerId: 'alpha-1',
+  itineraryId: 'itinerary-1',
   price: { amount: 86.94, currency: 'EUR' },
   segments: [segment],
 }
@@ -109,6 +110,12 @@ describe('searchItineraries', () => {
   it('returns invalid when a segment field is missing', async () => {
     const { flightNumber: _omitted, ...incompleteSegment } = segment
     respondWith(200, { ...validBody, offers: [{ ...offer, segments: [incompleteSegment] }] })
+    expect(await run()).toEqual({ kind: 'invalid' })
+  })
+
+  it('returns invalid when an offer has no itineraryId', async () => {
+    const { itineraryId: _omitted, ...withoutItineraryId } = offer
+    respondWith(200, { ...validBody, offers: [withoutItineraryId] })
     expect(await run()).toEqual({ kind: 'invalid' })
   })
 

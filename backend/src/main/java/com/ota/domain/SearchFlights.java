@@ -29,8 +29,9 @@ public final class SearchFlights {
     private final List<FlightProvider> providers;
     private final ExecutorService executor;
     private final Duration providerTimeout;
+    private final Markup markup;
 
-    public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout) {
+    public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout, Markup markup) {
         if (providers == null || providers.isEmpty() || providers.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("providers must not be empty or contain null");
         }
@@ -46,13 +47,18 @@ public final class SearchFlights {
         if (providerTimeout == null || providerTimeout.isZero() || providerTimeout.isNegative()) {
             throw new IllegalArgumentException("providerTimeout must be positive but was " + providerTimeout);
         }
+        if (markup == null) {
+            throw new IllegalArgumentException("markup must not be null");
+        }
         this.providers = List.copyOf(providers);
         this.executor = executor;
         this.providerTimeout = providerTimeout;
+        this.markup = markup;
     }
 
     /**
-     * @return offers of the providers that answered, in configured provider order, and one outcome
+     * @return the cheapest offer per itinerary of the providers that answered, priced with the
+     *         markup, and one outcome
      *         per configured provider
      * @throws SearchInterruptedException if the calling thread is interrupted while waiting
      */
@@ -89,7 +95,12 @@ public final class SearchFlights {
                 outcomes.add(failed(id, sinceNanos(start), e));
             }
         }
-        return new AggregatedResult(offers, outcomes);
+        List<PricedItinerary> itineraries = CheapestOffers.select(offers).stream()
+                .map(offer -> PricedItinerary.of(offer, markup))
+                .toList();
+        LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, dropped %d duplicates"
+                .formatted(search, offers.size(), offers.size() - itineraries.size()));
+        return new AggregatedResult(itineraries, outcomes);
     }
 
     private static Callable<Attempt> call(FlightProvider provider, FlightSearch search) {

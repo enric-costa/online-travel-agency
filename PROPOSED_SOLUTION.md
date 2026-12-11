@@ -78,7 +78,7 @@ The simplest implementation that delivers a demonstrable product: project founda
 
 **Milestone M1:** the complete application works end to end. A user searches for flights in the browser and sees aggregated results from all three mock providers.
 
-### Stage 2: Complete the business requirements (specs 006 to 015)
+### Stage 2: Complete the business requirements (specs 007 to 015)
 
 Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the persistence decision and result-set storage, filters, sorting and keyset pagination, and a complete minimal UI.
 

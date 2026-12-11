@@ -20,6 +20,10 @@ class AggregationModelTest {
                 new Money(new BigDecimal("10.00"), "EUR"));
     }
 
+    private static PricedItinerary itinerary() {
+        return PricedItinerary.of(offer(), new Markup(new BigDecimal("5")));
+    }
+
     private static ProviderOutcome outcome() {
         return new ProviderOutcome(ProviderId.ALPHA, ProviderOutcome.Status.SUCCESS, Duration.ofMillis(5));
     }
@@ -29,37 +33,37 @@ class AggregationModelTest {
     @Test
     void aggregatedResultRejectsNullLists() {
         assertThatThrownBy(() -> new AggregatedResult(null, List.of()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("offers");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("itineraries");
         assertThatThrownBy(() -> new AggregatedResult(List.of(), null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("outcomes");
     }
 
     @Test
     void aggregatedResultRejectsNullElements() {
-        assertThatThrownBy(() -> new AggregatedResult(Arrays.asList(offer(), null), List.of()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("offers");
+        assertThatThrownBy(() -> new AggregatedResult(Arrays.asList(itinerary(), null), List.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("itineraries");
         assertThatThrownBy(() -> new AggregatedResult(List.of(), Arrays.asList(outcome(), null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("outcomes");
     }
 
     @Test
     void aggregatedResultListsAreUnmodifiable() {
-        AggregatedResult result = new AggregatedResult(List.of(offer()), List.of(outcome()));
+        AggregatedResult result = new AggregatedResult(List.of(itinerary()), List.of(outcome()));
 
-        assertThatThrownBy(() -> result.offers().add(offer())).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> result.itineraries().add(itinerary())).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> result.outcomes().clear()).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
     void aggregatedResultCopiesInputListsDefensively() {
-        List<ProviderOffer> offers = new ArrayList<>(List.of(offer()));
+        List<PricedItinerary> offers = new ArrayList<>(List.of(itinerary()));
         List<ProviderOutcome> outcomes = new ArrayList<>(List.of(outcome()));
 
         AggregatedResult result = new AggregatedResult(offers, outcomes);
         offers.clear();
         outcomes.add(outcome());
 
-        assertThat(result.offers()).hasSize(1);
+        assertThat(result.itineraries()).hasSize(1);
         assertThat(result.outcomes()).hasSize(1);
     }
 

@@ -1,0 +1,591 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `ItineraryKey` in `com.ota.domain`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223745
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031228656
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031271962
+      }
+    ],
+    "1.2 Create a test-scope offer generator for the domain property tests": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223800
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031230493
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031272683
+      }
+    ],
+    "1.3 Write property test: the key ignores every non-key field": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223821
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031281263
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031371997
+      }
+    ],
+    "1.4 Write property test: any Key_Field change changes the key and its text": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223846
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031283114
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031372729
+      }
+    ],
+    "1.5 Write property test: segment order is part of the identity": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223868
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031376822
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031415221
+      }
+    ],
+    "1.6 Write property test: code case and padding do not affect the key": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223893
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031378665
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031415938
+      }
+    ],
+    "1.7 Write example tests for the key": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223915
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031380782
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031416708
+      }
+    ],
+    "2.1 Implement `CheapestOffers.select(List<ProviderOffer>)` in `com.ota.domain`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223938
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031277287
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031370333
+      }
+    ],
+    "2.2 Write property test: selection keeps exactly the cheapest offer per key": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223961
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031421778
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031461711
+      }
+    ],
+    "2.3 Write property test: selection is deterministic and idempotent": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031223985
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031423597
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031463345
+      }
+    ],
+    "2.4 Write example tests for `CheapestOffers`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224008
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031425451
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031463973
+      }
+    ],
+    "3.1 Implement `Markup(BigDecimal percent)` in `com.ota.domain`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224029
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031232546
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031273285
+      }
+    ],
+    "3.2 Implement `PricedItinerary` in `com.ota.domain`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224052
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031279132
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031371130
+      }
+    ],
+    "3.3 Write property test: the final price follows the markup formula": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224075
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031382946
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031417273
+      }
+    ],
+    "3.4 Write example tests for `Markup` and `PricedItinerary`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224096
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031427331
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031462520
+      }
+    ],
+    "4. Checkpoint: domain rules": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224119
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031466935
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031560639
+      }
+    ],
+    "5.1 Update the backend main code in one compiling change": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224142
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031565474
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031597809
+      }
+    ],
+    "5.2 Update the existing backend tests for the new constructor and result shape": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224164
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031602417
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031952431
+      }
+    ],
+    "5.3 Write property test: the use case prices the cheapest offers of the healthy providers": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224185
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031956322
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032012733
+      }
+    ],
+    "5.4 Write example tests for the use case": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224218
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031958756
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032013224
+      }
+    ],
+    "5.5 Write configuration tests for `pricing.markup-percent`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224237
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031960814
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032014053
+      }
+    ],
+    "5.6 Write property test: the API maps each priced itinerary to one offer without exposing the margin": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224258
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031963290
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032015088
+      }
+    ],
+    "5.7 Write Search_API example tests": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224283
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031965439
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032015527
+      }
+    ],
+    "6. Checkpoint: full backend suite": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224307
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032020017
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032124862
+      }
+    ],
+    "7.1 Add `itineraryId` to the frontend contract": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224337
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031234146
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031273737
+      }
+    ],
+    "7.2 Update the frontend tests": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224380
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031284522
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031373238
+      }
+    ],
+    "8. Checkpoint: frontend suite": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224400
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031467859
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031561122
+      }
+    ],
+    "9.1 Write `docs/adr/0006-itinerary-identity-and-pricing.md` from the template and add it to the ADR index": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224421
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032128656
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032206052
+      }
+    ],
+    "9.2 Update `SOLUTION.md`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224445
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032131000
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032206564
+      }
+    ],
+    "9.3 Update `README.md` if its demo steps describe one offer per provider": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224467
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032132569
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032207369
+      }
+    ],
+    "9.4 Add the 007 entry to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224487
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032134601
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032208002
+      }
+    ],
+    "10. Final checkpoint: full verification": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031224514
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032211390
+      },
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032370684
+      }
+    ],
+    "7. Frontend": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031373268
+      }
+    ],
+    "1. Itinerary identity": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031416736
+      }
+    ],
+    "3. Markup and priced itinerary": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031462554
+      }
+    ],
+    "2. Cheapest offer selection": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797031464010
+      }
+    ],
+    "5. Wire selection and pricing into the search and the API": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032015615
+      }
+    ],
+    "9. Documentation": [
+      {
+        "executionId": "e01003ac-bc95-4579-a0df-30cf9d32970f",
+        "chatSessionId": "sess_da0731bd-b6dc-4d8b-a019-7aef5049001f",
+        "timestamp": 1797032208037
+      }
+    ]
+  }
+}
