@@ -1,0 +1,612 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `ProviderId`, `Money` (scale 2 `BigDecimal`, 3-letter currency), `FlightSegment` (validation, upper-casing of carrier and airport codes, flight number must start with the carrier code), `ProviderOffer` (non-empty immutable segments, error messages naming the offer id and field) and `FlightSearch` (upper-cases codes, validates `[A-Za-z]{3}`) in `com.ota.domain`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287156
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004294942
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004328878
+      }
+    ],
+    "1.2 Create the `FlightProvider` port (`id()`, `search(FlightSearch)`), `ProviderParsingException` (provider id, optional location) and `ProviderCommunicationException` (provider id, optional HTTP status, cause) in `com.ota.domain`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287205
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004332430
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004374824
+      }
+    ],
+    "1.3 Write domain unit tests: offer with no segments, blank segment fields, missing instants, lower-case code normalisation, flight number without carrier prefix, money scale and lost-cents rejection": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287252
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004334408
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004375410
+      }
+    ],
+    "1.4 Extend `ArchitectureTest`: remove `allowEmptyShould` from the existing rules, forbid `com.ota.domain..` from depending on `tools.jackson..`, `com.fasterxml..`, `javax.xml..`, `jakarta.xml..` and `org.springframework.web..`, and require those types and `org.springframework.web.client..` / `org.springframework.web.service..` to be used only from `com.ota.infrastructure..`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287283
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004380964
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004451711
+      }
+    ],
+    "2.1 Create `ProviderPayloadParser` and the package-private `ParsingSupport` helper that wraps `IllegalArgumentException`, `DateTimeParseException`, `NumberFormatException` and missing items into `ProviderParsingException` with provider id, location, field and offending value": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287313
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004383318
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004452684
+      }
+    ],
+    "2.2 Create test-only support in `src/test`: `OfferGenerator` (seeded; one to three segments, random carriers and airports, minute-precision UTC instants, prices with cents, hostile carrier names) and the independent writers `AlphaJsonTestWriter`, `BetaXmlTestWriter` and `GammaCsvTestWriter` that follow the wire formats of spec 001": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287339
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004385955
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004453562
+      }
+    ],
+    "3.1 Create `AlphaJsonParser` using Jackson: array root, `id`, `price.amount` (as `BigDecimal`), `price.currency`, `legs[]` with `carrier`, `carrierName`, `flightNo`, `from`, `to`, `departs`, `arrives`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287366
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004457584
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004530264
+      }
+    ],
+    "3.2 Write fixture tests in `src/test/resources/providers/alpha/`: valid single flight, connection, empty list, and one malformed fixture per rule of Requirement 7 (invalid JSON, wrong root, missing field, bad instant, bad price, one bad offer among valid ones)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287393
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004537127
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004613208
+      }
+    ],
+    "3.3 Write property test for the Alpha round trip": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287419
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004544869
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004616011
+      }
+    ],
+    "4.1 Create `BetaXmlParser` using StAX with DTD and external entities disabled: `Result/@ref`, `Fare/Total` (`@currency`, `@minor` via `BigDecimal.valueOf(minor, 2)`), `Journey/Slice/@seq` ordering, `Flight` with `Airline/@code`, `Number`, `Route`, `Times` in `yyyyMMdd'T'HHmm'Z'`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287446
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004460411
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004532404
+      }
+    ],
+    "4.2 Write fixture tests in `src/test/resources/providers/beta/`: valid single flight, connection, empty `Results`, a DOCTYPE with external entity payload, and one malformed fixture per rule of Requirement 7 (ill-formed XML, wrong root, missing element, missing or duplicate `seq`, bad date-time, bad minor units)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287471
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004539787
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004614176
+      }
+    ],
+    "4.3 Write property test for the Beta round trip": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287497
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004546825
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004616604
+      }
+    ],
+    "4.4 Write property test for Beta segment order following `seq`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287522
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004623348
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004651192
+      }
+    ],
+    "5.1 Create `GammaCsvParser`: RFC 4180 record reader, header check `ref,total,ccy,segments`, split segments on `|` and parts on `:`, percent-decode each part, epoch seconds to `Instant`, `new BigDecimal(String)` price, carrier code from the first two characters of the flight number, line number as error location": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287554
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004462805
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004531380
+      }
+    ],
+    "5.2 Write fixture tests in `src/test/resources/providers/gamma/`: valid single flight, connection, header only, quoted fields, and one malformed fixture per rule of Requirement 7 (empty body, wrong header, wrong field count, unterminated quote, bad percent escape, bad epoch, bad price, short flight number)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287595
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004542399
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004615209
+      }
+    ],
+    "5.3 Write property test for the Gamma round trip": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287614
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004625339
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004651700
+      }
+    ],
+    "6. Checkpoint: parsers pass": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287640
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004654163
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004666654
+      }
+    ],
+    "7.1 Write property test for agreement of the three formats on the same flights": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287665
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004671678
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004813185
+      }
+    ],
+    "7.2 Write property test for upper-case normalisation of carrier and airport codes in each format": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287691
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004674555
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004814002
+      }
+    ],
+    "7.3 Write property test that removing any one required item fails the whole payload, naming the item and the provider, in each format": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287715
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004677744
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004814825
+      }
+    ],
+    "7.4 Write property test that replacing any one typed value with an unconvertible value fails the whole payload, naming the field and the value, in each format": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287740
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004680408
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004815866
+      }
+    ],
+    "8.1 Create `ProviderHttpApi` (`@GetExchange(\"/itineraries\")` with `origin`, `destination` and `date` request parameters, returning `String`) and `HttpFlightProvider` (calls the API with `search.date().toString()`, delegates to the parser, maps `RestClientResponseException` and `ResourceAccessException` to `ProviderCommunicationException`, no retry, never returns an empty list on failure)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287764
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004683580
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004816779
+      }
+    ],
+    "8.2 Write integration tests with the real generated proxy against a JDK `HttpServer` stub, for each adapter: request path and query including the ISO date, successful payload, empty payload, HTTP 404 and 500, a closed port, an empty body, and a request counter proving that no retry happens": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287788
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004821402
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004894812
+      }
+    ],
+    "9.1 Create `ProvidersProperties` (`providers.alpha-base-url`, `providers.beta-base-url`, `providers.gamma-base-url`) and `ProvidersConfiguration`: validate each URL (absolute, `http` or `https`, host present) with a startup message naming the setting, build one `RestClient` and `HttpServiceProxyFactory` proxy per provider, and expose three `FlightProvider` beans. Add defaults (`http://localhost:8081`, `:8082`, `:8083`) and the `PROVIDERS_*_BASE_URL` overrides to `application.yml`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287825
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004825187
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004894090
+      }
+    ],
+    "9.2 Write `@SpringBootTest` wiring tests: three `FlightProvider` beans with ids `ALPHA`, `BETA`, `GAMMA`, property overrides reaching the right adapter, and startup failure for a missing, relative and non-HTTP URL": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287863
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004899012
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004943243
+      }
+    ],
+    "9.3 Update the `backend` service in `docker-compose.yml`: set `PROVIDERS_ALPHA_BASE_URL`, `PROVIDERS_BETA_BASE_URL` and `PROVIDERS_GAMMA_BASE_URL` to `http://mock-alpha:8080`, `http://mock-beta:8080` and `http://mock-gamma:8080`, and make the backend depend on the three mocks with `condition: service_healthy`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287887
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004901474
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004942428
+      }
+    ],
+    "10. Checkpoint: backend passes and the stack boots": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287913
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004946017
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004989732
+      }
+    ],
+    "11.1 Write the optional live check, enabled by an environment variable, that calls each real mock through its adapter with the same route and date, asserts that offers parse, and asserts that shared flights have equal Flight Segments across the three providers. Run it against the Compose stack and record the result": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287939
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004995487
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005098475
+      }
+    ],
+    "11.2 Write ADR `docs/adr/0003-provider-http-client.md` comparing `@HttpExchange` over `RestClient`, hand-written `java.net.http.HttpClient` and Spring Cloud OpenFeign, and add it to `docs/adr/README.md`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287965
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004997830
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005099479
+      }
+    ],
+    "11.3 Add the `SOLUTION.md` section for ports, adapters and the common model: the model, the port, the adapter and parser structure, the error contract, the configuration variables and a note on the deferred timeouts, retries and streaming": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004287989
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005000150
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005100181
+      }
+    ],
+    "11.4 Write the `docs/AI_WORKFLOW.md` entry for spec 002 with the prompts used, the agents and steering involved, what the AI got wrong and how it was corrected (including the switch to `@HttpExchange`), and how the output was verified": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004288014
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005107013
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005121120
+      }
+    ],
+    "12. Final checkpoint": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004288038
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005123887
+      },
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005184179
+      }
+    ],
+    "1. Implement the domain model and the provider port": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004451739
+      }
+    ],
+    "2. Create parsing support and test infrastructure": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004453592
+      }
+    ],
+    "3. Implement the Alpha parser (JSON)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004616040
+      }
+    ],
+    "4. Implement the Beta parser (nested XML)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004651223
+      }
+    ],
+    "5. Implement the Gamma parser (CSV-like)": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004651725
+      }
+    ],
+    "7. Write the cross-format and malformed-payload properties": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004815894
+      }
+    ],
+    "8. Implement the HTTP layer with `@HttpExchange`": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004894845
+      }
+    ],
+    "9. Configure and wire the adapters": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797004943274
+      }
+    ],
+    "11. Verify against the real mocks and write the documentation": [
+      {
+        "executionId": "761ae35c-957e-4bea-88d4-7b260148e71a",
+        "chatSessionId": "sess_fdea3a14-b3c3-4735-bf5f-47e78590807a",
+        "timestamp": 1797005121196
+      }
+    ]
+  }
+}

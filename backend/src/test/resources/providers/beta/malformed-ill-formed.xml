@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FlightSearchResponse>
+  <Results>
+    <Result ref="B-1">
+      <Fare><Total currency="EUR" minor="12345"/></Fare>

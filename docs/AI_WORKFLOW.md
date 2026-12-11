@@ -133,3 +133,34 @@ A serial chain 11.1, 11.2, 12.1, 13.1 with bridging edits so main kept compiling
 - A blank parameter behaved like an omitted one.
 - `origin=XX` returned 400.
 - Repeated requests returned identical bytes, and different dates returned different payloads.
+
+## Entry 002: provider_adapters
+
+### Spec
+`.kiro/specs/002_provider_adapters/`. A common flight offer model, a provider port in the domain, and one adapter per mock provider (Alpha JSON, Beta XML, Gamma CSV) with their parsers and declarative HTTP clients, configured through environment variables.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the provider adapters, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the mock service from spec 001. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: the user asked to run the spec's tasks. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 11.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the port lives in `com.ota.domain`, the adapters, parsers and HTTP clients in `com.ota.infrastructure`, enforced by `ArchitectureTest`.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `002`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Design switched to declarative `@HttpExchange` clients instead of hand-written HTTP code. The first design had hand-written HTTP code per provider, which duplicated plumbing. The design was changed to declarative interfaces and the tasks followed it.
+- `ProviderOffer` null check used `segments.contains(null)`, which throws `NullPointerException` on immutable lists. The domain tests found it. Fixed with a stream `anyMatch(Objects::isNull)`.
+- `BetaXmlParser` reported a bad `@minor` value without the offer reference, so the error could not be traced. A fixture test found it. The error now includes the offer ref.
+- An empty HTTP body arrived as `null` and crashed `GammaCsvParser` with a `NullPointerException`. An integration test found it. Fixed in `HttpFlightProvider`, which now handles the empty body before parsing.
+- The mocks send content types without a charset, so `RestClient` decoded the body as ISO-8859-1 and corrupted non-ASCII text. Fixed with a UTF-8 `StringHttpMessageConverter` in `ProvidersConfiguration`.
+
+### How the output was verified
+- Backend tests: 2195 tests green.
+- Live check against the Compose mocks passed.
+- Domain, fixture and integration tests found the four code defects above before the live check.
+- Not verified: behaviour under provider timeouts, retries and streaming, which are deferred (see `SOLUTION.md`).

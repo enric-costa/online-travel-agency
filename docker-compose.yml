@@ -1,8 +1,19 @@
 services:
   backend:
     build: ./backend
+    environment:
+      PROVIDERS_ALPHA_BASE_URL: http://mock-alpha:8080
+      PROVIDERS_BETA_BASE_URL: http://mock-beta:8080
+      PROVIDERS_GAMMA_BASE_URL: http://mock-gamma:8080
     ports:
       - "8080:8080"
+    depends_on:
+      mock-alpha:
+        condition: service_healthy
+      mock-beta:
+        condition: service_healthy
+      mock-gamma:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
       interval: 10s

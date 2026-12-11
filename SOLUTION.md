@@ -66,7 +66,7 @@ Enforcement: `ArchitectureTest` (ArchUnit, test scope) checks both domain rules 
 
 ## 3. Domain and data model
 
-Pending: spec 002 (common provider offer model), extended by spec 006 (itinerary identity and deduplication), spec 007 (pricing rules) and spec 008 (validation rules).
+The common provider offer model (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`) is delivered by spec 002 and described in [section 4.2](#42-ports-and-adapters). It is extended by spec 006 (itinerary identity and deduplication), spec 007 (pricing rules) and spec 008 (validation rules).
 
 ## 4. Provider integration and aggregation flow
 
@@ -82,7 +82,7 @@ Delivered by spec 001. The `mock/` Maven module (Java 25, Spring Boot 4.2.0, no 
 | `mock-beta` | 8082 | 8080 | `BETA` | `XML` | `42` |
 | `mock-gamma` | 8083 | 8080 | `GAMMA` | `CSV` | `42` |
 
-Each mock has a healthcheck on `GET /health` (200, `{"status":"UP"}`). The backend and frontend do not depend on the mocks yet. Spec 002 starts using them.
+Each mock has a healthcheck on `GET /health` (200, `{"status":"UP"}`). The backend depends on the three mocks being healthy (spec 002, see section 4.2). The frontend does not use them.
 
 #### Endpoint
 
@@ -182,7 +182,98 @@ Latency and failure variables (delays, error rates, timeouts) are not defined in
 
 ### 4.2 Ports and adapters
 
-Pending: spec 002.
+Delivered by spec 002. The backend can call the three mock providers and turn their different payloads into one common model. Nothing calls the adapters yet: spec 003 consumes the port. The HTTP client choice is recorded in [ADR 0003](docs/adr/0003-provider-http-client.md).
+
+```mermaid
+flowchart LR
+  subgraph domain[com.ota.domain]
+    FP[FlightProvider port]
+    PO[ProviderOffer model]
+    EX[ProviderParsingException / ProviderCommunicationException]
+  end
+  subgraph infra[com.ota.infrastructure.provider]
+    H[HttpFlightProvider]
+    API["ProviderHttpApi (@HttpExchange)"]
+    PP[ProviderPayloadParser]
+    AJ[AlphaJsonParser]
+    BX[BetaXmlParser]
+    GC[GammaCsvParser]
+  end
+  H -. implements .-> FP
+  H --> API
+  H --> PP
+  AJ -. implements .-> PP
+  BX -. implements .-> PP
+  GC -. implements .-> PP
+  API -->|"GET /itineraries"| M[(mock-alpha / beta / gamma)]
+```
+
+#### Common model and port (`com.ota.domain`)
+
+| Type | Meaning and rules |
+|---|---|
+| `ProviderId` | Enum `ALPHA`, `BETA`, `GAMMA`. |
+| `Money` | `amount` (`BigDecimal`, not negative, always scale 2) and `currency` (three upper-case letters). An amount with more than two decimals is rejected, never rounded. |
+| `FlightSegment` | `carrierCode`, `carrierName`, `flightNumber`, `origin`, `destination`, `departure`, `arrival`. Carrier and airport codes are trimmed and upper-cased. Airports are three letters. The flight number must start with the carrier code (`VY1035` for carrier `VY`). Times are `Instant`, so always UTC. |
+| `ProviderOffer` | `provider`, `offerId`, `segments` and `price`. Segments are non-empty, in travel order and copied immutably. Error messages name the offer id and the field. |
+| `FlightSearch` | `origin`, `destination` (three letters, upper-cased) and `date` (`LocalDate`). |
+| `FlightProvider` | The port: `ProviderId id()` and `List<ProviderOffer> search(FlightSearch)`. It returns an empty list only when the provider answered and nothing matched. |
+
+The model is minimal on purpose. Itinerary identity, deduplication, pricing and validation rules arrive in specs 006 to 008. The domain imports no JSON, XML or HTTP types, which `ArchitectureTest` now enforces: `com.ota.domain` must not depend on `tools.jackson`, `com.fasterxml`, `javax.xml`, `jakarta.xml` or `org.springframework.web`, and those types may only be used from `com.ota.infrastructure`.
+
+#### Adapter and parser structure (`com.ota.infrastructure.provider`)
+
+The three providers differ only in payload format, so there is one adapter class and three parsers instead of three copies of the transport code.
+
+- `HttpFlightProvider` implements `FlightProvider`. It calls `ProviderHttpApi`, passes the body to a `ProviderPayloadParser` and translates HTTP failures (see the error contract). The "Alpha, Beta and Gamma adapters" are this class built with the matching parser. An empty body is passed to the parser as an empty string and is rejected there.
+- `ProviderHttpApi` is a declarative `@HttpExchange` interface with one method, `@GetExchange("/itineraries")`, taking `origin`, `destination` and `date` (ISO-8601 text, for example `2026-01-03`) and returning the raw body as a `String`. There is no hand-written HTTP code: Spring's `HttpServiceProxyFactory`, backed by a `RestClient`, generates one proxy per provider with its own base URL. It is part of `spring-web`, so it adds no dependency.
+- `ProviderPayloadParser` turns a payload `String` into `List<ProviderOffer>`, or throws. Each parser is a pure function that can be tested on a fixture string.
+
+| Parser | Format | How it reads the payload |
+|---|---|---|
+| `AlphaJsonParser` | JSON | Jackson 3 (`tools.jackson`) tree. The root must be an array. The price is read as `BigDecimal`, never as `double`. Instants use `Instant.parse`. |
+| `BetaXmlParser` | nested XML | StAX with DTDs and external entities disabled, so a `DOCTYPE` is not resolved and fails as a parsing error. The price is `Total/@minor` in minor units, converted with `BigDecimal.valueOf(minor, 2)`. Date-times use `yyyyMMdd'T'HHmm'Z'`. The flight number is `Airline/@code` plus `Number`. Slices are ordered by `@seq`, not by document order, and a missing or duplicate `seq` is an error. |
+| `GammaCsvParser` | CSV-like | A small RFC 4180 record reader, header check `ref,total,ccy,segments`, segments split on `\|` and parts on `:`, each part percent-decoded. Times are epoch seconds and the price is read with `new BigDecimal(String)`. There is no carrier code field, so the carrier code is the first two characters of the flight number. |
+
+`ParsingSupport` is a package-private helper shared by the three parsers. It turns missing items, unconvertible values and domain `IllegalArgumentException`s into one error shape. Parsers convert wire notations and do not repeat domain rules: the domain constructors validate and the parsers translate the failure.
+
+A parser returns every offer or fails. One bad offer fails the whole payload, so the caller never sees a partial or silently wrong list.
+
+#### Error contract
+
+Both exceptions are unchecked and live in the domain. They carry domain terms only.
+
+| Situation | Result |
+|---|---|
+| 2xx with the format's empty payload (`[]`, `<Results/>`, header only) | Empty list. |
+| Malformed payload (invalid JSON, ill-formed XML, unterminated CSV quote, DTD in Beta) | `ProviderParsingException`. |
+| Missing required item, unconvertible value, or value the domain rejects | `ProviderParsingException` naming the provider, the field and the offending value, with the location (JSON path, element path, offer reference or CSV line) in `location()`. |
+| Completely empty body (zero bytes) | `ProviderParsingException`. It is not a valid payload in any format. |
+| Non-2xx HTTP status (404, 500) | `ProviderCommunicationException` with the provider id and `httpStatus()` set. |
+| I/O failure (connection refused, DNS failure) | `ProviderCommunicationException` with the provider id, empty `httpStatus()` and the cause. |
+
+A failure is never reported as an empty list. `HttpFlightProvider` lets `ProviderParsingException` through untouched and does not retry. Spec 010 will map these exceptions to provider statuses.
+
+#### Configuration
+
+| Property | Environment variable | Default | Docker Compose value |
+|---|---|---|---|
+| `providers.alpha-base-url` | `PROVIDERS_ALPHA_BASE_URL` | `http://localhost:8081` | `http://mock-alpha:8080` |
+| `providers.beta-base-url` | `PROVIDERS_BETA_BASE_URL` | `http://localhost:8082` | `http://mock-beta:8080` |
+| `providers.gamma-base-url` | `PROVIDERS_GAMMA_BASE_URL` | `http://localhost:8083` | `http://mock-gamma:8080` |
+
+- Defaults in `application.yml` match the mock host ports, so a backend run on the host works against `docker compose` mocks. Inside Compose the URLs use the service name and the container port, not the host ports.
+- `ProvidersProperties` binds the three values. `ProvidersConfiguration` validates each one (absolute, scheme `http` or `https`, host present), then builds one `RestClient`, one `ProviderHttpApi` proxy and one `HttpFlightProvider` per provider, and exposes three `FlightProvider` beans.
+- A missing or invalid URL stops startup with a message that names the setting, for example `providers.alpha-base-url must be an absolute http(s) URL but was 'localhost:8081'`.
+- In `docker-compose.yml` the `backend` service now depends on the three mocks with `condition: service_healthy`.
+
+#### Deferred
+
+The adapters are deliberately plain. These are not implemented here:
+
+- Timeouts. The `RestClient` uses its default request factory settings, so a slow or hanging provider can block the calling thread. Spec 010 adds timeouts and partial results.
+- Retries and circuit breaking. There is no retry: one failed call is one `ProviderCommunicationException`. Spec 010 decides the policy.
+- Streaming. The whole body is read into a `String` and parsed in memory. This is fine at the current catalogue size and will not hold for the large profiles of spec 019, which needs incremental parsing.
 
 ### 4.3 Real-time aggregation flow
 

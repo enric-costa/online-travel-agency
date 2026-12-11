@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FlightSearchResponse>
+  <Results>
+    <Result ref="B-1">
+      <Fare><Total currency="EUR" minor="123.45"/></Fare>
+      <Journey>
+        <Slice seq="1">
+          <Flight>
+            <Airline code="IB">Iberia</Airline>
+            <Number>3170</Number>
+            <Route><Origin>BCN</Origin><Destination>MAD</Destination></Route>
+            <Times><Departure>20301115T0830Z</Departure><Arrival>20301115T0955Z</Arrival></Times>
+          </Flight>
+        </Slice>
+      </Journey>
+    </Result>
+  </Results>
+</FlightSearchResponse>

@@ -1,32 +1,52 @@
 package com.ota;
 
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import org.junit.jupiter.api.Test;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 @AnalyzeClasses(packages = "com.ota", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
-    // The domain has no classes yet, so the rules are allowed to match nothing.
-    // They start guarding once the domain gains code (spec 002).
+    private static final String[] PARSER_AND_HTTP_PACKAGES = {
+        "tools.jackson..",
+        "com.fasterxml..",
+        "javax.xml..",
+        "jakarta.xml..",
+        "org.springframework.web..",
+    };
+
     @ArchTest
     static final ArchRule domainDoesNotDependOnInfrastructure =
             noClasses().that().resideInAPackage("com.ota.domain..")
-                    .should().dependOnClassesThat().resideInAPackage("com.ota.infrastructure..")
-                    .allowEmptyShould(true);
+                    .should().dependOnClassesThat().resideInAPackage("com.ota.infrastructure..");
 
     @ArchTest
     static final ArchRule domainDoesNotDependOnSpring =
             noClasses().that().resideInAPackage("com.ota.domain..")
-                    .should().dependOnClassesThat().resideInAPackage("org.springframework..")
-                    .allowEmptyShould(true);
+                    .should().dependOnClassesThat().resideInAPackage("org.springframework..");
+
+    @ArchTest
+    static final ArchRule domainDoesNotDependOnParsersOrHttp =
+            noClasses().that().resideInAPackage("com.ota.domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(PARSER_AND_HTTP_PACKAGES);
+
+    // Phrased on the classes outside infrastructure (the domain and the application
+    // class always exist), so it stays meaningful without allowEmptyShould.
+    @ArchTest
+    static final ArchRule parsersAndHttpClientsAreConfinedToInfrastructure =
+            noClasses().that().resideOutsideOfPackage("com.ota.infrastructure..")
+                    .should().dependOnClassesThat().resideInAnyPackage(PARSER_AND_HTTP_PACKAGES)
+                    .orShould().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework.web.client..",
+                            "org.springframework.web.service..");
 
     // Guards against the domain package being deleted or renamed. The package is
     // documented by package-info.java, which javac does not compile to a class
