@@ -1,0 +1,46 @@
+# Build output
+backend/target/
+frontend/dist/
+frontend/*.tsbuildinfo
+*.class
+*.jar
+*.war
+
+# Dependencies
+node_modules/
+
+# Test and coverage reports
+coverage/
+frontend/coverage/
+backend/target/surefire-reports/
+*.log
+npm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Docker local overrides
+docker-compose.override.yml
+
+# IDEs and editors
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Kiro local state (specs and steering stay tracked)
+.kiro/settings/

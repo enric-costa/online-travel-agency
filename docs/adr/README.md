@@ -1,0 +1,8 @@
+# Architecture Decision Records
+
+Each ADR records one decision with its context, options, decision, consequences and rejected alternatives. New ADRs are copied from the [template](0000-template.md), take the next free number and are added to the table below.
+
+| Number | Title | Status |
+|---|---|---|
+| [0000](0000-template.md) | ADR template | Template |
+| [0001](0001-backend-framework.md) | Backend framework | Accepted |
