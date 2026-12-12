@@ -55,8 +55,8 @@ The database is the source of truth. The cache only avoids provider calls. It ne
 
 The persistence technology and the cache technology are **not decided**. They are chosen where they are actually needed, through ADRs that compare options and pick the simplest one that meets the requirements:
 
-- Persistence: decided in spec 011 (`011_persistence_decision`).
-- Cache: decided in spec 016 (`016_cache_decision_and_port`).
+- Persistence: decided in spec 012 (`012_persistence_decision`).
+- Cache: decided in spec 017 (`017_cache_decision_and_port`).
 
 Until then, nothing in the stack, the code or the documentation assumes a particular technology. Both stay behind ports, so a later change is contained.
 
@@ -78,13 +78,13 @@ The simplest implementation that delivers a demonstrable product: project founda
 
 **Milestone M1:** the complete application works end to end. A user searches for flights in the browser and sees aggregated results from all three mock providers.
 
-### Stage 2: Complete the business requirements (specs 007 to 015)
+### Stage 2: Complete the business requirements (specs 007 to 016)
 
 Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the persistence decision and result-set storage, filters, sorting and keyset pagination, and a complete minimal UI.
 
 **Milestone M2:** all functional requirements are implemented. The minimal UI exposes filters, pagination and partial-provider notices.
 
-### Stage 3: Caching, scalability and optimisation (specs 016 to 022)
+### Stage 3: Caching, scalability and optimisation (specs 017 to 023)
 
 The cache decision and abstraction, search result caching, stampede and stale-result policy, large-volume mocks, database optimisation, performance validation against the assignment's volumes, and the final report.
 

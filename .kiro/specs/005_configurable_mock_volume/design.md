@@ -2,7 +2,7 @@
 
 ## Overview
 
-Spec 005 adds two mandatory settings to the mock provider, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`. Each Catalogue Day holds a number of itineraries drawn from that range. A mock started without both settings fails to start.
+Spec 005 adds two mandatory settings to the mock provider, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`. Each mock serves, on each Catalogue Day, a number of itineraries drawn from that range. A mock started without both settings fails to start.
 
 Each mock container builds its own catalogue in memory at startup. Generation is a pure function of the seed, the window and the volume settings, so three containers with the same settings hold identical catalogues and differ only in the itineraries assigned to them. Nothing is shared at runtime.
 
@@ -10,7 +10,7 @@ Key decisions:
 
 - **One generation path.** The settings are mandatory, so the spec 001 generation (200 to 999 flights per day, all-pairs connection search) is removed together with its `buildDay`, `validConnections`, `connectingCopy` and `flightFor` code. The random draw order of the sized path is unchanged, so catalogues generated with a given volume are the same as before this amendment. Catalogues of the removed path are gone, so documented routes and live-test routes that relied on them must be rechecked against the compose volume.
 - **Connections are built, not searched.** The sized path makes each connection by taking a generated direct flight and creating a second leg from its arrival airport with a valid layover. This always succeeds, needs no pair search, and is linear in the daily count. The legacy all-pairs search is removed with the legacy path.
-- **One count, split by a fixed rule.** The day draws its count first, then splits it into invalid, connecting and direct itineraries. Small counts are all direct; from 10 upwards every kind of spec 001 is present.
+- **One count per provider, one shared pool (Amendment 2).** The day draws one count per provider, inside the range, then sizes a pool of itineraries and splits it into invalid, connecting and direct itineraries. Each provider is given exactly its count from the pool, so a mock returns N itineraries with N in the range; before this amendment the count sized the pool and each mock served only a share of it (about 62%). Small pools are all direct; from 10 upwards every kind of spec 001 is present.
 - **A domain value for the range.** `DailyVolume(min, max)` holds and validates the range in the domain, like `CatalogueWindow` does for days. The Spring configuration only parses text and names variables in error messages.
 - **Cap of 1,000,000.** It matches the assignment's upper bound. The sized path is linear, so the cap is about capacity, not algorithm. Flight numbers grow beyond four digits as needed: the backend `FlightSegment` only requires the flight number to start with the carrier code, and `GammaCsvParser` takes the first two characters as the carrier code, so longer numbers parse.
 
@@ -50,8 +50,8 @@ The shared step (airports and carriers from `SplittableRandom(seed)`) and the pe
 
 `buildSizedDay(airports, carriers, volume)` runs, in this order, on the day's stream:
 
-1. Draw the count: `n = min + random.nextInt(max - min + 1)` (Requirements 2.1, 2.2).
-2. Split it:
+1. Draw one count per provider, in `ProviderId` order: `n_p = min + random.nextInt(max - min + 1)` (Requirements 2.1, 2.2). Size the pool: `n = max(max(n_p), floor(20 * sum(n_p) / 37))`. The factor 20/37 is the inverse of 1.85, the average number of providers per itinerary of the earlier 25/35/40 split, so providers overlap as before. The pool is never smaller than the largest count and never larger than the sum (Requirement 2.8).
+2. Split the pool `n`:
 
    | Count `n` | Invalid | Connecting | Direct |
    |---|---|---|---|
@@ -62,15 +62,15 @@ The shared step (airports and carriers from `SplittableRandom(seed)`) and the pe
 3. Generate `direct` flights with the existing `directFlights` logic, parameterised by count instead of drawing 200 to 600. The sized path keeps each flight's base price in the draft and has no `flightFor` scan, which was linear per connection.
 4. Build `connecting` connections: pick a direct flight with `random.nextInt`, set the layover to 45 to 360 minutes, and create a second leg from its destination to any airport other than both the hub and the first origin. The second leg is a new segment with its own flight number. The base price follows the formula `(first + second) * 90 / 100`, using a newly drawn second-leg base price.
 5. Build the invalid itineraries with the existing `invalidItinerary` method, one per defect kind.
-6. Assign providers: forced prefix ALL, TWO, ONE for direct and connecting, random for invalid, and the existing `pricesFor` that keeps prices distinct. With `n = 1` the only itinerary gets ALL, so the Search API returns three offers at three different prices (Requirement 3.4).
+6. Assign providers so that each provider serves exactly `n_p` itineraries (Requirement 2.1). The first itineraries of the pool, all valid, are offered by all providers, then by all but one, then by one, when the quotas allow it. Then each provider in turn takes itineraries nobody offers yet, at random, and fills the rest of its quota from itineraries it does not offer yet. This covers every itinerary whenever the quotas allow it; an itinerary left without a provider is dropped. The existing `pricesFor` keeps the prices distinct. With every `n_p = 1` the pool is one itinerary offered by all three, so the Search API returns three offers at three different prices (Requirement 3.4).
 
 Flight numbers come from a per-day counter starting at 1000 and going upward. A day creates at most `direct + connecting + invalid` segments, which is at most `n + n / 5 + 3`. That is about 1.2 million at the cap, so numbers range from 4 to 7 digits and stay unique within the day (Requirement 4.2). Itinerary ids keep the `D<date>-I%04d` format, which widens naturally beyond 9999.
 
-The cost is linear (Requirement 4.3): about 2,400 segments per day at 2000 itineraries, the case of Requirement 4.1, and about 1.2 million segments per day at the cap.
+The cost is linear (Requirement 4.3): about 2,400 segments per day at 2000 itineraries, the case of Requirement 4.1, and about 2 million segments per day at the cap, since the pool is about 1.6 times the count of one provider. Flight numbers stay within 7 digits.
 
 ### Capacity at large values
 
-Everything for every day is held in memory in each container. A rough estimate, not measured, is 0.5 to 1 GB of heap per day at 1,000,000 itineraries. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 020. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
+Everything for every day is held in memory in each container. The pool is about 1.6 times a provider's count, so a day at 1,000,000 itineraries per provider holds about 1.6 million itineraries. The measured run of the first version (a pool of 1,000,000) was about 440 MiB per day; scale it by 1.6 until the run is repeated. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 020. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
 
 ### MockProperties and application.yml (infrastructure, changed)
 
@@ -147,9 +147,9 @@ A property is a statement that must hold for every valid input. Each property be
 
 **Validates: Requirements 1.1, 1.2, 1.3**
 
-### Property 2: Each day holds a count inside the range
+### Property 2: Each provider serves a count inside the range each day
 
-*For any* seed, window and `DailyVolume(min, max)` with `1 <= min <= max <= 1,000,000`, every Catalogue Day SHALL contain between `min` and `max` itineraries, including invalid ones. Each day SHALL contain at least one valid direct itinerary. A day with fewer than 10 itineraries SHALL contain no invalid itinerary.
+*For any* seed, window and `DailyVolume(min, max)` with `1 <= min <= max <= 1,000,000`, every provider SHALL serve, on every Catalogue Day, between `min` and `max` itineraries, including invalid ones. Each day SHALL contain at least one valid direct itinerary. A day whose pool has fewer than 10 itineraries SHALL contain no invalid itinerary.
 
 **Validates: Requirements 2.1, 2.2, 2.4, 2.5, 2.7**
 
@@ -161,7 +161,7 @@ A property is a statement that must hold for every valid input. Each property be
 
 ### Property 4: A single itinerary is offered by every provider
 
-*For any* seed and start date with `DailyVolume(1, 1)` and one day, the catalogue SHALL hold exactly one valid direct itinerary, offered by all three providers at three different prices.
+*For any* seed and start date with `DailyVolume(1, 1)` and one day, the catalogue SHALL hold exactly one valid direct itinerary, offered by all three providers at three different prices (every quota is 1, so the pool is 1).
 
 **Validates: Requirements 2.3, 3.4**
 

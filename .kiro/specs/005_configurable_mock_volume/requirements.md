@@ -2,9 +2,9 @@
 
 ## Introduction
 
-Spec 005 lets a developer choose how many itineraries each mock provider generates per day. Two environment variables, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, bound the number of itineraries in each Catalogue Day. Both are mandatory. Setting both to 1 with `MOCK_DAYS=1` gives a catalogue with a single itinerary, which makes manual checks and demos easy to follow. Wider ranges give more data.
+Spec 005 lets a developer choose how many itineraries each mock provider generates per day. Two environment variables, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, bound the number of itineraries that each Mock_Provider serves on each Catalogue Day. Both are mandatory. Setting both to 1 with `MOCK_DAYS=1` gives a catalogue with a single itinerary, which makes manual checks and demos easy to follow. Wider ranges give more data.
 
-Each mock container generates its own catalogue at startup. The catalogue is deterministic, so containers started with the same seed, window and volume settings build identical catalogues and differ only in which itineraries they serve and at what price. The new settings keep that property.
+Each mock container generates its own catalogue at startup. The catalogue is deterministic, so containers started with the same seed, window and volume settings build identical catalogues and differ only in which itineraries they serve and at what price. The new settings keep that property. Each provider serves its own count for each day, drawn from the range, taken from a shared pool of itineraries that is larger than any single count, so providers overlap on some itineraries (Amendment 2).
 
 Both variables are required, so there is a single generation path. The spec 001 generation of 200 to 999 flights per day (Legacy_Generation) is removed: a mock without both settings fails to start. The compose stack sets both variables explicitly on all three mocks.
 
@@ -22,7 +22,8 @@ Out of scope: making the backend, the payload transfer and the stack cope with 1
 - **Direct_Itinerary**: An itinerary with one flight segment.
 - **Connecting_Itinerary**: An itinerary with two flight segments joined at a hub airport.
 - **Invalid_Itinerary**: A Connecting_Itinerary generated with a deliberate defect (spec 001 Requirement 3.7).
-- **Daily_Count**: The number of itineraries the Catalogue_Generator generates for one Catalogue_Day, counting every Direct_Itinerary, Connecting_Itinerary and Invalid_Itinerary.
+- **Daily_Count**: The number of itineraries one Mock_Provider serves on one Catalogue_Day, counting every Direct_Itinerary, Connecting_Itinerary and Invalid_Itinerary it offers. Each provider has its own Daily_Count for each day.
+- **Day_Pool**: The itineraries the Catalogue_Generator generates for one Catalogue_Day, from which every provider takes the itineraries it serves. Every itinerary of the pool is served by at least one provider.
 - **Volume_Settings**: The pair `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`.
 - **Legacy_Generation**: The generation behaviour before this spec: 200 to 600 direct itineraries, 60 to 150 connecting itineraries and 6 invalid itineraries per Catalogue_Day. It is removed by this spec and is named here only to describe what is replaced.
 - **Volume_Cap**: The highest accepted value of `MOCK_MAX_ITINERARIES_PER_DAY` in this spec, 1,000,000, the upper bound of the assignment's volume.
@@ -52,14 +53,15 @@ Out of scope: making the backend, the payload transfer and the stack cope with 1
 
 #### Acceptance Criteria
 
-1. THE Catalogue_Generator SHALL generate for each Catalogue_Day a Daily_Count between `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, both inclusive.
-2. WHEN `MOCK_MIN_ITINERARIES_PER_DAY` equals `MOCK_MAX_ITINERARIES_PER_DAY`, THE Catalogue_Generator SHALL generate exactly that Daily_Count for every Catalogue_Day.
-3. WHEN the Daily_Count is 1, THE Catalogue_Generator SHALL generate one valid Direct_Itinerary for that Catalogue_Day.
+1. THE Catalogue_Generator SHALL make each Mock_Provider serve, on each Catalogue_Day, a Daily_Count between `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, both inclusive, drawn separately for each provider and day.
+2. WHEN `MOCK_MIN_ITINERARIES_PER_DAY` equals `MOCK_MAX_ITINERARIES_PER_DAY`, THE Catalogue_Generator SHALL make every Mock_Provider serve exactly that Daily_Count on every Catalogue_Day.
+3. WHEN every Daily_Count of a Catalogue_Day is 1, THE Catalogue_Generator SHALL generate one valid Direct_Itinerary for that Catalogue_Day.
 4. THE Catalogue_Generator SHALL generate at least one valid Direct_Itinerary on every Catalogue_Day.
-5. THE Catalogue_Generator SHALL generate an Invalid_Itinerary only as part of the Daily_Count, never in addition to it.
-6. WHEN the Daily_Count is 10 or more, THE Catalogue_Generator SHALL satisfy the Coverage_Guarantees for that Catalogue_Day.
-7. WHEN the Daily_Count is less than 10, THE Catalogue_Generator SHALL NOT be required to satisfy the Coverage_Guarantees, and SHALL generate valid itineraries before Invalid_Itineraries.
-8. THE Catalogue_Generator SHALL NOT be bound by the spec 001 range of 200 to 999 flights per Catalogue_Day; that range is superseded by the Volume_Settings.
+5. THE Catalogue_Generator SHALL generate an Invalid_Itinerary only as part of the Daily_Counts, never in addition to them, and a Mock_Provider SHALL serve an itinerary at most once on a Catalogue_Day.
+6. WHEN the Day_Pool has 10 or more itineraries, THE Catalogue_Generator SHALL satisfy the Coverage_Guarantees for that Catalogue_Day, which is the case whenever every Daily_Count is 10 or more.
+7. WHEN the Day_Pool has less than 10 itineraries, THE Catalogue_Generator SHALL NOT be required to satisfy the Coverage_Guarantees, and SHALL generate valid itineraries before Invalid_Itineraries.
+8. THE Catalogue_Generator SHALL size the Day_Pool from the Daily_Counts, so that the Day_Pool is never smaller than the largest Daily_Count and never larger than their sum, with providers overlapping on about half of what they serve.
+9. THE Catalogue_Generator SHALL NOT be bound by the spec 001 range of 200 to 999 flights per Catalogue_Day; that range is superseded by the Volume_Settings.
 
 ### Requirement 3: Determinism and provider overlap
 
@@ -68,9 +70,9 @@ Out of scope: making the backend, the payload transfer and the stack cope with 1
 #### Acceptance Criteria
 
 1. WHEN the Catalogue_Generator runs twice with the same seed, window and Volume_Settings, THE Catalogue_Generator SHALL produce identical Flight_Catalogues.
-2. WHEN three Mock_Providers start with the same seed, window and Volume_Settings, THE Mock_Providers SHALL hold identical Flight_Catalogues and SHALL each serve only the itineraries assigned to their provider.
+2. WHEN three Mock_Providers start with the same seed, window and Volume_Settings, THE Mock_Providers SHALL hold identical Flight_Catalogues and SHALL each serve only the itineraries assigned to their provider, so a provider's response holds exactly its Daily_Count itineraries for the day.
 3. THE Daily_Count and the itineraries of a Catalogue_Day SHALL depend only on the seed, the date and the Volume_Settings, never on the window's start or length.
-4. WHEN the Daily_Count is 1, THE Catalogue_Generator SHALL offer that itinerary through all three providers, each at a different price, so the Search API returns one offer per provider for it.
+4. WHEN every Daily_Count of a Catalogue_Day is 1, THE Catalogue_Generator SHALL offer that itinerary through all three providers, each at a different price, so the Search API returns one offer per provider for it.
 5. THE Catalogue_Generator SHALL NOT read the clock, the environment or any state other than the seed, the window and the Volume_Settings.
 
 ### Requirement 4: Generation cost
@@ -101,7 +103,7 @@ Out of scope: making the backend, the payload transfer and the stack cope with 1
 #### Acceptance Criteria
 
 1. THE mock tests SHALL cover the configuration parsing: both missing, only one missing, blank, non-integer, minimum below 1, maximum below minimum, maximum above the Volume_Cap, both set and whitespace.
-2. THE mock tests SHALL verify by property that, for generated seeds, dates and ranges within the Volume_Cap, every Catalogue_Day has a Daily_Count inside the range and at least one valid Direct_Itinerary.
+2. THE mock tests SHALL verify by property that, for generated seeds, dates and ranges within the Volume_Cap, every provider serves on every Catalogue_Day a Daily_Count inside the range and every Catalogue_Day has at least one valid Direct_Itinerary.
 3. THE mock tests SHALL verify that the Coverage_Guarantees hold for every Catalogue_Day with a Daily_Count of 10 or more.
 4. THE mock tests SHALL verify that a catalogue generated with both Volume_Settings set to 1 and one Catalogue_Day holds exactly one valid Direct_Itinerary offered by all three providers.
 5. THE mock tests SHALL verify that a mock context started without one or both Volume_Settings fails to start, and SHALL NOT keep the Legacy_Generation fingerprint test.

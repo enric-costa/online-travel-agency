@@ -6,7 +6,7 @@
 
 ## Context
 
-Spec 002 adds three provider adapters to the Backend. Each one calls `GET /itineraries?origin=&destination=&date=` on a Mock Provider (Alpha, Beta, Gamma) and hands the body to a format parser. There is one endpoint, one HTTP method, three base URLs, and the response is read whole as a `String`. Timeouts, retries and streaming are deferred to specs 010 and 019.
+Spec 002 adds three provider adapters to the Backend. Each one calls `GET /itineraries?origin=&destination=&date=` on a Mock Provider (Alpha, Beta, Gamma) and hands the body to a format parser. There is one endpoint, one HTTP method, three base URLs, and the response is read whole as a `String`. Timeouts, retries and streaming are deferred to specs 010 and 020.
 
 What matters for the choice:
 
@@ -43,7 +43,7 @@ The Backend already has `spring-web` through `spring-boot-starter-webmvc`. I did
 
 We choose Option A, `@HttpExchange` over `RestClient`.
 
-It gives the declarative style of Feign with the dependencies the Backend already has, and it removes the HTTP code that Option B would require us to write and test. The extra features of Option C belong to specs 010 and 019, and can be added to the `RestClient` when needed.
+It gives the declarative style of Feign with the dependencies the Backend already has, and it removes the HTTP code that Option B would require us to write and test. The extra features of Option C belong to specs 010 and 020, and can be added to the `RestClient` when needed.
 
 `ProviderHttpApi` is an infrastructure type in `com.ota.infrastructure.provider` and never appears in `com.ota.domain`. `HttpFlightProvider` implements the `FlightProvider` port and translates `RestClientResponseException` and `ResourceAccessException` into `ProviderCommunicationException`. `ProvidersConfiguration` builds one `RestClient` and one proxy per provider. The existing `ArchitectureTest` rules confine Spring web types to infrastructure.
 

@@ -79,7 +79,7 @@ Three mock providers simulate legacy GDS systems. They run from one image and se
 
 Search with `GET /itineraries?origin=&destination=&date=`. `origin` and `destination` are IATA codes (either letter case) and `date` is an ISO-8601 date. All three filters are optional: an absent or blank filter adds no constraint.
 
-The catalogue is dated: it covers `MOCK_DAYS` days from `MOCK_START_DATE`. The number of itineraries per day is set by two mandatory variables, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` (1 to 1,000,000). A mock started without both fails at startup, naming the missing variable. Use the same values in all three mocks so they share one catalogue.
+The catalogue is dated: it covers `MOCK_DAYS` days from `MOCK_START_DATE`. The number of itineraries each mock serves per day, each provider drawing its own count, is set by two mandatory variables, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` (1 to 1,000,000). A mock started without both fails at startup, naming the missing variable. Use the same values in all three mocks so they share one catalogue.
 
 `docker-compose.yml` sets `MOCK_DAYS=1`, `MOCK_MIN_ITINERARIES_PER_DAY=1` and `MOCK_MAX_ITINERARIES_PER_DAY=1` on the three mocks, so each holds one itinerary: the route `LIS` to `FCO` on `2026-01-01`, offered by the three providers at different prices. To get more data, raise the values in `docker-compose.yml` (the same on all three mocks) and rebuild; the route above may then differ, so call the mock without filters to see what it holds.
 

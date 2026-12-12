@@ -27,7 +27,10 @@ class CatalogueGenerationTimeTest {
         System.out.printf("Generated %d itineraries (31 x 2000) in %d ms%n",
                 catalogue.itineraries().size(), elapsed.toMillis());
 
-        assertEquals(31 * 2000, catalogue.itineraries().size());
+        for (ProviderId provider : ProviderId.values()) {
+            long served = catalogue.itineraries().stream().filter(i -> i.priceByProvider().containsKey(provider)).count();
+            assertEquals(31 * 2000, served);
+        }
         assertTrue(elapsed.compareTo(LIMIT) < 0, "generation took " + elapsed.toMillis() + " ms");
     }
 }

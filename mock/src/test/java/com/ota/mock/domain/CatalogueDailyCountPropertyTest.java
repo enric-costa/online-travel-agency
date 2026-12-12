@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import static java.util.stream.Collectors.groupingBy;
 
-/** Property 2: every Catalogue Day holds a count inside the range, with a valid direct and no invalid under 10 and all six defect kinds from 10. */
+/** Property 2: every provider serves, on every Catalogue Day, a count inside the range; the day has a valid direct, and no invalid itinerary while its pool is under 10 or all six defect kinds from 10. */
 class CatalogueDailyCountPropertyTest {
 
     private static final int CASES = 150;
@@ -61,10 +61,10 @@ class CatalogueDailyCountPropertyTest {
     }
 
     /**
-     * Feature: 005_configurable_mock_volume, Property 2: Each day holds a count inside the range
+     * Feature: 005_configurable_mock_volume, Property 2: Each provider serves a count inside the range each day
      * <p><b>Validates: Requirements 2.1, 2.2, 2.4, 2.5, 2.7</b>
      */
-    @ParameterizedTest(name = "Feature: 005_configurable_mock_volume, Property 2: Each day holds a count inside the range [{0}]")
+    @ParameterizedTest(name = "Feature: 005_configurable_mock_volume, Property 2: Each provider serves a count inside the range each day [{0}]")
     @MethodSource("cases")
     void eachDayHoldsACountInsideTheRange(Case c) {
         FlightCatalogue catalogue = CatalogueGenerator.generate(c.seed(), c.window(), c.volume());
@@ -78,9 +78,12 @@ class CatalogueDailyCountPropertyTest {
         c.window().dates().forEach(day -> {
             List<CatalogueItinerary> itineraries = byDay.getOrDefault(day, List.of());
             int count = itineraries.size();
-            assertTrue(count >= c.volume().min() && count <= c.volume().max(),
-                    c + ", day=" + day + ": itinerary count " + count + " not in ["
-                            + c.volume().min() + ", " + c.volume().max() + "]");
+            for (ProviderId provider : ProviderId.values()) {
+                long served = itineraries.stream().filter(i -> i.priceByProvider().containsKey(provider)).count();
+                assertTrue(served >= c.volume().min() && served <= c.volume().max(),
+                        c + ", day=" + day + ": " + provider + " serves " + served + " not in ["
+                                + c.volume().min() + ", " + c.volume().max() + "]");
+            }
 
             assertTrue(itineraries.stream().anyMatch(i -> i.defect() == Defect.NONE && i.segments().size() == 1),
                     c + ", day=" + day + ": no valid direct itinerary among " + count);

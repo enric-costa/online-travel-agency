@@ -120,7 +120,7 @@ Diagnosis: a rejected offer is counted in one debug log entry per search, with t
 
 - The OTA sells real tickets and needs published minimum connection times by airport, terminal or airline. Then replace the global `LayoverPolicy` with a policy looked up by connection.
 - Long stopovers or overnight stays become a product. Then raise the maximum or make it depend on the route.
-- Rejected offers need to be seen by operators or in the API. Then persist the counts with the result set (spec 012) or expose a field in the contract.
+- Rejected offers need to be seen by operators or in the API. Then persist the counts with the result set (spec 013) or expose a field in the contract.
 - Providers send data that can be repaired safely, such as a known arrival time rounding. Then consider correcting instead of dropping.
 - Providers report airports of one city as equivalent. Then relax `BROKEN_ROUTE` for a defined set of airports.
 

@@ -20,7 +20,7 @@ Constraints that shape the choice:
 - `FlightSegment` already trims and upper-cases carrier code, origin and destination. It does not normalise the flight number.
 - The domain stays free of frameworks ([ADR 0001](0001-backend-framework.md)). The markup setting is read and validated in infrastructure and passed to the domain at the composition root.
 - All prices are euros by project assumption, and no currency conversion or validation exists (spec 004).
-- Spec 012 will persist how each final price was obtained, so the domain result must keep the provenance.
+- Spec 013 will persist how each final price was obtained, so the domain result must keep the provenance.
 
 ## Options
 
@@ -98,7 +98,7 @@ Constraints that shape the choice:
 
 - Description: `price` in the API is the final price. The base price and the markup percent stay in the domain (`PricedItinerary`) and are not serialised.
 - Benefits: The OTA margin is not visible to API consumers. The response shape stays the same, so clients need no change beyond the new `itineraryId`.
-- Costs: A client cannot see the markup or reconcile it against a provider price. Debugging a price needs the logs or, later, the persisted record of spec 012.
+- Costs: A client cannot see the markup or reconcile it against a provider price. Debugging a price needs the logs or, later, the persisted record of spec 013.
 
 #### Option L: also expose `basePrice` and `markupPercent`
 
@@ -122,7 +122,7 @@ Exposure: **Option K**. The API returns the final price as `price` and adds `iti
 
 - Positive: Each itinerary is listed once at the best price, and the API keeps its shape apart from `itineraryId` and the new meaning of `price`.
 - Positive: The same input always gives the same output in the same order, whatever the provider timing, which makes the rules testable with generated data.
-- Positive: The base price, the markup percent and the winning provider are kept in `PricedItinerary`, ready for persistence in spec 012.
+- Positive: The base price, the markup percent and the winning provider are kept in `PricedItinerary`, ready for persistence in spec 013.
 - Negative: The meaning of `price` changes from provider price to final price. This is documented in `SOLUTION.md`.
 - Negative: Dropped offers are lost. There is no fallback to the second-cheapest provider in the response.
 - Negative: Identity relies on providers agreeing on carrier code, flight number, airports and departure instant (A-09). A provider with different data creates a separate itinerary instead of a duplicate, and no matching is tolerant or fuzzy.

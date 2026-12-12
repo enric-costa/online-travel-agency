@@ -134,6 +134,19 @@ Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the moc
     - Run `mvn test` in `mock` and `backend`; run `docker compose up --build -d --wait` and the backend live tests, then `docker compose down`
     - _Requirements: 5.2, 5.3_
 
+- [x] 9. Amendment 2: each provider serves a count inside the range
+  - [x] 9.1 Draw one count per provider and size the pool
+    - `buildDay` draws `n_p` for each provider, sizes the pool as `max(max(n_p), floor(20 * sum(n_p) / 37))` and builds it with the existing split
+    - _Requirements: 2.1, 2.2, 2.8_
+  - [x] 9.2 Assign providers by quota
+    - Replace the random ALL/TWO/ONE offering with `offerMasks`: forced prefix, then each provider takes unoffered itineraries first and fills the rest of its quota; drop itineraries nobody offers
+    - _Requirements: 2.1, 2.5, 2.6, 3.2, 3.4_
+  - [x] 9.3 Update the tests
+    - Property 2 counts the itineraries each provider serves; the defect coverage test no longer asserts that days below ten lack invalid itineraries; the generation time test counts per provider
+    - _Requirements: 2.1, 2.7, 6.2_
+  - [x] 9.4 Update `SOLUTION.md` and `README.md`, run `mvn test` in `mock` and `backend`, and check the compose mocks with `curl`
+    - _Requirements: 7.1, 7.3_
+
 ## Notes
 
 - Task 1 pinned the legacy catalogue while two paths existed; task 8 removes that test together with the legacy path.

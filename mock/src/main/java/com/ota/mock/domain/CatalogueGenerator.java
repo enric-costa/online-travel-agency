@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,6 +14,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -59,10 +62,11 @@ public final class CatalogueGenerator {
 
     private record Draft(List<Segment> segments, int baseCents, Defect defect) {}
 
-    /** How many providers offer an itinerary. */
-    private enum Offering { ALL, TWO, ONE }
-
-    private static final List<Offering> FORCED_PREFIX = List.of(Offering.ALL, Offering.TWO, Offering.ONE);
+    // The first itineraries of a day are offered by all providers, then all but one, then one.
+    private static final int FORCED_PREFIX_SIZE = 3;
+    // Providers per itinerary on average is 1.85, so the pool holds 20/37 of the offers a day sells.
+    private static final int POOL_NUMERATOR = 20;
+    private static final int POOL_DENOMINATOR = 37;
 
     private final SplittableRandom random;
     private final LocalDate day;
@@ -107,11 +111,17 @@ public final class CatalogueGenerator {
     }
 
     /**
-     * Builds a day with a drawn count of itineraries. Connections are made by extending a direct
-     * flight with a new second leg, so no pair search is needed and the cost is linear in the count.
+     * Builds a day. Each provider draws how many itineraries it serves that day, inside the volume's
+     * range; the day's pool of itineraries is sized so those offers can overlap between providers.
+     * Connections are made by extending a direct flight with a new second leg, so no pair search is
+     * needed and the cost is linear in the pool size.
      */
     private List<CatalogueItinerary> buildDay(List<String> airports, List<Carrier> carriers, DailyVolume volume) {
-        int count = volume.min() + random.nextInt(volume.max() - volume.min() + 1);
+        Map<ProviderId, Integer> quotas = new EnumMap<>(ProviderId.class);
+        for (ProviderId provider : ProviderId.values()) {
+            quotas.put(provider, volume.min() + random.nextInt(volume.max() - volume.min() + 1));
+        }
+        int count = poolSize(quotas);
         int invalidCount = count < MIN_COVERAGE_COUNT ? 0 : DEFECTS.size();
         int connectingCount = count < MIN_COVERAGE_COUNT ? 0 : Math.max(2, count / 5);
         int directCount = count - invalidCount - connectingCount;
@@ -128,14 +138,20 @@ public final class CatalogueGenerator {
                 ? List.of()
                 : invalidItineraries(flights, airports, carriers);
 
-        // The forced offerings span all valid itineraries, so a day at the minimum coverage count
-        // (two direct, two connecting) still has itineraries offered by one, two and all providers.
-        List<Draft> valid = Stream.concat(directs.stream(), connections.stream()).toList();
-        return Stream.of(
-                        assignProviders(valid, true),
-                        assignProviders(invalid, false))
-                .flatMap(List::stream)
-                .toList();
+        // Valid itineraries come first, so the forced offerings land on valid ones and a day at the
+        // minimum coverage count still has itineraries offered by one, two and all providers.
+        List<Draft> drafts = Stream.of(directs, connections, invalid).flatMap(List::stream).toList();
+        return assignProviders(drafts, offerMasks(drafts.size(), quotas));
+    }
+
+    /**
+     * The number of itineraries in the day's pool: enough that the providers' offers overlap as they
+     * did before, and never fewer than the largest quota, so a provider never repeats an itinerary.
+     */
+    private static int poolSize(Map<ProviderId, Integer> quotas) {
+        long total = quotas.values().stream().mapToLong(Integer::longValue).sum();
+        int largest = quotas.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
+        return (int) Math.max(largest, total * POOL_NUMERATOR / POOL_DENOMINATOR);
     }
 
     private Draft sizedConnection(List<Flight> flights, List<String> airports, List<Carrier> carriers) {
@@ -212,41 +228,84 @@ public final class CatalogueGenerator {
     }
 
     /**
-     * Gives each draft its providers and prices. With {@code forcePrefix}, the first drafts are
-     * offered by all three, then two, then one provider, so every kind exists for every seed.
+     * Gives each draft the providers of its mask and their prices. A draft that no provider offers
+     * is left out, so every itinerary of the catalogue is served by at least one provider.
      */
-    private List<CatalogueItinerary> assignProviders(List<Draft> drafts, boolean forcePrefix) {
+    private List<CatalogueItinerary> assignProviders(List<Draft> drafts, int[] masks) {
         List<CatalogueItinerary> itineraries = new ArrayList<>(drafts.size());
         for (int i = 0; i < drafts.size(); i++) {
-            Offering offering = forcePrefix && i < FORCED_PREFIX.size()
-                    ? FORCED_PREFIX.get(i)
-                    : randomOffering();
+            if (masks[i] == 0) {
+                continue;
+            }
             Draft draft = drafts.get(i);
             String id = String.format(Locale.ROOT, "D%s-I%04d", DAY_ID.format(day), nextItineraryNumber++);
             itineraries.add(new CatalogueItinerary(id, draft.segments(),
-                    pricesFor(providersFor(offering), draft.baseCents()), draft.defect()));
+                    pricesFor(providersIn(masks[i]), draft.baseCents()), draft.defect()));
         }
         return itineraries;
     }
 
-    private Offering randomOffering() {
-        int roll = random.nextInt(100);
-        if (roll < 25) {
-            return Offering.ALL;
+    /**
+     * Decides which providers offer each of {@code items} itineraries, as one bit per provider, so
+     * that every provider offers exactly its quota. The first itineraries are offered by all
+     * providers, then all but one, then one, so every kind exists for every seed. Then each provider
+     * takes itineraries nobody offers yet before it takes ones that others already offer, which
+     * leaves every itinerary offered whenever the quotas allow it.
+     */
+    private int[] offerMasks(int items, Map<ProviderId, Integer> quotas) {
+        ProviderId[] providers = ProviderId.values();
+        int[] masks = new int[items];
+        int[] remaining = new int[providers.length];
+        for (ProviderId provider : providers) {
+            remaining[provider.ordinal()] = quotas.get(provider);
         }
-        return roll < 60 ? Offering.TWO : Offering.ONE;
+        for (int i = 0; i < Math.min(FORCED_PREFIX_SIZE, items); i++) {
+            int[] candidates = providerIndexes(remaining);
+            int wanted = Math.min(providers.length - i, candidates.length);
+            for (int chosen : sample(candidates, wanted)) {
+                masks[i] |= 1 << chosen;
+                remaining[chosen]--;
+            }
+        }
+        for (ProviderId provider : providers) {
+            int index = provider.ordinal();
+            int[] unoffered = itemsWhere(masks, mask -> mask == 0);
+            int[] picked = sample(unoffered, Math.min(remaining[index], unoffered.length));
+            for (int item : picked) {
+                masks[item] |= 1 << index;
+            }
+            int[] others = itemsWhere(masks, mask -> (mask & (1 << index)) == 0);
+            for (int item : sample(others, remaining[index] - picked.length)) {
+                masks[item] |= 1 << index;
+            }
+        }
+        return masks;
     }
 
-    private List<ProviderId> providersFor(Offering offering) {
-        List<ProviderId> all = List.of(ProviderId.values());
-        return switch (offering) {
-            case ALL -> all;
-            case TWO -> {
-                ProviderId left = all.get(random.nextInt(all.size()));
-                yield all.stream().filter(provider -> provider != left).toList();
-            }
-            case ONE -> List.of(all.get(random.nextInt(all.size())));
-        };
+    private static int[] providerIndexes(int[] remaining) {
+        return IntStream.range(0, remaining.length).filter(i -> remaining[i] > 0).toArray();
+    }
+
+    private static int[] itemsWhere(int[] masks, IntPredicate test) {
+        return IntStream.range(0, masks.length).filter(i -> test.test(masks[i])).toArray();
+    }
+
+    /** {@code count} distinct values of {@code pool}, drawn by a partial Fisher-Yates shuffle. */
+    private int[] sample(int[] pool, int count) {
+        int[] copy = pool.clone();
+        for (int i = 0; i < count; i++) {
+            int j = i + random.nextInt(copy.length - i);
+            int swap = copy[i];
+            copy[i] = copy[j];
+            copy[j] = swap;
+        }
+        return Arrays.copyOf(copy, count);
+    }
+
+    private static List<ProviderId> providersIn(int mask) {
+        return Stream.of(ProviderId.values())
+                .filter(provider -> (mask & (1 << provider.ordinal())) != 0)
+                .toList();
     }
 
     /** Base price times a provider factor in [0.90, 1.15]; equal prices are nudged apart by a cent. */

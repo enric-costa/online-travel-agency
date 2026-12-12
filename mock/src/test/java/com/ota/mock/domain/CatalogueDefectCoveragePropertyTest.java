@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Property 7: from ten itineraries a day every day holds each of the six invalid defect kinds; below ten, none. */
+/** Property 7: from ten itineraries a day per provider every day holds each of the six invalid defect kinds. */
 class CatalogueDefectCoveragePropertyTest {
 
     private static final int CASES = 150;
@@ -80,8 +80,6 @@ class CatalogueDefectCoveragePropertyTest {
             String where = c + ", day=" + day;
             if (c.dailyCount() >= MIN_COVERAGE_COUNT) {
                 assertEquals(INVALID_KINDS, invalid, where + ": invalid kinds present " + invalid);
-            } else {
-                assertTrue(invalid.isEmpty(), where + ": invalid kinds on a day below ten: " + invalid);
             }
         });
     }

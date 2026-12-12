@@ -97,7 +97,7 @@ Option C is a better structural fit but is a preview API on Java 25. It stays ou
 - Positive: No pool to size, and a timed-out call releases its thread, so hung providers do not accumulate busy workers.
 - Positive: The use case is plain Java with JDK types. Switching the executor later changes the Composition Root, not `SearchFlights`.
 - Positive: No preview flags in the build, the Dockerfile or the tests.
-- Negative: **Concurrency is unbounded.** One virtual thread is created per provider call, so N concurrent searches create 3N concurrent provider calls and nothing limits them. This spec adds no limiter. Under heavy load this can overwhelm the providers, exhaust file descriptors or sockets, or consume memory. It is a known limit, accepted for this stage. A rate limiter or a bulkhead (for example a semaphore around provider calls) is the intended remedy, and spec 010 or the load tests in spec 021 should decide whether it is needed.
+- Negative: **Concurrency is unbounded.** One virtual thread is created per provider call, so N concurrent searches create 3N concurrent provider calls and nothing limits them. This spec adds no limiter. Under heavy load this can overwhelm the providers, exhaust file descriptors or sockets, or consume memory. It is a known limit, accepted for this stage. A rate limiter or a bulkhead (for example a semaphore around provider calls) is the intended remedy, and spec 010 or the load tests in spec 022 should decide whether it is needed.
 - Negative: Virtual threads are invisible to tools that list platform threads only. Mitigation: the executor names its threads (`provider-<id>-N`), and logs carry provider id and outcome.
 - Risk: A blocked call is only released if the underlying I/O is interruptible or times out. Mitigation: `ProvidersConfiguration` sets connect and read timeouts from `search.provider-timeout`.
 - Risk: Pinning of virtual threads on `synchronized` blocks in libraries. Not expected with the JDK 25 HTTP stack (JEP 491), but not verified under load here.
@@ -105,7 +105,7 @@ Option C is a better structural fit but is a preview API on Java 25. It stays ou
 ### Revisit when
 
 - `StructuredTaskScope` is final in the JDK in use, and its policies fit per-provider isolation. Then reconsider Option C for scoped lifetimes and thread-dump hierarchy.
-- Load tests (spec 021) or production data show provider overload, or socket and memory pressure from unbounded concurrency. Then add a limiter or bulkhead, or move to a bounded executor.
+- Load tests (spec 022) or production data show provider overload, or socket and memory pressure from unbounded concurrency. Then add a limiter or bulkhead, or move to a bounded executor.
 - Real provider calls show that cancelled calls do not release their threads, which would invalidate the cancellation evidence.
 - The project moves to a JDK or HTTP client where virtual threads pin carrier threads.
 - Observability needs (per-search thread hierarchy in dumps, tracing) are not met with named threads.
