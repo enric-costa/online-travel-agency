@@ -43,22 +43,30 @@ Ports are added only where a dependency crosses the domain/infrastructure bounda
 
 ## Search-scoped result sets
 
-The persistence model is the search-scoped result set:
+Persistence and caching are one concern: a result store with a TTL. The stored object is the search-scoped result set:
 
-1. A search that misses the cache aggregates live from the providers.
-2. The normalised, deduplicated offers are stored under a search (result set) id, together with their provider provenance.
-3. Filtering, sorting and pagination run over that stored set.
+1. A search that misses the store aggregates live from the providers.
+2. The offers, after deduplication, validation and markup, are stored as a result set under the key date + origin + destination, together with their provider provenance and the provider statuses of the search.
+3. A repeated search with the same key is served from the stored set until its TTL expires (5 minutes for complete sets, 30 seconds for partial sets, both configurable).
+4. Max price and carrier filters are not part of the key. They run over the stored set before keyset pagination (sorted by price, then id).
 
-The database is the source of truth. The cache only avoids provider calls. It never replaces the aggregation logic and it never becomes the source of truth.
+The stored set is the cache. It only avoids provider calls and never replaces the aggregation logic.
 
-## Deferred technology decisions
+## Technology decision
 
-The persistence technology and the cache technology are **not decided**. They are chosen where they are actually needed, through ADRs that compare options and pick the simplest one that meets the requirements:
+The decision is recorded in an ADR written as the first task of spec 012 (`012_cached_search_results`), which also builds the store. The decision is Postgres as the single store, with an `expires_at` column and a cleanup job for the TTL.
 
-- Persistence: decided in spec 012 (`012_persistence_decision`).
-- Cache: decided in spec 017 (`017_cache_decision_and_port`).
+Redis with the Redis Query Engine was considered seriously. It would bring native TTL, filters by price and carrier, and keyset paging through a composite sort key. Postgres was chosen because:
 
-Until then, nothing in the stack, the code or the documentation assumes a particular technology. Both stay behind ports, so a later change is contained.
+- A cached search can hold up to 1M offers and every distinct date and route is its own set. In Redis all of them and their indexes live in RAM, so memory becomes the limit as more routes are cached. Postgres keeps them on disk.
+- The core query (filter by price and carrier, sort by price then id, keyset page) is native in Postgres with one composite index. Redis needs a composite sort key because its search sorts by one field and pages by offset.
+- The missing TTL is a small, well-understood cost: an `expires_at` check on read, a cleanup job, and partitioning by creation time if deleting large sets gets expensive.
+- A relational schema, an ER diagram and `EXPLAIN` plans make the data modelling and the pagination up to 1M rows easy to justify.
+- One store means one technology. Running Postgres and Redis together adds a second system without a measured need.
+
+Redis would fit better with small result sets, expiry precise to the second at high request rates, or no RAM constraint. The decision is taken without a spike, so the Redis RAM figure is an estimate and the ADR says so. The Postgres numbers are measured as the store is built and scaled (specs 012, 016 and 018).
+
+The store stays behind a domain port, so a later change of technology is contained.
 
 ## Delivery philosophy
 
@@ -72,23 +80,23 @@ Until then, nothing in the stack, the code or the documentation assumes a partic
 
 ## The three stages
 
-### Stage 1: Working end-to-end product (specs 000 to 005)
+### Stage 1: Working end-to-end product (specs 000 to 006)
 
 The simplest implementation that delivers a demonstrable product: project foundation, three mock providers, provider adapters, concurrent aggregation, a basic search API and a minimal search page. No caching, persistence or optimisation yet.
 
 **Milestone M1:** the complete application works end to end. A user searches for flights in the browser and sees aggregated results from all three mock providers.
 
-### Stage 2: Complete the business requirements (specs 007 to 016)
+### Stage 2: Complete the business requirements (specs 007 to 015)
 
-Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the persistence decision and result-set storage, filters, sorting and keyset pagination, and a complete minimal UI.
+Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the route column, the result store decision and cached search results, sorting and keyset pagination, filters, and a complete minimal UI.
 
-**Milestone M2:** all functional requirements are implemented. The minimal UI exposes filters, pagination and partial-provider notices.
+**Milestone M2:** all functional requirements are implemented. Repeated searches are served from the result store, and the minimal UI exposes filters, pagination and partial-provider notices.
 
-### Stage 3: Caching, scalability and optimisation (specs 017 to 023)
+### Stage 3: Scalability and optimisation (specs 016 to 020)
 
-The cache decision and abstraction, search result caching, stampede and stale-result policy, large-volume mocks, database optimisation, performance validation against the assignment's volumes, and the final report.
+Large-volume mocks on the cache-miss path, the cache stampede and stale-result policy, database optimisation, performance validation against the assignment's volumes, and the final report.
 
-**Milestone M3:** caching, large-volume handling, tuning and measured performance are in place, and `SOLUTION.md` is the complete deliverable.
+**Milestone M3:** large-volume handling, stampede protection, tuning and measured performance are in place, and `SOLUTION.md` is the complete deliverable.
 
 ## Relationship to other documents
 

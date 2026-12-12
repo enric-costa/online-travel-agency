@@ -13,10 +13,10 @@
 - `docker compose up --build` boots the whole stack.
 - Request-driven, real-time aggregation. On a cache miss all three providers are queried concurrently. There is no scheduled ingestion or polling.
 - Mock GDS: ONE service image deployed as THREE containers. Each container is configured by environment variables for the output format (Alpha = JSON, Beta = nested XML, Gamma = CSV-like), the minimum latency, the maximum latency, the percentage of HTTP 500 errors, and a seed. The mocks accept the filters origin, destination and date. A single date can have up to 1M results, narrowed by origin and destination. Latency and failure knobs default to off until spec 009.
-- Persistence model: **search-scoped result sets**. A cache-miss search aggregates live and persists the normalised, deduplicated offers under a search/result-set id, with provider provenance. Filtering and pagination run over that stored set. The database is the source of truth. The cache only avoids provider calls and never replaces aggregation logic.
-- Persistence and cache technologies are NOT decided. They are decided in specs 012 and 017 through ADRs that compare options and choose the simplest one that meets the requirements.
+- Persistence and cache are one concern: a **result store with a TTL**. A cache-miss search aggregates live and stores the search-scoped result set (offers after deduplication, validation and markup, with provider provenance and the provider statuses) under the key date + origin + destination. Max price and carrier are not part of the key: they are applied over the stored set before keyset pagination. The stored set is the cache; it only avoids provider calls and never replaces aggregation logic.
+- The result store is Postgres (single store), chosen over Redis with the Redis Query Engine (reasons in spec 012, which records them in an ADR), with an `expires_at` column and a cleanup job for the TTL: 5 minutes for complete sets and 30 seconds for partial sets, both configurable.
 - No microservices, brokers or distributed processing without demonstrated need. No speculative abstractions.
-- Assumptions to validate: (1) for large datasets a mock returns one full response that the backend streams and bounds (spec 020); (2) the database is the source of truth and the cache is only an optimisation.
+- Assumptions to validate: (1) for large datasets a mock returns one full response that the backend streams and bounds (spec 016); (2) the stored result set is the only copy of a search result and is only an optimisation over the providers (recorded in the 012 ADR).
 
 ## Delivery conventions applying to every spec
 
@@ -34,8 +34,8 @@
 ## Stage overview
 
 - **Stage 1 (specs 000 to 006): working end-to-end product.** Milestone M1: a user searches and sees aggregated results from all three mocks.
-- **Stage 2 (specs 007 to 016): all business requirements.** Milestone M2: dedup, cheapest offer, markup, validation, resilience, persistence, filters, keyset pagination and a minimal UI.
-- **Stage 3 (specs 017 to 023): caching, scale and optimisation.** Milestone M3: caching, large-volume handling, database tuning, performance validation and the final report.
+- **Stage 2 (specs 007 to 015): all business requirements.** Milestone M2: dedup, cheapest offer, markup, validation, resilience, the cached result store, keyset pagination, filters and the minimal UI.
+- **Stage 3 (specs 016 to 020): scalability and optimisation.** Milestone M3: large volumes, cache stampede and stale policy, database tuning, performance validation and the final report.
 
 ```mermaid
 flowchart LR
@@ -44,13 +44,13 @@ flowchart LR
   end
   subgraph S2[Stage 2: business rules]
     B007[007] --> B008[008]
-    B009[009] --> B010[010] --> B011[011] --> B012[012] --> B013[013] --> B014[014] --> B015[015] --> B016[016 M2]
+    B009[009] --> B010[010] --> B011[011] --> B012[012] --> B013[013] --> B014[014] --> B015[015 M2]
   end
-  subgraph S3[Stage 3: scale]
-    C017[017] --> C018[018] --> C019[019] --> C020[020] --> C021[021] --> C022[022] --> C023[023 M3]
+  subgraph S3[Stage 3: scalability]
+    C016[016] --> C017[017] --> C018[018] --> C019[019] --> C020[020 M3]
   end
   A006 --> B007
-  B016 --> C017
+  B015 --> C016
 ```
 
 ## Iteration index
@@ -69,18 +69,15 @@ flowchart LR
 | 009 | `009_mock_latency_and_failures` | The mocks have configurable, reproducible latency and 500 errors. |
 | 010 | `010_provider_resilience_gaps` | The resilience built in 003 and 004 is proven against the unreliable mocks, the retry and circuit breaker policy is decided, and "every provider failed" is reported clearly. |
 | 011 | `011_route_column` | Each result shows its full route, such as `LIS → AMS → FCO`. |
-| 012 | `012_persistence_decision` | A documented, evidence-based choice of persistence technology. |
-| 013 | `013_search_result_persistence` | Each search's offers are stored as a result set with provenance and can be read back. |
-| 014 | `014_search_filters` | Users can filter by max price and carrier, alongside the origin, destination and date. |
-| 015 | `015_sorting_and_keyset_pagination` | Users page through large result sets quickly and predictably. |
-| 016 | `016_page_filters_pagination_states` | Milestone M2: the minimal UI exposes the whole functional API. |
-| 017 | `017_cache_decision_and_port` | A documented cache technology decision and an abstraction that keeps the domain independent of it. |
-| 018 | `018_search_result_caching` | Repeated equivalent searches are served without calling the providers. |
-| 019 | `019_cache_stampede_and_stale_policy` | The system stays stable under concurrent identical searches and provider failures. |
-| 020 | `020_large_dataset_mocks` | The system is exercised at the assignment's volumes (100k to 1M). |
-| 021 | `021_database_optimisation` | Queries and writes are tuned from measurements. |
-| 022 | `022_performance_validation` | Evidence that the system meets the volume target, and an honest list of limits. |
-| 023 | `023_solution_report_final` | Milestone M3: `SOLUTION.md` is the complete deliverable required by the assignment. |
+| 012 | `012_cached_search_results` | Repeated searches are served from a Postgres result set without calling the providers, until the TTL expires. The ADR records why Postgres was chosen over Redis. |
+| 013 | `013_sorting_and_keyset_pagination` | Users page through large result sets quickly and predictably. |
+| 014 | `014_search_filters` | Users can filter by max price and carrier before pagination. |
+| 015 | `015_page_filters_pagination_states` | Milestone M2: the minimal UI exposes filters and paging. |
+| 016 | `016_large_dataset_mocks` | The system handles up to 1M offers per mock on the cache-miss path with bounded memory. |
+| 017 | `017_cache_stampede_and_stale_policy` | One aggregation per key under concurrent identical searches, and explicit stale-serving rules. |
+| 018 | `018_database_optimisation` | Indexes, bulk writes, pool and cleanup are tuned from measurements. |
+| 019 | `019_performance_validation` | Evidence at 100k to 1M volumes, and an honest list of limits. |
+| 020 | `020_solution_report_final` | Milestone M3: `SOLUTION.md` is the complete deliverable required by the assignment. |
 
 ## Detailed specifications
 
@@ -132,7 +129,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 - A seeded deterministic generator that produces a small fixed catalogue (about 5 to 10 airports and a few hundred flights). It includes connections, different prices per provider and some overlapping itineraries, plus a few intentionally invalid ones for later validation specs.
 - Three containers in `docker-compose.yml` (alpha, beta, gamma) from the same image, with distinct ports and config.
 
-**Non-goals:** No latency or failure simulation (spec 009). No 1M dataset (spec 020). No backend integration.
+**Non-goals:** No latency or failure simulation (spec 009). No 1M dataset (spec 016). No backend integration.
 
 **Acceptance criteria:**
 - Given the three containers are up, when each is called with origin, destination and date, then each returns only the matching flights in its own format.
@@ -219,7 +216,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Dependencies:** 003.
 
-**Risks and open questions:** Keep the API contract versionable. Pagination and filters extend it in 014 and 015, so do not paginate yet.
+**Risks and open questions:** Keep the API contract versionable. Pagination and filters extend it in 013 and 014, so do not paginate yet.
 
 **Requirements covered:** F4 (basic), N1.
 
@@ -239,7 +236,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 - Generation time and memory are linear in the number of itineraries, with flight numbers unique within a day for any count up to the cap.
 - One generation path. The spec 001 generator (200 to 999 flights per day) is removed, so a mock started without both variables fails at startup. The compose stack sets both explicitly (1 and 1, with `MOCK_DAYS=1`), and the live tests and documented examples use the route that catalogue generates (`LIS` to `FCO` on 2026-01-01). The spec 001 range of 200 to 999 flights per day is superseded.
 
-**Non-goals:** Making the backend, the payload transfer and the stack cope with 100,000 to 1,000,000 itineraries per day, and memory tuning of the mock containers (spec 020). Choosing which providers offer an itinerary. Configuring airports, carriers, connection ratio or defect counts. Latency and failure simulation (spec 009). Keeping a default or a legacy catalogue.
+**Non-goals:** Making the backend, the payload transfer and the stack cope with 100,000 to 1,000,000 itineraries per day, and memory tuning of the mock containers (spec 016). Choosing which providers offer an itinerary. Configuring airports, carriers, connection ratio or defect counts. Latency and failure simulation (spec 009). Keeping a default or a legacy catalogue.
 
 **Acceptance criteria:**
 - Given both variables set to 1 and `MOCK_DAYS=1`, when the mocks start, then each catalogue holds exactly one valid direct itinerary, offered by all three providers at different prices.
@@ -252,7 +249,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Dependencies:** 001.
 
-**Risks and open questions:** Each container holds every day in memory, so at 100,000 to 1,000,000 itineraries per day the limits are heap size and payload size. This spec documents them and records one measured run at the cap (duration and heap use) without solving them. Spec 020 handles those volumes. Flight number uniqueness within a day at large counts.
+**Risks and open questions:** Each container holds every day in memory, so at 100,000 to 1,000,000 itineraries per day the limits are heap size and payload size. This spec documents them and records one measured run at the cap (duration and heap use) without solving them. Spec 016 handles those volumes. Flight number uniqueness within a day at large counts.
 
 **Requirements covered:** F3 (generator side), F1 (mock side).
 
@@ -385,7 +382,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 - The behaviour when every provider fails or times out: today the API answers 200 with no offers and no `SUCCESS` status. Decide and implement a clear response (for example 503 with the provider statuses), and record it in the ADR.
 - Integration tests of the real search against the 009 mocks with failures and latency enabled.
 
-**Non-goals:** No rewrite of the timeout or partial-result logic from 003 and 004. No caching of failures. No stale fallback (spec 019). No distributed resilience tooling.
+**Non-goals:** No rewrite of the timeout or partial-result logic from 003 and 004. No caching of failures. No stale fallback (spec 017). No distributed resilience tooling.
 
 **Acceptance criteria:**
 - Given Beta is configured to always return 500, when a search runs against the mocks, then results from Alpha and Gamma are returned and Beta is reported as `FAILED`.
@@ -412,7 +409,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 - The existing columns stay.
 - The route text is a pure function next to the other table formatters.
 
-**Non-goals:** No change to the search API, the search parameters or the response fields: `origin`, `destination` and `date` stay mandatory. No backend change. No change to the mocks. No pagination, result cap or streaming (specs 015 and 020). No new filters (spec 014).
+**Non-goals:** No change to the search API, the search parameters or the response fields: `origin`, `destination` and `date` stay mandatory. No backend change. No change to the mocks. No pagination, result cap or streaming (specs 013 and 016). No new filters (spec 014).
 
 **Acceptance criteria:**
 - Given an itinerary with the segments LIS to AMS and AMS to FCO, when it is shown, then the route column reads `LIS → AMS → FCO`.
@@ -430,139 +427,146 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` frontend section (route column and the rule for non-joining segments). AI_WORKFLOW entry.
 
-### 012_persistence_decision
+### 012_cached_search_results
 
-**Outcome:** A documented, evidence-based choice of persistence technology before any persistence code.
+**Outcome:** A repeated search with the same date, origin and destination is served from a stored result set without calling the providers, until its TTL expires. The decision to use Postgres as the result store is recorded in an ADR.
 
-**Scope:**
-- An ADR that lists what must be persisted (search-scoped result sets, offers, provenance) and the access patterns (filter by max price and carrier, sort, keyset pagination, up to 1M rows per result set).
-- Candidates (for example a relational DB such as PostgreSQL, an embedded DB, a document or key-value store), judged on query and indexing support, bulk insert throughput, operational cost in docker compose, and testability (Testcontainers).
-- A small spike or benchmark may back the choice.
-- The conclusion picks the simplest technology that meets the requirements.
-
-**Non-goals:** No production persistence code. No cache decision.
-
-**Acceptance criteria:**
-- Given the ADR, when read, then it lists the requirements, at least three options with trade-offs, and a justified decision.
-- Given the decision, when read, then it states how a later change of technology is contained (repository port).
-- Given the open assumption (database as source of truth), when the ADR is complete, then it is confirmed or amended.
-
-**Dependencies:** 010, 011 (so the search flow is stable).
-
-**Risks and open questions:** Avoid a decision driven by familiarity alone. An early spike keeps it honest.
-
-**Requirements covered:** F3, D3, N1.
-
-**Tests and verification:** Spike results (if any) attached. Review of the ADR against the access patterns.
-
-**Documentation updates:** ADR on persistence. `SOLUTION.md` persistence decision section (first version). AI_WORKFLOW entry.
-
-### 013_search_result_persistence
-
-**Outcome:** Each search's final offers are stored as a result set with provenance and can be read back.
+**Decision and reasons (agreed with the author on 2026-12-12, written into the ADR as the first task of this spec):**
+- The workload is many large sets. A cached search can hold up to 1M offers, and every distinct date and route is its own set. In Redis every cached set and its index live in RAM, so memory, not TTL, becomes the limit as more routes are cached. Postgres keeps the sets on disk and caches only the pages being read.
+- The core query is native in Postgres: filter by max price and carrier, sort by price then id, keyset page. That is one composite index and a row comparison, `(price, id) > (?, ?)`. Redis needs a composite sort key, because `FT.SEARCH` sorts by one field and pages by offset.
+- The weakness of Postgres is small and well understood: no native TTL. It is covered by an `expires_at` check on read and a cleanup job, and the cost of deleting large sets by partitioning by creation time (018). The weakness of Redis, RAM growing with cached volume, scales with the assignment's 1M target.
+- The assignment asks for the data modelling and the pagination up to 1M rows to be justified. A relational schema, an ER diagram, `EXPLAIN` plans and a keyset index make that justification concrete.
+- One store, one technology. Redis would only win by replacing Postgres. Running both adds a second system without a measured need.
+- Redis would be the better choice if result sets were small (thousands of offers), if expiry had to be precise to the second at high request rates, or if RAM were not a constraint. None of these is the profile of this assignment.
 
 **Scope:**
-- A repository port in the domain (save a result set, read by id).
-- An infrastructure adapter for the chosen technology.
-- Schema and migrations (via a migration tool).
-- A data model for result set, itinerary and offers, with provider provenance and prices (base and final).
-- A database container in docker-compose with a healthcheck.
-- The search flow persists the aggregated result and returns a result set id.
-- A bulk insert path.
+- The ADR on the result store, written from the reasons above, with no spike. It lists what is stored (search-scoped result sets after deduplication, validation and markup, provenance and provider statuses), the access patterns (key lookup, filters by max price and carrier, sort by price then id, keyset pagination, bulk write of up to 1M rows, TTL expiry) and the options considered: Postgres; Redis with the Redis Query Engine (Redis 8, or Redis Stack before it); Postgres plus Redis; an embedded database; and an in-process cache. It states how the store stays behind a domain port, and records that the stored result set is the cache and only avoids provider calls. The Postgres numbers are measured by this spec, 016 and 018, and are added to the ADR as they become available.
+- A domain port for the result store, expressed in domain terms: find a ready result set by key, save a result set, read a bounded first page. A Postgres adapter in the infrastructure layer, wired at the composition root. A cache-aside flow in the search path, as a decorator over the search port as described in `architecture.md`. Configuration to enable or disable the store.
+- The data model, designed here:
+  - `result_set`: id, the normalised key (date, origin, destination), status (`building` or `ready`), `created_at`, `expires_at`, a partial flag, the provider statuses and the offer count.
+  - `offer`: `result_set_id`, id, final price, base price, markup, winning provider, itinerary id, carriers and segments. The primary key is (`result_set_id`, id).
+  - The keyset index on (`result_set_id`, price, id) is created now, because the sort order is already known.
+  - How "carrier" is stored for itineraries with several carriers (an array column with a GIN index, or an `offer_carrier` table), so that spec 014 can filter on it. The carrier index itself is added in 014.
+  - Migrations with a migration tool, and an ER diagram in `SOLUTION.md`.
+- The cache key is date + origin + destination. All three are mandatory search parameters (spec 011 kept them mandatory), so the key normalises case and format only. If optional filters come back later, absent values need their own key so a broader search is never mixed with a route search.
+- TTL: `expires_at` is checked on read, and an expired set is treated as a miss. A cleanup job deletes expired sets. This is maintenance of stored results, not scheduled provider ingestion. Defaults: 5 minutes for complete sets and 30 seconds for partial sets, both configurable.
+- Miss path: aggregate as today (deduplication, validation, markup), bulk-insert the set, mark it ready and return the first page.
+- Interim response bound until spec 013: only the first N offers, ordered by price then id, with N configurable (default 25, the same as the page size of spec 013) and no cursor yet.
+- Partial results (one or more providers `FAILED` or `TIMED_OUT`) are stored with the shorter TTL, and their provider statuses are stored and returned with the result.
+- A Postgres container in `docker-compose.yml` with a healthcheck. The backend depends on it.
 
-**Non-goals:** No filter, sort or pagination queries (014, 015). No cache. No background jobs.
-
-**Acceptance criteria:**
-- Given a successful search, when it completes, then a result set with its offers and provenance is stored and its id is returned.
-- Given a stored result set id, when read back, then the same itineraries and prices are returned.
-- Given the stack is started from scratch, when `docker compose up --build` runs, then the database starts, migrations apply and the app is healthy.
-
-**Dependencies:** 012.
-
-**Risks and open questions:** Write volume per search of up to 1M rows (bulk and batch inserts, revisited in 021). Result set retention and cleanup policy (TTL-based deletion, to be defined; this may be scheduled maintenance, which is not ingestion).
-
-**Requirements covered:** F3, D3, N3, N1.
-
-**Tests and verification:** Repository integration tests against the real database (Testcontainers). Migration test. End-to-end search that stores and reads back.
-
-**Documentation updates:** `SOLUTION.md` data model and persistence section (schema, ER diagram, provenance). AI_WORKFLOW entry.
-
-### 014_search_filters
-
-**Outcome:** Users can filter by max price and carrier, alongside the origin, destination and date.
-
-**Scope:**
-- Filter criteria in the search API and the repository port.
-- Max price and carrier (one or several) filters executed in the persistence layer over the result set.
-- Origin and destination stay mandatory search parameters. Decide here whether they are also applied as filters over a stored result set.
-- Consistent filter semantics (final price including markup).
-- API validation.
-
-**Non-goals:** No pagination or sorting changes (015). No index tuning (021).
+**Non-goals:** No spike comparing technologies. No cursor pagination (013). No max price or carrier filters (014). No stampede protection or stale serving (017). No streaming or large-volume work (016). No index tuning (018). No second technology.
 
 **Acceptance criteria:**
-- Given a result set with prices 100, 200 and 300, when maxPrice=200 is requested, then only the first two are returned.
-- Given offers from carriers AA and BB, when carrier=AA, then only AA itineraries are returned.
-- Given a filter that matches nothing, when requested, then an empty page is returned and not an error.
+- Given the ADR, when read, then it lists the requirements, the options with their trade-offs, why Postgres was chosen over Redis with the Query Engine, under which conditions Redis would be the better choice, and how a technology change is contained by the port.
+- Given a search was done, when the same search is repeated within the TTL, then no provider is called and the same result set is used.
+- Given the TTL expired, when the same search runs again, then the providers are called again and a new set is stored.
+- Given different parameters (another date or another origin), when searched, then a different key is used.
+- Given the same route in a different case (`lis` and `LIS`), when searched, then the same key is used.
+- Given a provider failed, when the search completes, then the partial set is stored with the shorter TTL and the provider statuses are returned.
+- Given a result with more than N offers, when returned, then only the first N, ordered by price then id, are in the response.
+- Given the stack starts from scratch, when `docker compose up --build` runs, then the database starts, migrations apply and the app is healthy.
+- Given the store is disabled, when searching, then behaviour equals spec 011.
 
-**Dependencies:** 013.
+**Dependencies:** 010, 011.
 
-**Risks and open questions:** Filtering on a result set id (re-query) versus a new search with filters. Cache and hit semantics are clarified in 018. Decide the API shape here and record it.
+**Risks and open questions:**
+- The decision is taken without a spike, so the RAM argument against Redis rests on an estimate (roughly 0.5 to 1 GB per 1M offers, multiplied by the number of distinct cached routes). Redis with the Query Engine is a viable alternative, not a weak one: native TTL (expired documents leave the index), filters by price (`NUMERIC`) and by carrier (`TAG`, matching any carrier of an itinerary), and keyset paging through a composite sortable field (for example price in cents × 10^7 + rank). It is rejected for RAM per cached set, the extra keyset complexity, the cost of 1M index deletions when a large set expires, and a result set being 1M separate keys that need a meta key to mark them ready. The ADR states the estimate as unmeasured.
+- Staleness from caching the final result: the markup and the validation thresholds are baked into the stored set, so a config change only takes effect after the TTL expires. This is accepted, and recorded as an assumption in the Assumptions and trade-offs section of `SOLUTION.md`.
+- The trade-off of the shorter TTL for partial results:
+  - Benefit: a transient provider failure heals quickly, instead of serving a degraded result for the full 5 minutes.
+  - Cost: while a provider stays down, every key re-aggregates once every 30 seconds. Each re-aggregation calls all three providers again, not only the failed one, and can wait up to the provider timeout (default 6 s). That adds provider load and latency spikes, rewrites a possibly large set, and the result can flap between partial and complete between requests. Keys that expire at the same moment can cause a herd, which spec 017 handles.
+  - A TTL that is too short defeats the cache, and one that is too long hides recovery. Both values are configurable.
+  - Alternatives rejected for now: not caching partial results (every search then hits the failing provider), and re-querying only the failed provider and merging its offers into the stored set (more complexity; a possible future improvement).
+- Write volume per miss (up to 3M offers read and 1M stored) until spec 016.
+- The cleanup cost of deleting large sets. Partitioning by creation time is evaluated in spec 018.
 
-**Requirements covered:** F4.
+**Requirements covered:** F3, D2, D3, N3, N1.
 
-**Tests and verification:** Repository integration tests per filter and for combinations. API tests.
+**Tests and verification:** A review of the ADR against the access patterns. Repository integration tests against a real Postgres (Testcontainers). A migration test. Key normalisation unit tests. TTL tests with a controllable clock, including the partial-result TTL. Integration tests that count provider calls against the mocks.
 
-**Documentation updates:** `SOLUTION.md` search API filters section. AI_WORKFLOW entry.
+**Documentation updates:** ADR on the result store (Postgres over Redis). `SOLUTION.md` persistence and caching sections: the decision, data model (schema, ER diagram, provenance) and caching strategy (key, TTL, expiry and cleanup). The Assumptions and trade-offs entries for staleness and for the partial-result TTL. A further ADR for the schema decisions if they are material (for example the carrier modelling). AI_WORKFLOW entry.
 
-### 015_sorting_and_keyset_pagination
+### 013_sorting_and_keyset_pagination
 
 **Outcome:** Users page through large result sets quickly and predictably.
 
 **Scope:**
-- Deterministic sorting (default price ascending, with a unique tie-breaker such as the itinerary id).
-- Keyset (cursor) pagination with an opaque cursor.
-- For comparison, an offset implementation or benchmark kept only as evidence.
-- An ADR with the measured or argued trade-offs (performance at depth, stability under concurrent writes, no random page jump, total count cost) and the justified choice.
-- A limited, configurable page size.
+- Deterministic sorting: price ascending, then id as the unique tie-breaker.
+- Keyset (cursor) pagination with an opaque cursor, replacing the interim first-N bound of spec 012.
+- A limited, configurable page size, default 25 entries.
+- An ADR comparing keyset and offset. An offset implementation or benchmark is kept only as evidence.
+- The keyset reasoning, written into the ADR and the `SOLUTION.md` pagination section: a stored result set is immutable, so the usual argument that rows change while paging does not apply. The real reasons are that `OFFSET n` scans and discards n rows, so deep pages at 1M rows get slow, and that keyset needs no count of all rows. The cost is that users can only go to the next or previous page, not jump to page N.
+- The total count: omit, approximate or make optional. Decide and record it.
 
-**Non-goals:** No multi-column user-selectable sort beyond what the ADR justifies. No cache.
+**Non-goals:** No multi-column user-selectable sort beyond what the ADR justifies. No filters (014).
 
 **Acceptance criteria:**
-- Given 1,000 results and page size 100, when pages are requested via the cursor, then every item appears exactly once in a stable order.
-- Given a deep page request, when measured, then its latency does not grow with depth (keyset).
+- Given 1,000 results and the default page size of 25, when pages are requested via the cursor, then 40 pages return every item exactly once in a stable order.
+- Given a deep page request, when measured, then its latency does not grow with depth.
 - Given an invalid or tampered cursor, when sent, then the API responds with 400.
+- Given an expired result set, when its cursor is used, then the API responds with a clear error or restarts the search, as decided and recorded in the spec.
 
-**Dependencies:** 014.
+**Dependencies:** 012.
 
-**Risks and open questions:** The total count is expensive (decide: omit, approximate or optional). The composite index needs the sort key and the tie-breaker (021 refines it).
+**Risks and open questions:** The total count is expensive. A cursor can outlive the TTL of its result set, so its behaviour must be defined. The keyset index from 012 must match the sort key and the tie-breaker (018 refines it).
 
 **Requirements covered:** F4 (optimised pagination), D3, F3.
 
-**Tests and verification:** Pagination correctness tests (no gaps or duplicates, ties). A benchmark comparing keyset and offset on a seeded dataset large enough to show the difference.
+**Tests and verification:** Pagination correctness tests (no gaps or duplicates, ties on price). A benchmark comparing keyset and offset on a stored set large enough to show the difference.
 
-**Documentation updates:** ADR on keyset versus offset. `SOLUTION.md` pagination section. AI_WORKFLOW entry.
+**Documentation updates:** ADR on keyset versus offset. `SOLUTION.md` pagination section, with the keyset reasoning. AI_WORKFLOW entry.
 
-### 016_page_filters_pagination_states
+### 014_search_filters
+
+**Outcome:** Users can filter by max price and carrier before pagination.
+
+**Scope:**
+- `maxPrice` and `carrier` (one or several) filters, executed in the database over the stored result set and applied before the keyset cursor.
+- Filters use the final price, with the markup included.
+- A carrier index that matches the keyset order (for example `result_set_id`, carrier, price, id), following the carrier modelling decided in 012.
+- API validation of both filters.
+- Filters are not part of the cache key, so one stored set serves every filter combination. Origin, destination and date stay the mandatory search parameters.
+
+**Non-goals:** No index tuning beyond the carrier index (018). No new search parameters.
+
+**Acceptance criteria:**
+- Given a result set with prices 100, 200 and 300, when `maxPrice=200` is requested, then only the first two are returned.
+- Given offers from carriers AA and BB, when `carrier=AA`, then only AA itineraries are returned. Whether any segment carrier matches, or only the first, is decided and recorded.
+- Given a filter that matches nothing, when requested, then an empty page is returned and not an error.
+- Given filters and more matches than the page size, when paging, then filters apply before paging, so every page is full except the last.
+- Given a stored set, when different filters are requested for the same search, then no provider is called.
+
+**Dependencies:** 012, 013.
+
+**Risks and open questions:** The carrier semantics for itineraries with connections. The cursor must encode or be bound to the filters, so a cursor from one filter cannot be reused with another.
+
+**Requirements covered:** F4.
+
+**Tests and verification:** Repository integration tests per filter and for combinations with paging. API tests, including invalid filter values.
+
+**Documentation updates:** `SOLUTION.md` search API filters section. AI_WORKFLOW entry.
+
+### 015_page_filters_pagination_states
 
 **Outcome:** Milestone M2. The minimal UI exposes the whole functional API.
 
 **Scope:**
 - Extend the minimal page with max price and carrier inputs.
-- A "next page" control using the cursor.
+- A next and previous page control using the cursor.
 - Basic loading, empty and error states.
-- A partial-provider notice (which provider failed).
-- Display of the base and final price and the provider.
+- A partial-provider notice (which provider failed), shown for cached partial results too.
+- Display of the final price and the provider.
 - No design effort.
 
 **Non-goals:** No comparison features, charts, routing or state libraries.
 
 **Acceptance criteria:**
 - Given results, when the user sets max price and carrier, then the table shows only matching itineraries.
-- Given more results than the page size, when the user clicks next, then the following page loads.
-- Given one provider failed, when results are shown, then the page tells the user which one.
+- Given more results than the page size, when the user clicks next, then the following page loads, and previous returns to it.
+- Given one provider failed, when results are shown (fresh or cached), then the page tells the user which one.
 
-**Dependencies:** 010, 011, 014, 015.
+**Dependencies:** 010, 011, 013, 014.
 
 **Risks and open questions:** Keep the effort bounded because the frontend is not the evaluation focus.
 
@@ -572,136 +576,84 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` frontend section update. README demo steps for M2. AI_WORKFLOW entry.
 
-## Stage 3: Caching, scalability and optimisation
+## Stage 3: Scalability and optimisation
 
-### 017_cache_decision_and_port
+### 016_large_dataset_mocks
 
-**Outcome:** A documented cache technology decision and a cache abstraction that keeps the domain independent of it.
-
-**Scope:**
-- An ADR comparing options (for example an in-process cache, a distributed cache, the database itself) on freshness, memory, operational cost, multi-instance behaviour and fit with the persistence model.
-- The cache port in domain terms, and a decorator implementing the search/result-set port (as described in `architecture.md`), with a no-op or in-memory first implementation.
-- Configuration to enable or disable caching.
-
-**Non-goals:** No cache keys, TTL policy or stampede handling (018, 019).
-
-**Acceptance criteria:**
-- Given the ADR, when read, then it compares at least three options and picks one with reasons.
-- Given caching is disabled, when searching, then behaviour equals the previous specs.
-- Given the decorator, when tested, then it can wrap any implementation of the search port.
-
-**Dependencies:** 016.
-
-**Risks and open questions:** Whether the cache stores the result set id mapping or the result itself. The default assumption is that the cache is a pointer to the persisted result set.
-
-**Requirements covered:** F3, N1, D2.
-
-**Tests and verification:** Decorator unit tests with fake delegates. The compose stack passes with the cache enabled and disabled.
-
-**Documentation updates:** ADR on cache technology. `SOLUTION.md` caching section (first version). AI_WORKFLOW entry.
-
-### 018_search_result_caching
-
-**Outcome:** Repeated equivalent searches are served without calling the providers.
+**Outcome:** The system handles up to 1M offers per mock on the cache-miss path with bounded memory, and the cache-hit path stays fast at that size.
 
 **Scope:**
-- A cache key derived from the normalised search parameters (origin, destination and date). Filters and cursors are applied afterwards, over the result set.
-- TTL and freshness policy by configuration.
-- Cache hit and miss metrics and logs.
-- Invalidation (explicit and by TTL).
-- Only successful results are cached, and per the ADR possibly partial ones.
-
-**Non-goals:** No stampede protection or stale serving (019).
-
-**Acceptance criteria:**
-- Given a search was done, when the same search is repeated within the TTL, then no provider is called and the same result set is used.
-- Given the TTL expired, when searched again, then the providers are called again.
-- Given different parameters (for example another date), when searched, then a different key is used.
-- Given a search without origin or destination, when repeated, then it uses its own key and is not mixed with searches that have them.
-
-**Dependencies:** 017.
-
-**Risks and open questions:** Whether partial results are cached, and for how long. Key normalisation errors (case, ordering, absent values) lead to misses.
-
-**Requirements covered:** F3, D2.
-
-**Tests and verification:** Key normalisation unit tests. Integration tests counting provider calls with the mocks. TTL tests with a controllable clock.
-
-**Documentation updates:** `SOLUTION.md` caching strategy, key design, TTL and invalidation. AI_WORKFLOW entry.
-
-### 019_cache_stampede_and_stale_policy
-
-**Outcome:** The system stays stable when many users run the same search at once or when providers fail.
-
-**Scope:**
-- Single-flight: one provider aggregation per key, while concurrent identical requests wait on it.
-- Behaviour on provider failures (do not cache errors, shorter TTL for partial results).
-- An explicit policy for serving stale results (when, for how long, flagged in the response), recorded in an ADR.
-
-**Non-goals:** No new infrastructure beyond what 017 selected.
-
-**Acceptance criteria:**
-- Given 50 concurrent identical searches on a cold cache, when run, then each provider is called once.
-- Given the providers fail and a stale result exists within the allowed stale window, when searched, then the stale result is served and marked as stale.
-- Given a failure with no stale result, when searched, then the normal partial or error response is returned.
-
-**Dependencies:** 018, 010.
-
-**Risks and open questions:** Lock and wait timeouts. Single-flight is per instance unless a distributed approach is chosen, so state the limitation.
-
-**Requirements covered:** N2, F3, D4.
-
-**Tests and verification:** Concurrency tests (call counting under parallel load). Failure-injection tests with the mocks.
-
-**Documentation updates:** ADR on the stale and stampede policy. `SOLUTION.md` limitations on multi-instance behaviour. AI_WORKFLOW entry.
-
-### 020_large_dataset_mocks
-
-**Outcome:** The system is exercised at the volumes in the assignment.
-
-**Scope:**
-- Reuses the volume settings introduced in spec 005, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, which already accept up to 1,000,000 itineraries per day. This spec adds no new volume settings and does not change how the mock chooses the daily count. It focuses on the backend, the payload transfer and the stack handling those volumes.
+- Reuses the volume settings introduced in spec 005, `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY`, which already accept up to 1,000,000 itineraries per day. This spec adds no new volume settings and does not change how the mock chooses the daily count.
+- It targets the cache-miss path: fetch, parse, deduplicate, validate, mark up and store up to 1M offers per mock.
 - The mock streams the response in each format without loading everything in memory, and its container memory is sized for the large profiles. The catalogue is still narrowed by origin and destination.
-- The backend adapters parse in streaming mode, and persistence bulk-inserts in batches with bounded memory.
+- The backend adapters parse in streaming mode, and the store bulk-inserts into Postgres in batches with bounded memory.
 - Data volume profiles (100k, 1M), expressed as compose presets of the 005 settings.
+- The miss time and heap use are measured and recorded.
 
 **Non-goals:** No new product features. No distributed processing. No new mock volume variables.
 
 **Acceptance criteria:**
 - Given a mock configured with 1M itineraries per day through the 005 settings, when searched for a date and route, then only the matching subset is returned, streamed.
-- Given a 1M-row result, when the backend aggregates and persists it, then memory stays within a defined bound and the search completes.
+- Given a 1M-offer result, when the backend aggregates and stores it on a miss, then memory stays within a defined bound and the search completes, with the miss time recorded.
+- Given that set is stored, when the same search runs again, then the first page is served from the store within the documented target.
 - Given the "small" profile, when started, then behaviour equals the earlier specs.
 
-**Dependencies:** 005, 011, 013, 015.
+**Dependencies:** 005, 011, 012, 013.
 
-**Risks and open questions:** Assumption 1 (one full streamed response) may need provider-side paging if parsing is too slow. The time budget per search at this size interacts with the provider timeouts from 010, so document it. Mock heap and the number of days held in memory at 100,000 and more per day, as documented in 005.
+**Risks and open questions:** The provider timeout from 010 versus the miss time at this size, so document their interaction. The assumption that a mock returns one full streamed response may need provider-side paging if parsing is too slow. Mock heap and the number of days held in memory at 100,000 and more per day, as documented in 005.
 
 **Requirements covered:** F3, N2, D3.
 
-**Tests and verification:** Streaming parser tests. A memory-bound integration test with a large profile (may be tagged slow). Batch insert test.
+**Tests and verification:** Streaming parser tests. A memory-bound integration test with a large profile (may be tagged slow). A batch insert test. The miss time and heap measurement.
 
-**Documentation updates:** `SOLUTION.md` large volume handling and its interplay with timeouts. AI_WORKFLOW entry.
+**Documentation updates:** `SOLUTION.md` large volume handling, the miss and hit measurements, and the interplay with timeouts. AI_WORKFLOW entry.
 
-### 021_database_optimisation
+### 017_cache_stampede_and_stale_policy
+
+**Outcome:** The system stays stable when many users run the same search at once or when providers fail.
+
+**Scope:**
+- Single flight per key: concurrent identical searches share one aggregation, for example through a `building` status row or an advisory lock in the database.
+- Errors are not stored: a search where every provider failed leaves no result set.
+- Stale sets are served only under an explicit policy recorded in an ADR: when, for how long, and flagged in the response.
+- The expiry herd for partial sets (30-second TTL from 012) is addressed here.
+
+**Non-goals:** No new infrastructure beyond the Postgres store from 012.
+
+**Acceptance criteria:**
+- Given 50 concurrent identical searches on a cold store, when run, then each provider is called once.
+- Given the providers fail and a stale set exists within the allowed stale window, when searched, then the stale set is served and marked as stale.
+- Given a failure with no stale set, when searched, then the normal partial or error response is returned.
+- Given every provider failed, when the search completes, then no result set is stored.
+
+**Dependencies:** 012, 010.
+
+**Risks and open questions:** Lock and wait timeouts. Single flight is per instance unless the lock is database-based, so state the limitation. A long miss at large volumes (016) keeps waiting requests blocked for longer.
+
+**Requirements covered:** N2, F3, D4.
+
+**Tests and verification:** Concurrency tests (provider call counting under parallel load). Failure-injection tests with the mocks.
+
+**Documentation updates:** ADR on the stale and stampede policy. `SOLUTION.md` caching section and the limitation on multi-instance behaviour. AI_WORKFLOW entry.
+
+### 018_database_optimisation
 
 **Outcome:** Queries and writes are tuned from measurements, not assumptions.
 
 **Scope:**
-- Capture the real query patterns (filter + sort + keyset).
-- Add and justify indexes (for example a composite index matching filter and sort columns).
-- Analyse execution plans (before and after).
+- Capture the real query patterns (key lookup, filter + sort + keyset, bulk insert, cleanup).
+- Justify indexes from execution plans (before and after), and remove indexes that do not pay off.
 - Tune batch and bulk writes and connection pool sizing.
-- Retention and cleanup of old result sets.
-- Remove indexes that do not pay off.
+- Cleanup of expired sets: evaluate partitioning by creation time so expired sets can be dropped quickly.
 
-**Non-goals:** No technology switch. No sharding or partitioning unless the measurements demand it (then record it in an ADR).
+**Non-goals:** No technology switch. No sharding unless the measurements demand it (then record it in an ADR).
 
 **Acceptance criteria:**
 - Given a 1M-row result set, when a filtered, keyset-paginated query runs, then its execution plan uses the intended index and its latency meets the documented target.
 - Given a bulk insert of 1M offers, when measured before and after tuning, then the improvement is recorded.
-- Given old result sets beyond retention, when cleanup runs, then they are removed.
+- Given expired result sets, when cleanup runs, then they are removed and the cost is recorded.
 
-**Dependencies:** 020.
+**Dependencies:** 016.
 
 **Risks and open questions:** The index set must balance read speed and bulk write cost. The targets must be defined with the author.
 
@@ -709,26 +661,26 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Tests and verification:** EXPLAIN-based checks recorded in the docs. Repeatable benchmark scripts. Integration tests still pass.
 
-**Documentation updates:** `SOLUTION.md` indexing, query plans and tuning results. AI_WORKFLOW entry.
+**Documentation updates:** `SOLUTION.md` indexing, query plans, cleanup and tuning results. AI_WORKFLOW entry.
 
-### 022_performance_validation
+### 019_performance_validation
 
 **Outcome:** Evidence that the system meets the volume target, and an honest list of limits.
 
 **Scope:**
 - A repeatable load-test setup (for example k6, Gatling, JMeter or a simple harness) with defined search patterns and data volumes (100k to 1M).
-- Measure provider aggregation latency, search latency (p50, p95, p99), cache hit rate, persistence write and read performance, and resource use.
+- Measure provider aggregation latency, search latency (p50, p95, p99), cache hit rate, miss time, persistence read and write timings, and resource use.
 - Identify bottlenecks and, only when the data justifies it, apply targeted fixes.
 - Write up the results with the environment description.
 
 **Non-goals:** No premature optimisation or new infrastructure without evidence. No production capacity claims beyond what was measured.
 
 **Acceptance criteria:**
-- Given the load-test scripts, when run against the compose stack, then they produce a report with latency percentiles, cache hit rate and persistence timings.
+- Given the load-test scripts, when run against the compose stack, then they produce a report with latency percentiles, cache hit rate, miss time and persistence timings.
 - Given 100k and 1M volumes, when tested, then the results are recorded.
 - Given a bottleneck is found, when a fix is applied, then before and after numbers are recorded.
 
-**Dependencies:** 018, 019, 021.
+**Dependencies:** 012, 017, 018.
 
 **Risks and open questions:** A laptop-bound test environment limits conclusions, so state it. Define the target numbers up front.
 
@@ -738,12 +690,12 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` performance and scalability section with the numbers and the environment. AI_WORKFLOW entry.
 
-### 023_solution_report_final
+### 020_solution_report_final
 
 **Outcome:** Milestone M3. `SOLUTION.md` is the complete deliverable required by the assignment.
 
 **Scope:**
-- Consolidate and edit `SOLUTION.md`: architecture and component responsibilities; hexagonal modules and boundaries; domain and data model; provider integration and aggregation flow; resilience; persistence; caching with TTL and invalidation; pagination trade-offs (keyset vs offset up to 1M rows); performance; limitations and trade-offs.
+- Consolidate and edit `SOLUTION.md`: architecture and component responsibilities; hexagonal modules and boundaries; domain and data model; provider integration and aggregation flow; resilience; persistence and caching (result store, key, TTL, expiry and cleanup); pagination trade-offs (keyset vs offset up to 1M rows); performance; limitations and trade-offs.
 - AI tools, agents, prompts and workflows, consolidated from `docs/AI_WORKFLOW.md`, with the learnings: what worked, what the AI got wrong, how the work was verified.
 - Update `PROPOSED_SOLUTION.md` pointers.
 - Final README with run and test instructions.
@@ -791,24 +743,27 @@ Mapping to iterations:
 |---|---|---|
 | F1 | 001, 002, 003, 005, 009, 010 | Mocks, adapters, concurrency, configurable mock volume, failure simulation, resilience. |
 | F2 | 007, 008 | Dedup with cheapest and markup, validation. |
-| F3 | 005, 012, 013, 015, 017, 018, 019, 020, 021, 022 | Mock volume settings, persistence, cache, volume, tuning, measurement. |
-| F4 | 004, 014, 015, 021 | Basic API, filters, keyset pagination, indexes. |
-| F5 | 006, 011, 016 | Minimal page, route column, then filters and paging. |
-| N1 | 000, 002, 003, 007, 008, 012, 017 | Architecture test in 002. Each spec keeps domain rules framework-free. |
-| N2 | 009, 010, 016, 019, 020, 022 | Failure simulation, resilience, visible partial results, stale policy, volume and timeouts, measurement. |
-| N3 | 000, 001, 006, 013, 023 | Compose stack grows with each spec. Final clean-clone check in 023. |
-| D1 | 000 (test setup), every spec (tests), 023 (full run) | |
-| D2 | 000, every spec (AI_WORKFLOW and ADR entries), 017, 023 | |
-| D3 | 012, 013, 015, 020, 021, 022, 023 | |
-| D4 | 019, 022, 023 (limitations noted by each spec) | |
+| F3 | 005, 012, 013, 016, 017, 018, 019 | Mock volume settings, result store and cache, pagination, large volumes, stampede, tuning, measurement. |
+| F4 | 004, 013, 014, 018 | Basic API, keyset pagination, filters, indexes. |
+| F5 | 006, 011, 015 | Minimal page, route column, then filters and paging. |
+| N1 | 000, 002, 003, 007, 008, 012 | Architecture test in 002. Each spec keeps domain rules framework-free, and the store stays behind a port. |
+| N2 | 009, 010, 015, 016, 017, 019 | Failure simulation, resilience, visible partial results, miss time versus timeouts, stale policy, measurement. |
+| N3 | 000, 001, 006, 012, 020 | Compose stack grows with each spec (Postgres from 012). Final clean-clone check in 020. |
+| D1 | 000 (test setup), every spec (tests), 020 (full run) | |
+| D2 | 000, every spec (AI_WORKFLOW and ADR entries), 012, 020 | |
+| D3 | 012, 013, 016, 018, 019, 020 | |
+| D4 | 012 (assumptions and trade-offs), 017, 019, 020 | Limitations are also noted by each spec. |
 
 Every spec maps to at least one requirement.
 
 ## Global risks
 
-- One-way-door technology choices (persistence, cache). Mitigated by decision specs 012 and 017, ADRs and ports.
-- 1M-row streaming memory and time (spec 020).
-- Performance evidence is laptop-bound (spec 022).
+- One-way-door technology choice for the result store, taken without a spike. Mitigated by the ADR in 012, the port, and the measurements of 012, 016 and 018.
+- Large responses before pagination: bounded by the interim first-N limit in 012 and by keyset pagination in 013.
+- Cached results are stale until their TTL expires, including after a markup or validation config change (012).
+- Partial results with a short TTL re-aggregate often while a provider stays down (012, 017).
+- 1M-row streaming memory and miss time (016).
+- Performance evidence is laptop-bound (019).
 - Scope creep in the frontend. Keep it minimal.
 - Documentation drift. Mitigated by per-spec doc updates.
 - Java 25 feature maturity (for example the preview status of structured concurrency). Verify in 003.
@@ -830,3 +785,7 @@ Every spec maps to at least one requirement.
 | 2026-12-12 | Shrank `010_provider_resilience` to `010_provider_resilience_gaps`. Timeouts, partial results, provider statuses and failure logging were already delivered by specs 003 and 004. 010 keeps the retry/circuit breaker ADR, optional metrics, the all-providers-failed response and integration tests against the 009 mocks. | Author request, after finding that most of 010 already exists. |
 | 2026-12-12 | Inserted `011_optional_route_and_route_column` after 010: `origin` and `destination` become optional in the backend search API (only `date` is mandatory), and the results table shows the full route of each itinerary, for example `LIS → AMS → FCO`. Every later spec shifted up by one (`011_persistence_decision` is now 012, up to `022_solution_report_final`, now 023; 24 specs, 000 to 023). `014_search_filters` keeps max price and carrier as its own filters, because origin and destination are already optional search parameters. Stage ranges became 000 to 006, 007 to 016 and 017 to 023. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 010 exist and only specs not yet created were renumbered. | Author request: date-only searches and a readable route for itineraries with connections. |
 | 2026-12-12 | Reduced `011_optional_route_and_route_column` to `011_route_column`: `origin`, `destination` and `date` stay mandatory, and the spec only adds the route column to the results table. The implementation of the optional filters was dropped and the spec restarted. References to optional filters in specs 014, 015, 018 and 020, the requirement table and the risks were removed. | Author request: the search contract stays as agreed after spec 010, and the optional filters carried a large-volume risk with no cap until later specs. |
+| 2026-12-12 | Merged the persistence and cache specs into one result store: replaced `012_persistence_decision`, `013_search_result_persistence`, `017_cache_decision_and_port` and `018_search_result_caching` with `012_result_store_decision` and `013_cached_search_results`. Moved keyset pagination before filters (`014_sorting_and_keyset_pagination`, `015_search_filters`) and moved large dataset mocks to `017_large_dataset_mocks`. Later specs shifted down (`019_cache_stampede_and_stale_policy` is now 018, up to `023_solution_report_final`, now 021; 22 specs, 000 to 021). Stage 3 is renamed "Scalability and optimisation" and covers 017 to 021. Direction: Postgres, key date + origin + destination, TTL 5 minutes for complete sets and 30 seconds for partial sets, partial results cached with the shorter TTL and their provider statuses. The keyset reasoning, the staleness assumption and the partial-TTL trade-off are recorded in 013 and 014. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 011 exist and only specs not yet created were renumbered. | Author request: persistence and cache are one result store with a TTL, and the scalability work to 1M results per mock should follow it. |
+| 2026-12-12 | Set the page size to 25 entries: the default page size of `014_sorting_and_keyset_pagination` and the interim first-page bound of `013_cached_search_results` (previously 1000). Both stay configurable. | Author decision. |
+| 2026-12-12 | Confirmed Postgres as the result store and recorded why in `012_result_store_decision`. Redis with the Redis Query Engine was reconsidered and corrected as a viable option (native TTL, price and carrier filters, keyset through a composite sort key). It is rejected for RAM per cached set, the extra keyset complexity and a second technology. The 012 spike also measures the Redis memory for 1M offers. | Author review of the Redis option, then author decision. |
+| 2026-12-12 | Dropped `012_result_store_decision` and folded its ADR into the result store spec, renamed `012_cached_search_results` (the ADR on Postgres over Redis is its first task, with no spike). Every later spec shifted down by one with no gap (`014_sorting_and_keyset_pagination` is now 013, up to `021_solution_report_final`, now 020; 21 specs, 000 to 020). Stage ranges became 000 to 006, 007 to 015 and 016 to 020. Earlier change-log rows keep the numbers valid when they were written. No spec number was reused: the `012_result_store_decision` folder was a draft that was never committed and has been removed. | Author decision: Postgres is already decided, so a separate decision spec adds no value beyond its ADR. |

@@ -11,7 +11,7 @@ Spec 004 adds `GET /api/itineraries`. The endpoint rejects invalid requests and 
 - A request with several invalid parameters reports all of them in one response, each with a stable machine-readable code and a human-readable message (Requirements 5.2, 5.6).
 - A client can tell the kinds of failure apart by status and by code, without parsing message text.
 - 500 and 503 responses never expose exception messages, class names or stack traces (Requirements 2.10, 5.9, 6.1, 6.3).
-- The format is reusable by later specs (filters and paging in 014 and 015, the total-failure response of spec 010, decided in [ADR 0008](0008-provider-resilience-policy.md)) without a breaking change.
+- The format is reusable by later specs (paging and filters in 013 and 014, the total-failure response of spec 010, decided in [ADR 0008](0008-provider-resilience-policy.md)) without a breaking change.
 - The domain stays free of frameworks ([ADR 0001](0001-backend-framework.md)). The error format is a delivery concern in `com.ota.infrastructure.web`.
 - Spring Boot is already the framework in use, and Spring 6 ships `ProblemDetail`, an implementation of RFC 9457 (which obsoletes RFC 7807), with the media type `application/problem+json`.
 
