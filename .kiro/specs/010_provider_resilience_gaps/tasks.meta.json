@@ -1,0 +1,305 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add `isTotalFailure()` to `AggregatedResult`": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889534
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100895467
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100979825
+      }
+    ],
+    "1.2 Write property test for the total-failure rule": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889575
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100983654
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101023360
+      }
+    ],
+    "2.1 Add the exception, the handler method and the controller check": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889624
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100985928
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101023874
+      }
+    ],
+    "2.2 Write property test for the Unavailable_Response": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889648
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101028499
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101188976
+      }
+    ],
+    "2.3 Write MockMvc example tests for the endpoint contract": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889675
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101031138
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101190141
+      }
+    ],
+    "2.4 Update existing tests that assert 200 on a total failure": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889704
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101033249
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101190180
+      }
+    ],
+    "3. Checkpoint: backend behaviour": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889740
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101634604
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101773976
+      }
+    ],
+    "4.1 Add the mock fleet fixture": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889765
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100898025
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100980364
+      }
+    ],
+    "4.2 Add the scenario backend helper": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889789
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100987862
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101022741
+      }
+    ],
+    "4.3 Write the resilience scenario tests": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889815
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101036073
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101630171
+      }
+    ],
+    "5. Checkpoint: integration evidence": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889839
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101637693
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101774240
+      }
+    ],
+    "6.1 Write ADR 0008 and update ADR 0005 and the index": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889864
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101783620
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101861116
+      }
+    ],
+    "6.2 Update `SOLUTION.md`": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889890
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101788102
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101861518
+      }
+    ],
+    "6.3 Update `README.md`": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889914
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101790659
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101862091
+      }
+    ],
+    "6.4 Add the `docs/AI_WORKFLOW.md` entry": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889937
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101870788
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101891551
+      }
+    ],
+    "7. Final checkpoint": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797100889962
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101897038
+      },
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797102101253
+      }
+    ],
+    "1. Add the total-failure rule to the domain": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101023401
+      }
+    ],
+    "2. Answer 503 when every provider fails": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101190213
+      }
+    ],
+    "4. Prove the resilience against the faulty mocks": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101630219
+      }
+    ],
+    "6. Record the decisions and update the documentation": [
+      {
+        "executionId": "768557d8-fb0a-4249-ad01-e24d57f06a23",
+        "chatSessionId": "sess_869fd608-2e24-4c5a-9e9c-6b3e83c4281d",
+        "timestamp": 1797101891587
+      }
+    ]
+  }
+}

@@ -340,7 +340,7 @@ Example, a mock with a delay of 200 to 800 ms and 30% failures:
 MOCK_MIN_LATENCY_MS=200 MOCK_MAX_LATENCY_MS=800 MOCK_FAILURE_PERCENT=30 MOCK_FAULT_SEED=101
 ```
 
-The backend does not yet cope with slow or failing providers beyond the timeouts of section 4.3. Resilience arrives in spec 010 (section 5).
+The backend copes with slow and failing providers through the shared deadline, partial results and the 503 response described in section 5. Spec 010 proves this against these faulty mocks with integration tests.
 
 ### 4.2 Ports and adapters
 
@@ -481,10 +481,10 @@ The diagram shows the provider calls only. After the calls, spec 008 drops the i
 | `FAILED` | The provider threw a `RuntimeException` (for example `ProviderCommunicationException` or `ProviderParsingException`), or the call failed with another exception. | Left out. |
 | `TIMED_OUT` | The provider had not answered when the shared deadline passed. Its `elapsed` is the configured timeout. | Left out. |
 
-- Graceful degradation: a failed or slow provider never fails the search. Its offers are left out, the cause is logged at `WARNING` with the provider id and elapsed time, and the outcome tells the caller what happened. If every provider fails, the result has no offers and three non-`SUCCESS` outcomes. Spec 010 builds the partial-result response and retry policy on top of this.
+- Graceful degradation: a failed or slow provider never fails the search. Its offers are left out, the cause is logged at `WARNING` with the provider id and elapsed time, and the outcome tells the caller what happened. If every provider fails, the result has no offers and three non-`SUCCESS` outcomes, and `search` does not throw. The Search API turns that case into a 503 (section 4.4).
 - The offers are collected in the configured provider order (`ALPHA`, `BETA`, `GAMMA`, sorted by id in the composition point), and the offers of one provider keep the order it returned. This collected list is the input of the cheapest selection of spec 007, which orders its result by the first appearance of each itinerary. The result is the same for the same answers however the calls interleave.
 - Interruption: if the calling thread is interrupted while it waits, all pending calls are cancelled, the interrupt flag is restored and `SearchInterruptedException` is thrown. This is the only way `search` fails.
-- Cancelling a call after the deadline interrupts its thread, so the thread is released when the provider code reacts to the interrupt. The HTTP adapters also have connect and read timeouts equal to `search.provider-timeout` (see section 4.2), so a call blocked in non-interruptible I/O keeps its virtual thread for about one timeout at most. This does not delay the response, because the search stops waiting at the deadline.
+- Cancelling a call after the deadline interrupts its thread, so the thread is released when the provider code reacts to the interrupt. The HTTP adapters also have connect and read timeouts equal to `search.provider-timeout` plus a 2 s margin (see section 5.5), so a call blocked in non-interruptible I/O keeps its virtual thread for about one timeout at most. This does not delay the response, because the search stops waiting at the deadline.
 
 #### Executor
 
@@ -505,7 +505,7 @@ A missing, zero or negative timeout stops startup with a message that names the 
 
 #### Not yet available
 
-- Retries, a circuit breaker, separate or per-provider timeout settings and the partial-result API response: spec 010. (HTTP connect and read timeouts already exist, set from `search.provider-timeout`.)
+- Retries, a circuit breaker and metrics: not implemented, by decision (section 5 and [ADR 0008](docs/adr/0008-provider-resilience-policy.md)). Separate or per-provider timeout settings do not exist. The HTTP connect and read timeouts are derived from `search.provider-timeout` (section 5.5).
 - Validation of itineraries is delivered by spec 008 (section 3.2).
 
 ### 4.4 Search API
@@ -545,9 +545,44 @@ The body is an object so later specs can add fields without breaking clients.
 
 A provider that fails or times out does not fail the request: the answer is still 200 with the offers of the other providers and that provider's status. Prices are in euros by project assumption. The API does not convert or validate currencies.
 
-#### Why provider statuses are in the response before spec 010
+#### When the API answers 200 and when 503
 
-The use case already tolerates failing or slow providers (spec 003). Without a status per provider, a search where all three providers failed would return `"offers": []`, identical to a route with no flights, and a client could not tell "no flights" from "providers down". Reporting the outcomes costs one small array and no new behaviour. Spec 010 still owns the failure policy, such as retries, a circuit breaker and an HTTP 503 when every provider fails. Until then a total failure answers 200 with an empty `offers` array and three non-`SUCCESS` statuses.
+The use case tolerates failing or slow providers (spec 003) and reports a status per provider (spec 004). Spec 010 uses those statuses to separate "no flights" from "could not search".
+
+| Provider outcomes | Answer |
+|---|---|
+| At least one provider is `SUCCESS` (the others may be `FAILED` or `TIMED_OUT`) | 200 with the offers of the providers that answered. |
+| At least one provider is `SUCCESS` and nothing survived validation or deduplication | 200 with an empty `offers` array. |
+| Every provider is `FAILED` or `TIMED_OUT` (a total failure) | 503 `ALL_PROVIDERS_UNAVAILABLE`, the Unavailable_Response below. |
+
+The decision uses the outcomes, not the number of offers. A route with no flights is a 200 with an empty list, and a search where no provider could be reached is a 503.
+
+#### Unavailable response (503, `application/problem+json`)
+
+On a total failure the body is a problem body with a fixed `title` and `detail`, the code `ALL_PROVIDERS_UNAVAILABLE` and a `providers` list. The list has one entry per provider, in the same order and with the same `provider`, `status` and `elapsedMs` fields as `providers` in the 200 response (both are built by the same mapper). There is no `offers` member. The body is built only from provider ids, status names and numbers, so exception messages, class names, stack traces, URLs and provider payloads never reach the client. For a `TIMED_OUT` provider `elapsedMs` is the time until the shared deadline, as in the 200 response.
+
+```
+HTTP/1.1 503
+Content-Type: application/problem+json
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "All providers unavailable",
+  "status": 503,
+  "detail": "No provider could be searched. Please try again.",
+  "instance": "/api/itineraries",
+  "code": "ALL_PROVIDERS_UNAVAILABLE",
+  "providers": [
+    { "provider": "ALPHA", "status": "FAILED", "elapsedMs": 12 },
+    { "provider": "BETA", "status": "TIMED_OUT", "elapsedMs": 6000 },
+    { "provider": "GAMMA", "status": "FAILED", "elapsedMs": 9 }
+  ]
+}
+```
+
+`SEARCH_UNAVAILABLE` is the other 503. It is answered when the thread is interrupted while waiting for providers, and it has no `providers` member. A client tells the two apart by `code`. The server also writes one `WARNING` log entry per total failure with the search parameters and the provider statuses (section 5.4).
 
 #### Errors
 
@@ -556,7 +591,8 @@ Errors use RFC 9457 problem details (`application/problem+json`). Bodies never c
 | Situation | Status | `code` |
 |---|---|---|
 | One or more invalid parameters | 400 | `INVALID_REQUEST`, with an `errors` entry per invalid parameter |
-| Search interrupted while waiting | 503 | `SEARCH_UNAVAILABLE` |
+| Every provider failed or timed out | 503 | `ALL_PROVIDERS_UNAVAILABLE`, with a `providers` list (see above) |
+| Search interrupted while waiting | 503 | `SEARCH_UNAVAILABLE`, no `providers` member |
 | Unexpected exception in the use case | 500 | `INTERNAL_ERROR` (the query string and cause are logged) |
 | Method other than `GET` or `HEAD` | 405 | Spring default |
 
@@ -623,7 +659,8 @@ An invalid request, `origin=zz&destination=LIS&date=2026-02-30`, answers 400 wit
 
 - Price and carrier filters, sorting and pagination: specs 013 and 014.
 - Rejections through the API: since spec 008 invalid itineraries are removed before the response (section 3.2), but the API does not report rule names or counts. They are only in the debug log.
-- Retries, a circuit breaker and the 503 policy for total provider failure: spec 010.
+- Retries, a circuit breaker and metrics: decided against in [ADR 0008](docs/adr/0008-provider-resilience-policy.md) (section 5).
+- Showing the all-providers-failed state on the search page: spec 015. The page already shows its generic error for a non-2xx status.
 
 ### 4.5 Frontend
 
@@ -656,7 +693,45 @@ The browser only talks to the frontend container on port 3000. Its nginx serves 
 
 ## 5. Resilience and failure handling
 
-Pending: spec 010 (timeouts, partial results, retries and circuit breaker decision).
+Delivered by specs 003, 004 and 010 together. Spec 003 built the shared deadline, partial results and failure logging in the domain. Spec 004 exposed the provider statuses over HTTP. Spec 010 added the 503 response for a total failure, integration tests against the faulty mocks of spec 009, and the policy decisions in [ADR 0008](docs/adr/0008-provider-resilience-policy.md).
+
+### 5.1 Shared deadline
+
+One deadline per search, `start + search.provider-timeout` (default 6 s), shared by all providers (section 4.3). The calls run at the same time on virtual threads, so the search time is bounded by the deadline plus the time to build the response, however many providers hang. There is no per-provider timeout and no retry budget.
+
+### 5.2 Partial results and provider statuses
+
+- A failed or timed-out provider is left out and the search still answers 200 with the offers of the providers that answered.
+- Every search reports one status per provider: `SUCCESS`, `FAILED` (the provider threw, for example on HTTP 500 or an unparsable payload) or `TIMED_OUT` (no answer at the deadline). The statuses are in `providers` of the 200 response and of the 503 response.
+- A provider whose offers were all rejected by validation stays `SUCCESS`.
+
+### 5.3 Unavailable response
+
+When no provider is `SUCCESS` the Search API answers 503 `ALL_PROVIDERS_UNAVAILABLE` with the provider statuses (section 4.4). The rule is `AggregatedResult.isTotalFailure()` in the domain, and the status, media type and body shape are decided in the web adapter. `SearchFlights` is unchanged and still returns a result and never throws because of a provider, so the use case tests of spec 003 stay valid. The controller throws a web-layer exception that `ItinerariesExceptionHandler` maps to the problem body, next to the other error bodies of ADR 0005.
+
+### 5.4 Failure logging
+
+- Each failed or timed-out provider is logged at `WARNING` by `SearchFlights` with the provider id, the elapsed time and the cause, once per search.
+- A total failure adds one `WARNING` entry from the exception handler with the search parameters and the provider statuses. It has no stack trace, because the causes were already logged per provider.
+- Nothing from these logs reaches the client.
+
+### 5.5 HTTP client timeout and the shared deadline
+
+The HTTP connect and read timeouts of the provider adapters are the search timeout plus a 2 s margin (`HTTP_TIMEOUT_MARGIN` in `ProvidersConfiguration`). The margin is there so the shared deadline fires first. Integration tests against the real faulty mocks found the problem it fixes: with the client timeout equal to the search timeout, the two raced, and a slow provider could be reported `FAILED` (client read timeout) instead of `TIMED_OUT`. With the margin, a slow provider is always reported `TIMED_OUT` and the search answers at the deadline. The client timeout still ends an abandoned call by itself, so a thread blocked in non-interruptible I/O is released about one timeout plus the margin after the search started. This does not delay the response, because the search stops waiting at the deadline.
+
+### 5.6 Integration tests against the faulty mocks
+
+`ResilienceScenariosTest` starts the real mock jars as child processes (one per provider and behaviour: healthy, always failing, slow) and a real backend per scenario. Scenarios use only 0 or 100 percent failures and fixed latencies, so the expected statuses are certain. They cover a healthy baseline, Beta failing (200, `FAILED`), Gamma slow (200, `TIMED_OUT`, answered within the timeout plus 1 s), all failing (503, three `FAILED`), all slow (503, three `TIMED_OUT`, within the timeout plus 1 s) and a mix of one failing and two slow (503). The class is skipped with a stated reason when the mock jar is not built. How to run it is in [README.md](README.md).
+
+### 5.7 Decisions of ADR 0008
+
+| Question | Decision | Revisit when |
+|---|---|---|
+| Baseline | One shared deadline per search, no per-provider extension. | Slow providers need different budgets. |
+| Retries | No retry. A retry must fit inside the same deadline, so it only helps fast failures, and it multiplies the load on a provider that is already failing. | Real providers show transient failures that a second attempt within the deadline would fix, and searches are idempotent. |
+| Circuit breaker | None. The system is stateless per search and the calls run in parallel, so a broken provider costs the others nothing and a search pays at most one timeout. | Slow providers saturate threads or connections across concurrent searches, or the time budget drops below the timeout. |
+| Metrics | Logs only. No monitoring stack exists and each failure logs provider, outcome, elapsed time and cause. | A metrics backend is added, or failure rates must be tracked over time. |
+| Response when every provider failed | 503 with a problem body. It separates "could not search" from "no flights" at the HTTP level and tells clients that retrying later is reasonable. Alternatives: keep 200 (every client must read the array) and 502 (describes an invalid upstream response, not a timeout). | A client needs the partial data of a total failure, or the contract gains external consumers who depend on 200. |
 
 ## 6. Persistence
 
@@ -698,13 +773,13 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
 | A-15 | The whole provider response is read into a `String` and parsed in memory. | Fine at the current catalogue size, and simplest to test. | Does not hold for the large profiles of spec 019, which needs incremental parsing. | 002 |
 | A-16 | The Gamma CSV format has no carrier code field, so the carrier code is taken as the first two characters of the flight number. | The Gamma payload carries only the flight number. | A carrier with a code that is not two characters would be misread. The mock only uses two-letter codes. | 002 |
-| A-17 | Adapters do not retry. One failed call is one `ProviderCommunicationException`. A failure is never reported as an empty list. | Retry policy is a resilience decision. | A transient provider error loses that provider's offers for the search. Spec 010 decides retries and a circuit breaker. | 002 |
+| A-17 | Adapters do not retry. One failed call is one `ProviderCommunicationException`. A failure is never reported as an empty list. | Retry policy is a resilience decision. | A transient provider error loses that provider's offers for the search. Spec 010 decided against retries and a circuit breaker (A-L21, A-L22). | 002 |
 | A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 021 decide whether to add a limiter or bulkhead. | 003 |
-| A-19 | One shared deadline applies to the whole search: `start + search.provider-timeout` (default 6 s). The HTTP connect and read timeouts use the same value. | Bounds the search at about one timeout however many providers hang. | There is no per-provider timeout and no separate connect and read setting. A slow but healthy provider gets no more time than a hung one. Spec 010 decides whether to tune this. | 003 |
+| A-19 | One shared deadline applies to the whole search: `start + search.provider-timeout` (default 6 s). The HTTP connect and read timeouts were set to the same value, and spec 010 made them that value plus 2 s (A-L24). | Bounds the search at about one timeout however many providers hang. | There is no per-provider timeout and no separate connect and read setting. A slow but healthy provider gets no more time than a hung one. Spec 010 kept it this way. | 003, 010 |
 | A-20 | A failed or timed-out provider is dropped from the result. The search still succeeds with the offers of the others. The cause is logged, and the outcome carries only the status and elapsed time. | A provider failure must not break the search. | Callers see less data without an error. The outcome has no error detail, and a log is needed to diagnose it. Spec 010 builds the partial-result policy on top. | 003 |
 | A-21 | Offers are returned per provider, in the fixed order `ALPHA`, `BETA`, `GAMMA`, each in the order the provider returned them. There is no merging or ranking. | The result is the same for the same answers however the calls interleave. | This order is the input of the cheapest selection and decides ties between providers. Since spec 007 the API no longer lists the same itinerary once per provider: it returns the cheapest offer per itinerary (A-38). | 003, 007 |
 | A-22 | All prices are in euros (the Euro_Assumption). The API does not convert, default or validate currencies, and the mocks only emit `EUR`. Currency conversion is out of scope. | The OTA operates in euros only. | The `currency` field is copied unchanged from the provider offer. A provider that sent another currency would be shown as is, and offers in different currencies would not be comparable. | 004 |
-| A-23 | The API response includes one status per provider (`SUCCESS`, `FAILED`, `TIMED_OUT`) before spec 010 defines the failure policy. | Without it, a search where every provider failed looks the same as a route with no flights. | The contract exposes provider names and statuses to clients. A total failure answers 200 with an empty `offers` array, until spec 010 sets an HTTP 503 policy. | 004 |
+| A-23 | The API response includes one status per provider (`SUCCESS`, `FAILED`, `TIMED_OUT`) before spec 010 defines the failure policy. | Without it, a search where every provider failed looks the same as a route with no flights. | The contract exposes provider names and statuses to clients. Resolved by spec 010: a total failure now answers 503 with the same statuses (A-L20). | 004, 010 |
 | A-24 | A search with the same origin and destination (compared after case normalisation) is rejected with 400 `SAME_AS_ORIGIN`. | A flight from an airport to itself is not a meaningful search. | The provider is never called for such a search, and the client gets an error and not an empty result. | 004 |
 | A-25 | The search endpoint has no pagination, sorting or filters. | They are owned by specs 013 and 014. | The whole result is returned in one response, which does not scale to large result sets. | 004 |
 | A-26 | Request validation is hand-written and reports every invalid parameter in one response. Bean Validation is not used. | It avoids a dependency, and gives one error path and message format for missing values, bad airport codes and bad dates. | Validation rules are maintained by hand and do not use Bean Validation annotations. | 004 |
@@ -747,7 +822,13 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-L16 | Faults use `MOCK_FAULT_SEED`, separate from `MOCK_SEED`. | `MOCK_SEED` fixes the catalogue and must be equal in the three mocks. Faults need their own seed so each provider can fail on different requests. | Both default to 42. Setting only `MOCK_SEED` does not change the fault sequence. | 009 |
 | A-L17 | Only latency and HTTP 500 are simulated. | They are enough to exercise timeouts, partial results and retries. | Malformed payloads, dropped connections, HTTP 429 and slow-body streaming are not simulated. | 009 |
 | A-L18 | A delayed request blocks its servlet thread (thread-per-request). | It is the simplest way to delay a response in the mock. | Concurrent requests are delayed in parallel while threads are free. Long delays under heavy parallel load can exhaust Tomcat's default 200 threads, which is acceptable for a mock. | 009 |
-| A-L19 | The backend is not yet resilient to the faults. | Resilience is the scope of spec 010. | Until spec 010, a slow or failing mock makes the search slow or partial. | 009 |
+| A-L19 | The backend is not yet resilient to the faults. | Resilience is the scope of spec 010. | Resolved by spec 010: a slow or failing mock gives a partial result, or a 503 when every provider fails (section 5). | 009 |
+| A-L20 | A total failure answers 503 `ALL_PROVIDERS_UNAVAILABLE`, not 200 with an empty list. This replaces the behaviour of A-23. | A client must be able to tell "could not search" from "no flights" without reading the `providers` array ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)). | A client written against spec 004 that expected 200 on a total failure now gets a problem body. The 503 carries the provider statuses. A search where a provider answered but nothing survived validation is still 200 with an empty list. | 010 |
+| A-L21 | Retries are not implemented. One failed call is one failure for that search. | A retry must fit inside the shared deadline, so it only helps fast failures, and it multiplies the load on a provider that is already failing. The mocks fail independently of the request, which would make a retry look better than it is with real providers ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)). | A transient provider error loses that provider's offers for the search. Revisit when real providers show transient failures and searches are idempotent. | 010 |
+| A-L22 | There is no circuit breaker. | The system is stateless per search and calls providers in parallel, so a broken provider costs the others nothing and a search pays at most one timeout. A breaker adds shared state and tuning for a small gain ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)). | Every search still calls a provider that is known to be down and waits for its timeout. Revisit when slow providers saturate threads or connections across concurrent searches. | 010 |
+| A-L23 | There are no outcome metrics. Failures are only logged. | No monitoring stack exists, and each failure already logs provider, outcome, elapsed time and cause ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)). | Failure rates over time cannot be charted or alerted on. Revisit when a metrics backend is added. | 010 |
+| A-L24 | The HTTP client timeout is the search timeout plus a 2 s margin (`HTTP_TIMEOUT_MARGIN`). The shared deadline therefore decides `TIMED_OUT`, not the client. | Found by the integration tests against the faulty mocks (section 5.5). | An abandoned call can hold its thread for up to the timeout plus 2 s. This does not delay the response. | 010 |
+| A-L25 | The integration tests start the real mock jars as child processes and are skipped, not failed, when the jar is not built. | No new dependency and no Docker needed for a test run. | A build that never runs `mvn -f mock/pom.xml package` silently skips them. Timing checks allow a 1 s margin and assert an upper bound only. | 010 |
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 
 ## 11. AI tools and workflows

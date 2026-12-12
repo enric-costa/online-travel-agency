@@ -14,6 +14,11 @@ public record AggregatedResult(List<PricedItinerary> itineraries, List<ProviderO
         outcomes = immutableCopy("outcomes", outcomes);
     }
 
+    /** True when no provider answered: every outcome is FAILED or TIMED_OUT. */
+    public boolean isTotalFailure() {
+        return outcomes.stream().noneMatch(outcome -> outcome.status() == ProviderOutcome.Status.SUCCESS);
+    }
+
     private static <T> List<T> immutableCopy(String field, List<T> values) {
         if (values == null || values.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(field + " must not be null or contain null");

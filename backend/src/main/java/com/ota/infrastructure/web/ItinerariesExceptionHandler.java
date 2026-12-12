@@ -1,14 +1,17 @@
 package com.ota.infrastructure.web;
 
-import com.ota.domain.SearchInterruptedException;
-import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.util.List;
-import java.util.Map;
+import com.ota.domain.FlightSearch;
+import com.ota.domain.SearchInterruptedException;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Maps failures of the itineraries endpoint to RFC 9457 problem details. Bodies never carry exception
@@ -30,6 +33,21 @@ class ItinerariesExceptionHandler {
                         "message", error.message()))
                 .toList();
         problem.setProperty("errors", errors);
+        return problem;
+    }
+
+    @ExceptionHandler(AllProvidersUnavailableException.class)
+    ProblemDetail allProvidersUnavailable(AllProvidersUnavailableException e) {
+        List<ProviderStatusDto> providers = e.outcomes().stream().map(ProviderStatusDto::from).toList();
+        FlightSearch search = e.search();
+        LOG.log(System.Logger.Level.WARNING, "No provider could be searched: origin={0} destination={1} date={2} providers={3}",
+                sanitise(search.origin()), sanitise(search.destination()), search.date(),
+                providers.stream()
+                        .map(p -> sanitise(p.provider()) + "=" + sanitise(p.status()) + "(" + p.elapsedMs() + "ms)")
+                        .toList());
+        ProblemDetail problem = problem(HttpStatus.SERVICE_UNAVAILABLE, "All providers unavailable",
+                "No provider could be searched. Please try again.", "ALL_PROVIDERS_UNAVAILABLE");
+        problem.setProperty("providers", providers);
         return problem;
     }
 

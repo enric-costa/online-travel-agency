@@ -1,13 +1,12 @@
 package com.ota.infrastructure.provider;
 
-import com.ota.domain.FlightProvider;
 import java.net.URI;
 import java.net.URISyntaxException;
-import com.ota.infrastructure.search.SearchProperties;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +16,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
+import com.ota.domain.FlightProvider;
+import com.ota.infrastructure.search.SearchProperties;
+
 /**
  * Wires one {@link FlightProvider} per provider: a {@link RestClient} on the configured base URL,
  * a generated {@link ProviderHttpApi} proxy and the provider's payload parser.
@@ -24,6 +26,13 @@ import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ProvidersProperties.class, SearchProperties.class})
 public class ProvidersConfiguration {
+
+    /**
+     * Extra time the HTTP client waits beyond the search timeout. The shared search deadline must
+     * always fire first so a slow provider is reported TIMED_OUT, not as a communication error from
+     * the HTTP read timeout racing it.
+     */
+    static final Duration HTTP_TIMEOUT_MARGIN = Duration.ofSeconds(2);
 
     @Bean
     FlightProvider alphaFlightProvider(ProvidersProperties properties, SearchProperties search) {
@@ -46,12 +55,14 @@ public class ProvidersConfiguration {
     /**
      * The mocks (and real providers) may send content types without a charset, which Spring would
      * decode as ISO-8859-1. The payloads are UTF-8, so the String converter defaults to it.
-     * Connect and read timeouts equal the search timeout so an abandoned call ends by itself.
+     * Connect and read timeouts are the search timeout plus {@link #HTTP_TIMEOUT_MARGIN}, so an
+     * abandoned call still ends by itself.
      */
     static ProviderHttpApi api(String baseUrl, Duration timeout) {
+        Duration httpTimeout = timeout.plus(HTTP_TIMEOUT_MARGIN);
         JdkClientHttpRequestFactory requestFactory =
-                new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(timeout).build());
-        requestFactory.setReadTimeout(timeout);
+                new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(httpTimeout).build());
+        requestFactory.setReadTimeout(httpTimeout);
         RestClient client = RestClient.builder()
                 .requestFactory(requestFactory)
                 .baseUrl(baseUrl)

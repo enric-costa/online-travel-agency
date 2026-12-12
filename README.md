@@ -135,6 +135,22 @@ npm test
 
 Run it in `frontend/`. Run `npm install` first on a fresh checkout.
 
+### Integration tests
+
+The resilience scenarios live in `backend/src/test/java/com/ota/integration/ResilienceScenariosTest.java`. They run against real mock providers, so build the mock jar first, then run the backend tests from the repository root:
+
+```sh
+mvn -f mock/pom.xml package -DskipTests
+mvn -f backend/pom.xml test
+```
+
+What they need:
+
+- The built mock jar, found under `mock/target/` by default. To use a jar elsewhere, pass its path: `mvn -f backend/pom.xml test -Dmock.jar=<path>`.
+- Java 25 and Maven. No Docker is needed: the tests start nine mock processes on free ports and stop them afterwards.
+
+Without the mock jar, these tests are skipped with a reason that names the missing jar. The rest of the backend tests still run.
+
 ## Documents
 
 - [PROPOSED_SOLUTION.md](PROPOSED_SOLUTION.md): the architectural vision.

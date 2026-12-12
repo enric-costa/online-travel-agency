@@ -1,10 +1,12 @@
 package com.ota.infrastructure.web;
 
-import com.ota.domain.FlightSearch;
-import com.ota.domain.SearchFlights;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.ota.domain.AggregatedResult;
+import com.ota.domain.FlightSearch;
+import com.ota.domain.SearchFlights;
 
 /**
  * Delivery adapter for the flight search use case. Parameters are read as raw strings so
@@ -26,6 +28,10 @@ class ItinerariesController {
             @RequestParam(required = false) String destination,
             @RequestParam(required = false) String date) {
         FlightSearch search = SearchRequestParser.parse(origin, destination, date);
-        return SearchResponse.from(searchFlights.search(search));
+        AggregatedResult result = searchFlights.search(search);
+        if (result.isTotalFailure()) {
+            throw new AllProvidersUnavailableException(search, result.outcomes());
+        }
+        return SearchResponse.from(result);
     }
 }

@@ -411,3 +411,34 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - The backend live tests passed with the committed catalogue.
 - Final checkpoint (task 8) passed: `mvn test` in `mock` (5124 tests, 0 failures) and in `backend` (6264 tests, 0 failures), and `docker compose config` with no preset (faults off) and with `presets/demo.env` and `presets/test.env` (values per mock as designed). Live tests were skipped in that run.
 - Not verified here: the backend behaviour under faults is not tested because resilience belongs to spec 010.
+
+## Entry 010: provider_resilience_gaps
+
+### Spec
+`.kiro/specs/010_provider_resilience_gaps/`. Closes the provider resilience gaps in the backend and proves them with integration scenarios that run the real backend against the mock jar with injected latency and failures (healthy baseline, Beta failing, Gamma slow, all failing, all slow, mixed). The decision on the HTTP read timeout margin is recorded in ADR 0008.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the provider resilience gaps, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the fault injection from spec 009. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated "run all tasks" prompt on spec 010. Kiro ran all tasks in orchestrator mode and dispatched `spec-task-execution` sub-agents in parallel waves, following the dependency graph in `tasks.md`.
+- A decision prompt during the run: when the integration tests exposed the timeout problem described below, the user was given options and chose option (a).
+- Task 6.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing, and ran independent tasks as parallel waves.
+- `.kiro/steering/architecture.md`: `isTotalFailure()` uses only domain types, and `ArchitectureTest` keeps the domain free of Spring and infrastructure.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting, and the stream preference.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `010`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- `ScenarioBackend` (task 4.2) passed its overrides through `SpringApplicationBuilder.properties(...)`. Those are default properties, and `application.yml` overrides them. The backend therefore ran on 8080 against the compose mock ports with `PT6S`, not the scenario values. Task 4.3 found it when the scenarios did not behave as configured. The overrides were moved to `--key=value` run arguments, which take precedence.
+- The design missed that the HTTP read timeout in `ProvidersConfiguration` was equal to the search timeout. `SearchFlights` waits for the providers one by one, so by the time it reached the second and later slow providers the HTTP read had already failed, and they were reported `FAILED` instead of `TIMED_OUT`. The integration tests exposed it. The user chose option (a): an `HTTP_TIMEOUT_MARGIN` of 2 s on top of the search timeout, with `SearchFlights` left unchanged. This is recorded in ADR 0008.
+- Minor: task 2.4 noticed that the exit code of `mvn -q` alone was not a reliable pass signal, so results were checked against the surefire reports from then on.
+
+### How the output was verified
+- Full backend suite: 6577 tests, 0 failures, 4 skipped (the live tests).
+- `ResilienceScenariosTest`: all 6 scenarios pass.
+- Skip path: run with `-Dmock.jar=/nonexistent.jar`, the scenarios are skipped with the reason "Mock jar not found. Build it with 'mvn -f mock/pom.xml package -DskipTests' or set -Dmock.jar=<path>."
+- Property tests 1 and 2: 150 cases each.
+- Not verified here: the scenarios use fixed latencies and only 0 and 100 percent failure rates, so intermittent failures are not covered.
