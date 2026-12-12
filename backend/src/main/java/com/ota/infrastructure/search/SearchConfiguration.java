@@ -1,24 +1,28 @@
 package com.ota.infrastructure.search;
 
-import com.ota.domain.FlightProvider;
-import com.ota.domain.Markup;
-import com.ota.domain.SearchFlights;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import com.ota.domain.FlightProvider;
+import com.ota.domain.ItineraryValidator;
+import com.ota.domain.LayoverPolicy;
+import com.ota.domain.Markup;
+import com.ota.domain.SearchFlights;
 
 /**
  * Composition point of the {@link SearchFlights} use case. Owns the executor that runs provider
  * calls: one named virtual thread per call, closed when the application context closes.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({SearchProperties.class, PricingProperties.class})
+@EnableConfigurationProperties({SearchProperties.class, PricingProperties.class, ValidationProperties.class})
 public class SearchConfiguration {
 
     @Bean(destroyMethod = "close")
@@ -30,12 +34,38 @@ public class SearchConfiguration {
     @Bean
     SearchFlights searchFlights(
             List<FlightProvider> providers, ExecutorService providerCallExecutor,
-            SearchProperties properties, PricingProperties pricing) {
+            SearchProperties properties, PricingProperties pricing, ValidationProperties validation) {
         Duration timeout = validated("search.provider-timeout", properties.providerTimeout());
         List<FlightProvider> ordered = providers.stream()
                 .sorted(Comparator.comparing(FlightProvider::id))
                 .toList();
-        return new SearchFlights(ordered, providerCallExecutor, timeout, markup(pricing.markupPercent()));
+        return new SearchFlights(ordered, providerCallExecutor, timeout, markup(pricing.markupPercent()),
+                ItineraryValidator.standard(layoverPolicy(validation.minLayover(), validation.maxLayover())));
+    }
+
+    static LayoverPolicy layoverPolicy(Duration min, Duration max) {
+        String minSetting = "validation.min-layover";
+        String maxSetting = "validation.max-layover";
+        if (min == null) {
+            throw new IllegalStateException(minSetting + " must be set to a duration of zero or more but was missing");
+        }
+        if (max == null) {
+            throw new IllegalStateException(maxSetting + " must be set to a positive duration but was missing");
+        }
+        if (min.isNegative()) {
+            throw new IllegalStateException(
+                    minSetting + " must not be negative but was '" + min + "'");
+        }
+        if (max.isZero() || max.isNegative()) {
+            throw new IllegalStateException(
+                    maxSetting + " must be a positive duration but was '" + max + "'");
+        }
+        try {
+            return new LayoverPolicy(min, max);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(
+                    maxSetting + " '" + max + "' must not be shorter than " + minSetting + " '" + min + "'", e);
+        }
     }
 
     static Markup markup(BigDecimal percent) {

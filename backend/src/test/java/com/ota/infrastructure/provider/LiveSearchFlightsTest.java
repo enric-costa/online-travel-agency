@@ -1,16 +1,5 @@
 package com.ota.infrastructure.provider;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
-import com.ota.domain.AggregatedResult;
-import com.ota.domain.FlightProvider;
-import com.ota.domain.FlightSearch;
-import com.ota.domain.ProviderId;
-import com.ota.domain.Markup;
-import com.ota.domain.PricedItinerary;
-import com.ota.domain.ProviderOutcome;
-import com.ota.domain.SearchFlights;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,7 +12,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import org.junit.jupiter.api.Test;
+
+import com.ota.domain.AggregatedResult;
+import com.ota.domain.FlightProvider;
+import com.ota.domain.FlightSearch;
+import com.ota.domain.Markup;
+import com.ota.domain.PricedItinerary;
+import com.ota.domain.ProviderId;
+import com.ota.domain.ProviderOutcome;
+import com.ota.domain.SearchFlights;
 
 /**
  * Runs {@link SearchFlights} through the real HTTP adapters against the three running mocks. It is
@@ -67,7 +68,8 @@ class LiveSearchFlightsTest {
                 new HttpFlightProvider(new GammaCsvParser(), ProvidersConfiguration.api(gammaUrl, TIMEOUT)));
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(new BigDecimal("5"))).search(SEARCH);
+            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(new BigDecimal("5")),
+                    com.ota.domain.TestValidators.acceptAll()).search(SEARCH);
 
             assertThat(result.outcomes())
                     .extracting(ProviderOutcome::provider, ProviderOutcome::status)

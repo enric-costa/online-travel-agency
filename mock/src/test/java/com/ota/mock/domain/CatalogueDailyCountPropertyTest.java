@@ -1,6 +1,7 @@
 package com.ota.mock.domain;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -13,7 +14,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import static java.util.stream.Collectors.groupingBy;
 
-/** Property 2: every Catalogue Day holds a count inside the range, with a valid direct and no invalid under 10. */
+/** Property 2: every Catalogue Day holds a count inside the range, with a valid direct and no invalid under 10 and all six defect kinds from 10. */
 class CatalogueDailyCountPropertyTest {
 
     private static final int CASES = 150;
@@ -87,6 +88,11 @@ class CatalogueDailyCountPropertyTest {
             if (count < MIN_COVERAGE_COUNT) {
                 assertTrue(itineraries.stream().allMatch(i -> i.defect() == Defect.NONE),
                         c + ", day=" + day + ": invalid itinerary on a day with only " + count);
+            } else {
+                List<Defect> present = itineraries.stream().map(CatalogueItinerary::defect)
+                        .filter(d -> d != Defect.NONE).distinct().toList();
+                assertTrue(present.containsAll(EnumSet.complementOf(EnumSet.of(Defect.NONE))),
+                        c + ", day=" + day + ": defect kinds present " + present + " out of six");
             }
         });
     }

@@ -349,3 +349,35 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - Configuration tests: default 5, configured 10, and startup failure naming the setting and value for `-1`, `100.01` and `abc`.
 - Frontend: `npm test` (task 8) with `itineraryId` in the contract and the fixtures.
 - Not verified at the time of this entry: the final run of task 10 (`mvn test`, `npm test`, `docker compose up --build`, and a search on the Known_Route returning one offer per itinerary at the cheapest price plus 5%), the documentation tasks 9.1 to 9.3, and the single-currency assumption against real provider data.
+
+## Entry 008: itinerary_validation
+
+### Spec
+`.kiro/specs/008_itinerary_validation/`. Every provider offer is validated in `SearchFlights` before the cheapest-offer selection of spec 007, so rejected offers never reach the response. Six rules live in `com.ota.domain` (`ARRIVAL_NOT_AFTER_DEPARTURE`, `SAME_ORIGIN_AND_DESTINATION`, `BROKEN_ROUTE`, `OVERLAPPING_SEGMENTS`, `LAYOVER_TOO_SHORT`, `LAYOVER_TOO_LONG`), with the layover limits set by `validation.min-layover` (default `PT30M`) and `validation.max-layover` (default `PT12H`). The mock catalogue gained three defect kinds so that every rule has an invalid itinerary to catch. The API, the frontend and `docker-compose.yml` did not change.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the itinerary validation, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the cheapest-offer selection from spec 007. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 008. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`. Backend tasks (1 to 5) and mock tasks (7) ran in parallel waves, because the two sides share only the rule definitions in the requirements.
+- Task 8.3 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: `RuleName`, `ValidationRule`, `ValidationRules`, `LayoverPolicy` and `ItineraryValidator` live in `com.ota.domain` with no framework types. `ValidationProperties` and the wiring live in `com.ota.infrastructure.search`. `ArchitectureTest` was checked at the task 6 checkpoint.
+- `.kiro/steering/engineering.md`: simplicity, small increments, streams, and verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `008`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Task 3.1: the standard validator made 102 existing tests fail. Those tests build offers from random data, and the random offers broke the layover rules, so they were rejected and the tests found no offers. It was noticed when the backend suite ran after the constructor change. The tests were not about validation, so they were fixed with a test helper, `TestValidators.acceptAll`, instead of changing the offers or the rules. The tests that check validation use the standard validator.
+- Task 7.1: the provider-pattern coverage at exactly 10 itineraries a day did not hold. With six reserved invalid itineraries, 10 a day leaves very little room, and the forcing had been applied to direct and connecting itineraries separately, so some provider patterns were missed. It was noticed when the coverage property from task 7 failed at that size. The forcing had to be applied across direct and connecting itineraries together. After that, each of the six defect kinds and each provider pattern is covered from 10 itineraries a day.
+- Mock days of 10 or more itineraries change from spec 007, because six invalid itineraries are reserved instead of three. This was planned in `tasks.md` and the existing mock tests and coverage rules were adapted in task 7.2. The compose stack uses one itinerary a day and is not affected.
+- The mock tests restate the six rules in a test-side checker and do not import the backend. This is deliberate, so that the mock cannot pass by sharing a bug with the backend. The cost is that the two copies of the rules can drift, and the only link between them is the requirements text.
+
+### How the output was verified
+- `mvn test` in `backend/`: 6264 tests, 0 failures, including `ArchitectureTest` for the new domain classes.
+- Domain tests: unit and boundary tests per rule (layover of `min - 1 minute`, `min`, `max`, `max + 1 minute`, a zero layover, a `min` of zero) and the seeded property tests of tasks 2 and 3 (valid offers have no violations, breaking one condition reports the matching rule, the report equals a reference model written in the test, the verdict depends only on segments and thresholds, search keeps exactly the valid offers, repeated search is deterministic). Property tests are seeded `@ParameterizedTest`s with at least 100 seeds and no new dependency.
+- Configuration tests: defaults of 30 minutes and 12 hours, configured values, and startup failure naming the setting and value for a negative `min`, a zero or negative `max`, a non-duration value and an inverted pair.
+- API wiring test with fake providers: rejected offers are absent, the response keeps its fields and provider statuses, no rule name or count appears, and an all-rejected search returns an empty list.
+- Mock tests: the mock covers each defect kind from 10 itineraries a day, and each mock itinerary matches its defect kind according to the test-side rule checker.
+- Not verified at the time of this entry: the final run of task 9 (`mvn test` in `backend` and `mock`, `docker compose up --build`, and searches against mocks with 10 or more itineraries a day). The ADR and `SOLUTION.md` updates (tasks 8.1 and 8.2) were also not reviewed here, and real provider data was never used for the 30 minute and 12 hour defaults.

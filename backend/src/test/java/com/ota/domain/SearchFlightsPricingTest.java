@@ -1,7 +1,5 @@
 package com.ota.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +13,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,11 +127,12 @@ class SearchFlightsPricingTest {
 
         List<LogRecord> debug = records.stream().filter(r -> r.getLevel().equals(Level.FINE)).toList();
         assertThat(debug).hasSize(1);
-        assertThat(debug.get(0).getMessage()).contains("received 2 offers, dropped 1 duplicates");
+        assertThat(debug.get(0).getMessage()).contains("received 2 offers, rejected 0 invalid {}, dropped 1 duplicates");
     }
 
     private AggregatedResult search(FlightProvider... providers) {
-        return new SearchFlights(List.of(providers), executor, TIMEOUT, MARKUP).search(SEARCH);
+        return new SearchFlights(List.of(providers), executor, TIMEOUT, MARKUP,
+                TestValidators.acceptAll()).search(SEARCH);
     }
 
     private static ProviderOffer offer(ProviderId provider, String offerId, String flightNumber, String price) {

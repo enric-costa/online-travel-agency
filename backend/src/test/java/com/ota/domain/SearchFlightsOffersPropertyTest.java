@@ -54,7 +54,8 @@ class SearchFlightsOffersPropertyTest {
         }
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO)).search(SEARCH);
+            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO),
+                    TestValidators.acceptAll()).search(SEARCH);
 
             // One offer per itinerary: the cheapest of the healthy providers' offers, in first-seen order.
             assertThat(result.itineraries().stream().map(PricedItinerary::offer).toList())

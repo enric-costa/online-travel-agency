@@ -1,7 +1,5 @@
 package com.ota.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +13,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -53,7 +53,8 @@ class SearchFlightsIsolationPropertyTest {
 
         try (ExecutorService providerExecutor = Executors.newVirtualThreadPerTaskExecutor();
                 ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
-            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT, new Markup(new BigDecimal("5")));
+            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT, new Markup(new BigDecimal("5")),
+                    TestValidators.acceptAll());
 
             List<Observed> alone = searches.stream().map(s -> Observed.of(useCase.search(s))).toList();
 

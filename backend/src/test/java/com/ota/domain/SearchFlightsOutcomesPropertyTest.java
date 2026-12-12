@@ -1,7 +1,5 @@
 package com.ota.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +12,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -64,7 +64,8 @@ class SearchFlightsOutcomesPropertyTest {
 
         AggregatedResult result;
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO)).search(SEARCH);
+            result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO),
+                    TestValidators.acceptAll()).search(SEARCH);
         }
 
         assertThat(result.outcomes()).as("one outcome per provider, seed %d", seed).hasSize(ids.length);

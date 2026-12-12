@@ -66,7 +66,7 @@ Enforcement: `ArchitectureTest` (ArchUnit, test scope) checks both domain rules 
 
 ## 3. Domain and data model
 
-The common provider offer model (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`) is delivered by spec 002 and described in [section 4.2](#42-ports-and-adapters). It is extended by spec 007 (itinerary identity, cheapest selection and markup, described below) and spec 008 (validation rules).
+The common provider offer model (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`) is delivered by spec 002 and described in [section 4.2](#42-ports-and-adapters). It is extended by spec 007 (itinerary identity, cheapest selection and markup, described below) and spec 008 (validation rules, described in [section 3.2](#32-itinerary-validation)).
 
 ### 3.1 Itinerary identity, cheapest selection and markup
 
@@ -97,6 +97,56 @@ Markup:
 - `finalPrice = basePrice x (1 + percent / 100)`, rounded `HALF_UP` to two decimals, in the currency of the base price. All arithmetic is `BigDecimal`. For example 100.00 becomes 105.00 and 224.67 becomes 235.90 at 5%.
 - `SearchFlights` collects the offers of the providers that answered exactly as in section 4.3, then selects and prices them. Failed or timed-out providers are left out of the selection and keep their outcome. One `DEBUG` log line per search reports the offers received and the duplicates dropped.
 - The base price and the markup percent stay in the domain (`PricedItinerary`) so a later spec can persist them. The Search API does not expose them (section 4.4).
+
+### 3.2 Itinerary validation
+
+Delivered by spec 008. Impossible itineraries are removed before the cheapest selection, so the API never returns an itinerary with a dead leg or an invalid connection. The decision and its alternatives are recorded in the validation ADR in `docs/adr/`.
+
+| Type (`com.ota.domain`) | Responsibility |
+|---|---|
+| `RuleName` | The stable name of each rule, in report order. |
+| `ValidationRule` | One rule: `name()` and `isViolatedBy(ProviderOffer)`. |
+| `ValidationRules` | One factory method per rule, and `standard(LayoverPolicy)` with all six. |
+| `LayoverPolicy` | The two thresholds, `min` and `max`. Defaults are 30 minutes and 12 hours. |
+| `ItineraryValidator` | Applies every rule to an offer. `violations(offer)` returns each violated `RuleName` once, in `RuleName` order, and `isValid(offer)` is true when there are none. It never changes the offer. |
+
+The layover of two consecutive segments is `departure of the second - arrival of the first`, in UTC instants.
+
+| Rule | Violated when | Boundary |
+|---|---|---|
+| `ARRIVAL_NOT_AFTER_DEPARTURE` | A segment arrives before it departs, or at the same instant. | Arrival one minute after departure is valid. |
+| `SAME_ORIGIN_AND_DESTINATION` | A segment's origin equals its destination. | |
+| `BROKEN_ROUTE` | A segment's destination differs from the next segment's origin. | Compared by IATA code, however long the layover. |
+| `OVERLAPPING_SEGMENTS` | The next segment departs before the previous one arrives (negative layover). | A layover of zero is not an overlap. |
+| `LAYOVER_TOO_SHORT` | The layover is zero or more and below `min`. | A layover equal to `min` is valid. |
+| `LAYOVER_TOO_LONG` | The layover is above `max`. | A layover equal to `max` is valid. |
+
+- Segment rules check every segment, including the only segment of a direct offer. Connection rules check every consecutive pair, so a direct offer never violates one.
+- The validator runs every rule. An offer that breaks several rules reports each of them.
+- The verdict depends only on the segments and the two thresholds, never on the price, provider, offer id or carrier.
+- `SearchFlights` validates each offer of the providers that answered, passes only the valid ones to `CheapestOffers.select`, then prices them as before. A rejected offer is therefore never a candidate, and cannot hide a valid offer with the same `ItineraryKey` from another provider, even when it is cheaper. A provider whose offers are all rejected keeps the outcome `SUCCESS`. Offers of failed or timed-out providers are not validated. If every offer is rejected the result has no itineraries and one outcome per provider.
+- With only valid offers the result is the same as before this spec, in the same order.
+
+#### Configuration
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `validation.min-layover` | `VALIDATION_MIN_LAYOVER` | `PT30M` | Shortest valid layover, an ISO-8601 duration. Zero is allowed and turns `LAYOVER_TOO_SHORT` off. |
+| `validation.max-layover` | `VALIDATION_MAX_LAYOVER` | `PT12H` | Longest valid layover, an ISO-8601 duration. Must be positive. |
+
+`ValidationProperties` binds the two values and `SearchConfiguration` builds the `LayoverPolicy`. Startup fails with a message that names the setting and the rejected value when `min-layover` is negative or not a duration, or when `max-layover` is zero, negative or not a duration. If `max-layover` is shorter than `min-layover`, the message names both settings and both values. `docker-compose.yml` does not set them, so the defaults apply.
+
+#### Log line
+
+One `DEBUG` line per search, from the logger `com.ota.domain.SearchFlights`, reports the offers received, the offers rejected, the rejections per rule and the duplicates dropped:
+
+```
+Search FlightSearch[origin=LIS, destination=FCO, date=2026-01-01]: received 12 offers, rejected 3 invalid {BROKEN_ROUTE=1, LAYOVER_TOO_SHORT=2}, dropped 4 duplicates
+```
+
+- An offer that breaks two rules counts once in the rejected total and once per rule, so the per-rule counts can add up to more than the total.
+- Only rules with a count above zero appear. With no rejections the line reads `rejected 0 invalid {}`.
+- The line holds no prices and no markup. Rejections are visible only here: the API and the page do not expose rule names or counts.
 
 ## 4. Provider integration and aggregation flow
 
@@ -133,7 +183,7 @@ All three filters are optional. An absent or blank filter adds no constraint, an
 
 #### Catalogue
 
-The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own itineraries, their number drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY`, generated from the seed, the date and that range with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume has no default: it must be set, from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. From 10 itineraries per day, every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and deliberately invalid itineraries (second segment departs before the first arrives, layover under 30 minutes, airport mismatch) for the validation work in spec 008. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so spec 007 can match them and keep the cheapest. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
+The catalogue is dated, not a daily schedule repeated every day. It covers a Catalogue Window of `MOCK_DAYS` consecutive days starting at `MOCK_START_DATE` (default 2026-01-01 for 7 days, so 2026-01-01 to 2026-01-07). Each day has its own itineraries, their number drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY`, generated from the seed, the date and that range with `java.util.SplittableRandom`, so the same seed, start date and number of days give the same catalogue and a given day does not depend on the rest of the window. Set the same window in all three mocks so they share one catalogue. The window is at most 31 days. The daily volume has no default: it must be set, from 1 to 1,000,000 itineraries per day (see "Configurable volume" below). The catalogue has 5 to 10 airports. From 10 itineraries per day, every day includes direct and connecting itineraries, itineraries offered by one, two or all three providers, and six deliberately invalid itineraries, one for each defect kind listed under "Invalid itineraries" below. The backend validation of spec 008 (section 3.2) removes them. Itineraries shared by several providers have identical segment data and differ only by price (factor 0.90 to 1.15 of a base price), so spec 007 can match them and keep the cheapest. The offer id is `<PROVIDER>-<itineraryId>` and is stable.
 
 #### Output formats
 
@@ -211,7 +261,7 @@ If a setting is missing or invalid, startup fails with a message naming the vari
 
 - Both are mandatory. There is a single generation path and no default: a mock started without both values fails at startup naming the missing variable(s). The spec 001 generator (200 to 999 flights per day) was removed, so its range no longer applies.
 - Each value is at most 1,000,000 per day. Each day draws its own count between the minimum and the maximum, from the seed and the date.
-- Split of one day's `n` itineraries: with 1 to 9, all are direct. From 10, exactly 3 are deliberately invalid, `max(2, n/5)` are connections, and the rest are direct.
+- Split of one day's `n` itineraries: with 1 to 9, all are direct. From 10, exactly 6 are deliberately invalid (one per defect kind), `max(2, n/5)` are connections, and the rest are direct.
 - The coverage guarantees (several providers per itinerary, every invalid kind present, direct and connecting both present) only hold from 10 itineraries per day. Below that, a day may lack some kinds.
 
 Each container generates its own catalogue in memory at startup, so three mocks started with the same seed, window and volume values hold identical catalogues. `docker-compose.yml` sets both values to 1 and `MOCK_DAYS=1` on all three mocks, which gives the single-itinerary catalogue of the demo: `LIS` to `FCO` on 2026-01-01 with seed 42. To run with more data, edit the values in `docker-compose.yml` (the same on all three mocks) and rebuild:
@@ -231,6 +281,34 @@ Memory and time. Measured in 2026 on an Apple M1 Pro (10 CPUs, 32 GiB, macOS, Op
 - Memory grows roughly linearly with days times itineraries. 31 days at 1,000,000 would need roughly 31 x 440 MiB. That is an extrapolation, not a measurement.
 - In a container the JVM defaults to about a quarter of the container memory. For large volumes set `JAVA_TOOL_OPTIONS=-Xmx...` and the container memory limit together, or use fewer days.
 - Responses to unfiltered or busy-route requests become very large. Reading them whole under one deadline in the backend is work for the large-dataset spec.
+
+#### Invalid itineraries
+
+Spec 008 extended the defect kinds from three to six, so that every validation rule of section 3.2 has an invalid itinerary to catch. Each invalid itinerary has two segments. Its first segment is a normal direct flight, and the second one is built as follows (times in minutes after the first arrival, `hub` is the first destination):
+
+| Defect kind | Second segment | Rule it breaks (default thresholds) |
+|---|---|---|
+| `SECOND_LEG_BEFORE_FIRST_ARRIVAL` | Departs 10 to 50 minutes before the first arrives. | `OVERLAPPING_SEGMENTS` |
+| `SHORT_LAYOVER` | Departs 5 to 29 minutes after the first arrives. | `LAYOVER_TOO_SHORT` |
+| `AIRPORT_MISMATCH` | Leaves from an airport other than `hub`, 60 to 180 minutes after the first arrives. | `BROKEN_ROUTE` |
+| `LONG_LAYOVER` (new) | Departs 13 to 24 hours after the first arrives. It may land on the next day, which does not move the itinerary from its catalogue day. | `LAYOVER_TOO_LONG` |
+| `ARRIVAL_BEFORE_DEPARTURE` (new) | Departs 60 to 180 minutes after the first arrives, and arrives 10 to 59 minutes before it departs. | `ARRIVAL_NOT_AFTER_DEPARTURE` |
+| `SAME_ORIGIN_AND_DESTINATION` (new) | Leaves from `hub` 60 to 180 minutes after the first arrives, and lands at `hub`. | `SAME_ORIGIN_AND_DESTINATION` |
+
+- From 10 itineraries a day each day has exactly one invalid itinerary of each kind. Below 10 a day has none (see "Configurable volume").
+- Valid connecting itineraries keep a layover from 45 minutes to 6 hours, so they pass the default 30 minute and 12 hour thresholds. The valid itineraries of a day break no rule.
+- Each invalid itinerary is offered by at least one provider. All three writers (JSON, XML, CSV) serialise the new shapes.
+- Days of 10 or more itineraries have a different catalogue from spec 007, because six invalid itineraries are reserved instead of three. The compose stack (one itinerary a day) is not affected.
+
+Manual demo. The compose stack has too few itineraries to contain a defect, so start the mocks with at least 10 per day. In `docker-compose.yml` set `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to 10 or more, the same on all three mocks, then rebuild:
+
+```sh
+docker compose up --build -d --wait
+curl 'http://localhost:8081/itineraries?date=2026-01-01'          # Alpha still lists its invalid itineraries
+curl 'http://localhost:8080/api/itineraries?origin=<ORIGIN>&destination=<DESTINATION>&date=2026-01-01'
+```
+
+Take `<ORIGIN>` and `<DESTINATION>` from a connecting itinerary of the Alpha response whose segments break a rule, for example a second leg that departs before the first arrives. The mock still returns it, but the backend response has no offer with that `itineraryId`. To see why, run the backend with the `com.ota.domain.SearchFlights` logger at `DEBUG` and read the log line of section 3.2. The mocks are not validated and keep serving invalid itineraries, which is what makes the demo possible.
 
 #### Not yet available
 
@@ -275,7 +353,7 @@ flowchart LR
 | `FlightSearch` | `origin`, `destination` (three letters, upper-cased) and `date` (`LocalDate`). |
 | `FlightProvider` | The port: `ProviderId id()` and `List<ProviderOffer> search(FlightSearch)`. It returns an empty list only when the provider answered and nothing matched. |
 
-The model is minimal on purpose. Itinerary identity, cheapest selection and markup were added by spec 007 (section 3.1) and validation rules arrive in spec 008. The domain imports no JSON, XML or HTTP types, which `ArchitectureTest` now enforces: `com.ota.domain` must not depend on `tools.jackson`, `com.fasterxml`, `javax.xml`, `jakarta.xml` or `org.springframework.web`, and those types may only be used from `com.ota.infrastructure`.
+The model is minimal on purpose. Itinerary identity, cheapest selection and markup were added by spec 007 (section 3.1) and validation rules were added by spec 008 (section 3.2). The domain imports no JSON, XML or HTTP types, which `ArchitectureTest` now enforces: `com.ota.domain` must not depend on `tools.jackson`, `com.fasterxml`, `javax.xml`, `jakarta.xml` or `org.springframework.web`, and those types may only be used from `com.ota.infrastructure`.
 
 #### Adapter and parser structure (`com.ota.infrastructure.provider`)
 
@@ -361,7 +439,7 @@ sequenceDiagram
   S-->>C: AggregatedResult(ALPHA offers, [ALPHA SUCCESS, BETA FAILED, GAMMA TIMED_OUT])
 ```
 
-The diagram shows the provider calls only. After the calls, spec 007 selects the cheapest offer per itinerary and applies the markup before returning.
+The diagram shows the provider calls only. After the calls, spec 008 drops the invalid offers (section 3.2), then spec 007 selects the cheapest offer per itinerary and applies the markup before returning.
 
 #### Behaviour
 
@@ -400,7 +478,7 @@ A missing, zero or negative timeout stops startup with a message that names the 
 #### Not yet available
 
 - Retries, a circuit breaker, separate or per-provider timeout settings and the partial-result API response: spec 010. (HTTP connect and read timeouts already exist, set from `search.provider-timeout`.)
-- Validation of itineraries: spec 008.
+- Validation of itineraries is delivered by spec 008 (section 3.2).
 
 ### 4.4 Search API
 
@@ -516,7 +594,7 @@ An invalid request, `origin=zz&destination=LIS&date=2026-02-30`, answers 400 wit
 #### Not yet available
 
 - Price and carrier filters, sorting and pagination: specs 013 and 014.
-- Itinerary validation: spec 008. The deliberately invalid mock itineraries are still returned.
+- Rejections through the API: since spec 008 invalid itineraries are removed before the response (section 3.2), but the API does not report rule names or counts. They are only in the debug log.
 - Retries, a circuit breaker and the 503 policy for total provider failure: spec 010.
 
 ### 4.5 Frontend
@@ -584,9 +662,9 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01; compose sets 1 day), with a number of itineraries per day drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY` (compose sets 1 to 1). It is not a daily schedule repeated every day. The spec 001 range of 200 to 999 flights per day is superseded. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M itineraries per day are possible with more heap (A-29); the backend side belongs to the large-dataset spec. | 001, 005 |
 | A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 019 volumes this means very large responses. Streaming and large profiles are owned by spec 019. | 001 |
 | A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Itinerary identity (spec 007) compares UTC instants. | 001 |
-| A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 007 and 008 realistic input to deduplicate, price and validate. | Real providers will not always agree so exactly on segment data. The exact key of spec 007 (A-39) would then fail to merge them and may need to be more tolerant. Until spec 008 the invalid itineraries are returned by the API. | 001 |
+| A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 007 and 008 realistic input to deduplicate, price and validate. | Real providers will not always agree so exactly on segment data. The exact key of spec 007 (A-39) would then fail to merge them and may need to be more tolerant. Since spec 008 the invalid itineraries are removed by the backend validation and no longer returned by the API (section 3.2, A-L1 to A-L14). | 001 |
 | A-10 | The mock runtime is Spring Boot, in a separate `mock/` module that does not depend on `backend/` ([ADR 0002](docs/adr/0002-mock-provider-runtime.md)). | Reuses the backend toolchain, build and boundary tests. | Three Spring Boot containers use more memory and start more slowly than a Node or plain JDK server. The `pom.xml` parent is duplicated, so version bumps are made twice. | 001 |
-| A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 007 and 008. | The model had no itinerary identity key and no base and final price. Spec 007 added them (`ItineraryKey`, `Markup`, `PricedItinerary`, A-38 to A-45). Spec 008 extends it with validation. | 002, 007 |
+| A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 007 and 008. | The model had no itinerary identity key and no base and final price. Spec 007 added them (`ItineraryKey`, `Markup`, `PricedItinerary`, A-38 to A-45). Spec 008 added validation (`RuleName`, `ValidationRule`, `ValidationRules`, `LayoverPolicy`, `ItineraryValidator`, A-L1 to A-L14) without changing the model records. | 002, 007 |
 | A-12 | `Money` is a `BigDecimal` of scale 2, and an amount with more than two decimals is rejected, never rounded. The currency is three upper-case letters and is not checked against a list. | Prevents silent loss of precision from a provider. | A provider that sends three decimals fails its whole payload (see A-14). A non-existent currency code is accepted. | 002 |
 | A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over an `@HttpExchange` interface on `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md)). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | The proxy is generated at runtime, so annotation mistakes show up at startup or call time. Per-provider transport differences need a change to the shared class. | 002 |
 | A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
@@ -622,6 +700,20 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-43 | Final prices are rounded `HALF_UP` to two decimals, once, on the cheapest base price. Cheapest selection compares base prices, and the markup is applied after it. | Rounding once on the winner avoids accumulated error. A uniform percentage never changes which offer is cheapest, except that two different base prices could round to the same final price. | Two itineraries priced at different base amounts can show the same final price. The final price is not guaranteed to be an exact percentage of the base price (224.67 gives 235.90, not 235.9035). | 007 |
 | A-44 | The API shows only the final price in `price`. The base price and the markup percent are kept in the domain (`PricedItinerary`) and are not returned. | The OTA margin is not for clients, and no requirement uses it. A later spec can persist the provenance. | A client cannot tell the markup from the price, and `price` changed meaning from the provider price to the final price in spec 007. Clients written against spec 004 see higher amounts and one offer per itinerary. | 007 |
 | A-45 | The `itineraryId` is a readable text key (`VY\|VY1000\|LIS\|FCO\|2026-01-01T13:50:00Z`, segments joined with `>`), not a hash. The characters `%`, `\|` and `>` in fields are percent-encoded. | A readable key is easy to debug and cannot collide. | The id is long for connecting itineraries, and its format is part of the API contract. A shorter or opaque id would be a contract change. | 007 |
+| A-L1 | A layover is measured only between two consecutive segments of one offer: departure of the second minus arrival of the first, both UTC instants (A-08). | One simple definition that needs no time zone or daylight saving handling. | Local airport times and time zone changes are not considered. | 008 |
+| A-L2 | A negative layover (the second segment departs before the first arrives) is reported as `OVERLAPPING_SEGMENTS`, separate from a short layover. | The cause stays visible in the log counts. | There are two rule names for "too little time", and a reader must know that zero or positive and below the minimum is `LAYOVER_TOO_SHORT`. | 008 |
+| A-L3 | The minimum layover is 30 minutes. A layover from zero up to, not including, 30 minutes is `LAYOVER_TOO_SHORT`, and exactly 30 minutes is valid. It is one global default for every airport, airline and connection type, and a business judgement, not a published minimum connection time. | It sits below the 45 minutes of valid mock connections and above the 29 minutes of the mock short-layover defect. | A tight but real connection under 30 minutes is rejected, and a connection that is too tight at a large airport but over 30 minutes is accepted. Configurable with `validation.min-layover`. | 008 |
+| A-L4 | The maximum layover is 12 hours. A layover above 12 hours is `LAYOVER_TOO_LONG`, and exactly 12 hours is valid. A longer wait is treated as an overnight stop that this OTA does not sell as one itinerary. | It sits above the 6 hours of valid mock connections. | A legitimate long connection is hidden from users. Configurable with `validation.max-layover`. | 008 |
+| A-L5 | The two thresholds are global. There are no per-airport, per-airline, domestic or international values, no change of terminal and no baggage check. | Airline and airport connection data is outside the project, and the assignment asks for one rule. | Connections are judged by one yardstick. Airline-specific times would need a data source and a new spec. | 008 |
+| A-L6 | A connection is valid only at the same IATA airport. A change between two airports of one city is `BROKEN_ROUTE`, however long the layover. | Changing airport needs ground transport, which this OTA does not sell. | Valid itineraries that change between airports of one city are not offered. | 008 |
+| A-L7 | Every consecutive pair of an offer is checked against the same thresholds. There is no limit on the number of segments and no total journey time rule. | A per-pair rule is simple and follows from A-L1. | An itinerary with many segments or a very long total journey is valid if every pair is valid. | 008 |
+| A-L8 | The offer is the unit of rejection. One violated rule rejects the whole offer. The system does not repair, shorten or reorder segments, and it does not reject a provider's payload. | Repairing data would invent itineraries, and rejecting a payload would hide valid offers (A-14 applies only to unparsable payloads). | A provider that sends many invalid offers loses only those offers, and its outcome stays `SUCCESS`. | 008 |
+| A-L9 | Provider data is trusted otherwise. Segment times are used as sent, and the system does not check them against a schedule or check that a flight number exists. | No schedule data is available, and the assignment does not ask for it. | A wrong but internally consistent offer is accepted. | 008 |
+| A-L10 | Validation runs on each offer before the cheapest selection, not after it. | An invalid offer then never wins, so a valid offer with the same itinerary key from another provider can still be returned even if it costs more. Validating after the selection would drop the itinerary altogether when the invalid offer was the cheapest. | Every offer is validated, including offers that would later lose to a cheaper one. The cost is linear in the number of offers and each check is a few comparisons. | 008 |
+| A-L11 | Rejected offers are reported only in one debug log line with counts per rule. The API, the page and the database do not show them. | Requirement scope: no contract change, and persistence of rejections belongs to spec 012. | A user or client cannot tell a rejected itinerary from one that does not exist. Diagnosis needs the debug log, and with the log level above `DEBUG` there is no trace at all. | 008 |
+| A-L12 | The thresholds are read at startup. Changing them needs a restart, and `docker-compose.yml` does not set them. | It follows the other settings (A-42) and keeps the compose file unchanged. | No per-request or runtime change of the rule. | 008 |
+| A-L13 | The mock reserves six invalid itineraries per day (one per defect kind) from 10 itineraries a day, up from three. Days below 10 have none. The mocks themselves are not validated and still serve invalid itineraries. | Every rule needs an invalid itinerary to catch end to end, and the mocks play the role of unreliable providers. | The catalogue of days with 10 or more itineraries differs from spec 007 for the same seed. Valid connections stay in 45 minutes to 6 hours, so the defaults keep separating valid from invalid. A threshold change in the backend that overlaps this range makes valid mock itineraries invalid. | 008 |
+| A-L14 | The mock test side restates the six rules and default thresholds on its own and does not import the backend. | The mock module must stay independent of `backend/` (A-10). | The rules exist twice, and a change to one side must be repeated on the other. The mock tests and the backend tests would diverge silently if only one were updated. | 008 |
 
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 

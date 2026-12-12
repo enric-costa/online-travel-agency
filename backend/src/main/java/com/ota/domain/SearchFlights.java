@@ -2,8 +2,10 @@ package com.ota.domain;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -30,8 +32,10 @@ public final class SearchFlights {
     private final ExecutorService executor;
     private final Duration providerTimeout;
     private final Markup markup;
+    private final ItineraryValidator validator;
 
-    public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout, Markup markup) {
+    public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout,
+                         Markup markup, ItineraryValidator validator) {
         if (providers == null || providers.isEmpty() || providers.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("providers must not be empty or contain null");
         }
@@ -50,10 +54,14 @@ public final class SearchFlights {
         if (markup == null) {
             throw new IllegalArgumentException("markup must not be null");
         }
+        if (validator == null) {
+            throw new IllegalArgumentException("validator must not be null");
+        }
         this.providers = List.copyOf(providers);
         this.executor = executor;
         this.providerTimeout = providerTimeout;
         this.markup = markup;
+        this.validator = validator;
     }
 
     /**
@@ -95,11 +103,23 @@ public final class SearchFlights {
                 outcomes.add(failed(id, sinceNanos(start), e));
             }
         }
-        List<PricedItinerary> itineraries = CheapestOffers.select(offers).stream()
+        List<ProviderOffer> valid = new ArrayList<>();
+        Map<RuleName, Long> rejectedPerRule = new EnumMap<>(RuleName.class);
+        long rejected = 0;
+        for (ProviderOffer offer : offers) {
+            List<RuleName> violations = validator.violations(offer);
+            if (violations.isEmpty()) {
+                valid.add(offer);
+            } else {
+                rejected++;
+                violations.forEach(rule -> rejectedPerRule.merge(rule, 1L, Long::sum));
+            }
+        }
+        List<PricedItinerary> itineraries = CheapestOffers.select(valid).stream()
                 .map(offer -> PricedItinerary.of(offer, markup))
                 .toList();
-        LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, dropped %d duplicates"
-                .formatted(search, offers.size(), offers.size() - itineraries.size()));
+        LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, rejected %d invalid %s, dropped %d duplicates"
+                .formatted(search, offers.size(), rejected, rejectedPerRule, valid.size() - itineraries.size()));
         return new AggregatedResult(itineraries, outcomes);
     }
 

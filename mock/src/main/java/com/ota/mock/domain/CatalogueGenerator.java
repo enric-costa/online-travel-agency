@@ -49,7 +49,8 @@ public final class CatalogueGenerator {
     private static final DateTimeFormatter DAY_ID = DateTimeFormatter.BASIC_ISO_DATE;
 
     private static final List<Defect> DEFECTS = List.of(
-            Defect.SECOND_LEG_BEFORE_FIRST_ARRIVAL, Defect.SHORT_LAYOVER, Defect.AIRPORT_MISMATCH);
+            Defect.SECOND_LEG_BEFORE_FIRST_ARRIVAL, Defect.SHORT_LAYOVER, Defect.AIRPORT_MISMATCH,
+            Defect.LONG_LAYOVER, Defect.ARRIVAL_BEFORE_DEPARTURE, Defect.SAME_ORIGIN_AND_DESTINATION);
 
     private record Carrier(String code, String name) {}
 
@@ -127,9 +128,11 @@ public final class CatalogueGenerator {
                 ? List.of()
                 : invalidItineraries(flights, airports, carriers);
 
+        // The forced offerings span all valid itineraries, so a day at the minimum coverage count
+        // (two direct, two connecting) still has itineraries offered by one, two and all providers.
+        List<Draft> valid = Stream.concat(directs.stream(), connections.stream()).toList();
         return Stream.of(
-                        assignProviders(directs, true),
-                        assignProviders(connections, true),
+                        assignProviders(valid, true),
                         assignProviders(invalid, false))
                 .flatMap(List::stream)
                 .toList();
@@ -187,11 +190,21 @@ public final class CatalogueGenerator {
                 secondDeparture = arrival + 60 + random.nextInt(121);
                 secondOrigin = anyAirportExcept(airports, hub);
             }
+            // 13 to 24 hours: above the 12 hour limit. May land on the next day, which does not
+            // move the itinerary, because its date is the first segment's departure date.
+            case LONG_LAYOVER -> secondDeparture = arrival + 13 * 60 + random.nextInt(11 * 60 + 1);
+            case ARRIVAL_BEFORE_DEPARTURE, SAME_ORIGIN_AND_DESTINATION ->
+                    secondDeparture = arrival + 60 + random.nextInt(121); // a valid layover of 60 to 180 minutes
             default -> throw new IllegalArgumentException("Not a defect: " + defect);
         }
-        String secondDestination = anyAirportExcept(airports, secondOrigin);
+        // SAME_ORIGIN_AND_DESTINATION lands where it starts (the hub); the others land elsewhere.
+        String secondDestination = defect == Defect.SAME_ORIGIN_AND_DESTINATION
+                ? secondOrigin
+                : anyAirportExcept(airports, secondOrigin);
         Carrier carrier = carriers.get(random.nextInt(carriers.size()));
-        int duration = 60 + 5 * random.nextInt(73);
+        int duration = defect == Defect.ARRIVAL_BEFORE_DEPARTURE
+                ? -(10 + random.nextInt(50))                 // arrives 10 to 59 minutes before it departs
+                : 60 + 5 * random.nextInt(73);
         Segment second = segment(carrier, secondOrigin, secondDestination, secondDeparture, duration);
 
         int baseCents = (first.baseCents() + 3000 + random.nextInt(17001)) * 90 / 100;

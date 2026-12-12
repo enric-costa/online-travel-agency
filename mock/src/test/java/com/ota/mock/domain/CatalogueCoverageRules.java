@@ -7,11 +7,12 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The spec 001 coverage rules for one Catalogue Day, shared by the coverage tests. */
+/** The spec 001 and 008 coverage rules (six defect kinds) for one Catalogue Day, shared by the coverage tests. */
 final class CatalogueCoverageRules {
 
     private static final int PROVIDER_COUNT = ProviderId.values().length;
     private static final Duration SHORT_LAYOVER_LIMIT = Duration.ofMinutes(30);
+    private static final Duration LONG_LAYOVER_LIMIT = Duration.ofHours(12);
 
     private CatalogueCoverageRules() {
     }
@@ -39,6 +40,14 @@ final class CatalogueCoverageRules {
         assertExists(where, itineraries, "an invalid itinerary with mismatched connection airports",
                 it -> it.defect() == Defect.AIRPORT_MISMATCH
                         && !it.segments().get(0).destination().equals(it.segments().get(1).origin()));
+        assertExists(where, itineraries, "an invalid itinerary with a layover longer than 12 hours",
+                it -> it.defect() == Defect.LONG_LAYOVER && layover(it).compareTo(LONG_LAYOVER_LIMIT) > 0);
+        assertExists(where, itineraries, "an invalid itinerary with a segment arriving before it departs",
+                it -> it.defect() == Defect.ARRIVAL_BEFORE_DEPARTURE
+                        && it.segments().stream().anyMatch(s -> s.arrival().isBefore(s.departure())));
+        assertExists(where, itineraries, "an invalid itinerary with a segment whose origin equals its destination",
+                it -> it.defect() == Defect.SAME_ORIGIN_AND_DESTINATION
+                        && it.segments().stream().anyMatch(s -> s.origin().equals(s.destination())));
     }
 
     /** Requirements 3.5, 3.6 of spec 001: shared itineraries differ in price; one is offered by all at distinct prices. */

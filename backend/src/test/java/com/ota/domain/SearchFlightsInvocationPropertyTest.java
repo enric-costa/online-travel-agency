@@ -1,7 +1,5 @@
 package com.ota.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,6 +10,8 @@ import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.LongStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -40,7 +40,8 @@ class SearchFlightsInvocationPropertyTest {
         FlightSearch search = randomSearch(random);
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            new SearchFlights(List.copyOf(providers), executor, TIMEOUT, new Markup(new BigDecimal("5"))).search(search);
+            new SearchFlights(List.copyOf(providers), executor, TIMEOUT, new Markup(new BigDecimal("5")),
+                    TestValidators.acceptAll()).search(search);
         }
 
         for (FakeFlightProvider provider : providers) {
