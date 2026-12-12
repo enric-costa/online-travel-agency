@@ -13,6 +13,18 @@ export function flightNumbers(segments: Segment[]): string {
   return segments.map((segment) => segment.flightNumber).join(', ')
 }
 
+/**
+ * Route as airport codes. Joined segments give 'A → B → C'; if any segment does not start where
+ * the previous one ended, each segment is shown as its own pair: 'A → B, C → D'.
+ * Expects at least one segment.
+ */
+export function routeText(segments: Segment[]): string {
+  const joined = segments.every((s, i) => i === 0 || s.origin === segments[i - 1].destination)
+  return joined
+    ? [segments[0].origin, ...segments.map((s) => s.destination)].join(' → ')
+    : segments.map((s) => `${s.origin} → ${s.destination}`).join(', ')
+}
+
 const pad = (value: number): string => String(value).padStart(2, '0')
 
 /** 'YYYY-MM-DD HH:mm' from the UTC fields. An unparsable instant is returned unchanged. */

@@ -687,6 +687,13 @@ The page calls `fetch` with the relative URL `/api/itineraries?origin=...&destin
 
 Each response carries a status per provider. If any provider is not `SUCCESS`, the page shows a warning that names it and its status, for example `Some providers did not answer: ALPHA (timed out), BETA (failed).` The table is still shown when offers exist. When there are no offers and a provider failed, only the warning is shown, not `No results`.
 
+#### Route column
+
+Delivered by spec 011. The results table has a Route column as its first column, before provider. It is added to the existing columns and replaces none. The text is built from the offer's segments by a pure function, `routeText` in `format.ts`, and is frontend only, with no API change. The search parameters stay `origin`, `destination` and `date`, all mandatory.
+
+- When the segments join (each segment's origin equals the previous segment's destination), the text is the first origin followed by every destination, joined by ` → `. A direct flight reads `BCN → MAD`. One connection reads `BCN → MAD → LHR`.
+- When any consecutive pair does not join, the text shows one `origin → destination` pair per segment, in order, separated by `, `, for example `BCN → MAD, LHR → JFK`. The gap is shown, not hidden. This is a defensive display rule, because the itinerary validation rules (spec 008) filter such itineraries out.
+
 #### Same-origin proxy
 
 The browser only talks to the frontend container on port 3000. Its nginx serves the built page and proxies `/api/` to `backend:8080` (see section 1.1), so the browser uses one origin and the backend needs no CORS setup.

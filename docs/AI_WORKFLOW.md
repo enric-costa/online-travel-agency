@@ -442,3 +442,34 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - Skip path: run with `-Dmock.jar=/nonexistent.jar`, the scenarios are skipped with the reason "Mock jar not found. Build it with 'mvn -f mock/pom.xml package -DskipTests' or set -Dmock.jar=<path>."
 - Property tests 1 and 2: 150 cases each.
 - Not verified here: the scenarios use fixed latencies and only 0 and 100 percent failure rates, so intermittent failures are not covered.
+
+## Entry 011: route_column
+
+### Spec
+`.kiro/specs/011_route_column/`. The results table gets a first "Route" column built by a pure `routeText` function in the frontend `format.ts`. Joined segments render as `A → B → C` and non-joined segments as `A → B, C → D`. The change is frontend only, with no backend change and no new dependency. `SOLUTION.md` and `ROADMAP.md` were updated.
+
+### Prompts used
+- First spec creation: a prompt asking for a route column spec. That version was dropped (see below).
+- Restart: a prompt to revert the first version and create the spec again as frontend only. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 011. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 3.2 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting. The frontend property tests use a small seeded generator and not a new library.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `011`, no commits unless asked. No commit was made during the run.
+- `.kiro/steering/architecture.md`: not a driver here, since the change does not touch the backend domain or its boundaries.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- The first version of the spec made origin and destination optional in the search, which widened the scope to the backend and the API. That was not asked for. The author noticed it in review and dropped the spec.
+- The code from that first version was reverted file by file and not with a blanket reset, so that unrelated edits in the working tree were kept.
+- The spec was restarted as frontend only, and `ROADMAP.md` was updated to match.
+
+### How the output was verified
+- Frontend tests: 63 passing, including the route text property tests (at least 100 seeded cases each), the `ResultsTable` header and cell tests, and the adapted `SearchPage` tests.
+- Production build of the frontend: passed.
+- Final checkpoint (task 4), actually run: frontend `npm test` (63 passing) and `npm run build` (passed); backend `mvn test` ran 6577 tests with 1 failure and 3 skipped; `docker compose up --build -d --wait` brought all five containers up healthy, and the served bundle (`/assets/index-D7vvsDB6.js` on port 3000) contains the "Route" header text; the stack was then brought down with `docker compose down`.
+- The one backend failure is `LiveSearchFlightsTest` (expected one offer, got none). It is unrelated to this frontend-only spec: the test searches the fixed date 2026-01-01 while the compose mocks serve a one-day catalogue starting 2026-12-12 (`MOCK_START_DATE`), so the date is stale.
+- Not verified: the page in a real browser, and the rendered Route cells against live compose data (only the bundle text was checked).

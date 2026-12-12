@@ -83,7 +83,7 @@ describe('SearchPage success paths', () => {
     expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled()
   })
 
-  it('shows rows in API order with all six columns and the offer count', async () => {
+  it('shows rows in API order with all seven columns and the offer count', async () => {
     stubFetch(
       searchResponse([
         offer({ provider: 'GAMMA', offerId: 'g-1', price: { amount: 120.5, currency: 'EUR' } }),
@@ -99,11 +99,12 @@ describe('SearchPage success paths', () => {
     await screen.findByRole('table')
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Airline', 'Flight numbers', 'Departure (UTC)', 'Arrival (UTC)', 'Price', 'Provider'])
+    ).toEqual(['Route', 'Airline', 'Flight numbers', 'Departure (UTC)', 'Arrival (UTC)', 'Price', 'Provider'])
     expect(screen.getByText('3 offers')).toBeInTheDocument()
-    expect(bodyRows().map((row) => row[5])).toEqual(['GAMMA', 'ALPHA', 'BETA'])
-    expect(bodyRows().map((row) => row[4])).toEqual(['120.50 EUR', '86.94 EUR', '100.00 EUR'])
+    expect(bodyRows().map((row) => row[6])).toEqual(['GAMMA', 'ALPHA', 'BETA'])
+    expect(bodyRows().map((row) => row[5])).toEqual(['120.50 EUR', '86.94 EUR', '100.00 EUR'])
     expect(bodyRows()[1]).toEqual([
+      'LIS → FCO',
       'Vueling',
       'VY1234',
       '2026-01-01 05:05',
@@ -118,9 +119,9 @@ describe('SearchPage success paths', () => {
       searchResponse([
         offer({
           segments: [
-            segment({ carrierName: 'Vueling', flightNumber: 'VY100', departure: '2026-01-01T05:05:00Z', arrival: '2026-01-01T07:00:00Z' }),
-            segment({ carrierName: 'Iberia', flightNumber: 'IB200', departure: '2026-01-01T08:00:00Z', arrival: '2026-01-01T10:00:00Z' }),
-            segment({ carrierName: 'Ryanair', flightNumber: 'FR300', departure: '2026-01-01T11:00:00Z', arrival: '2026-01-01T23:59:00Z' }),
+            segment({ origin: 'LIS', destination: 'AMS', carrierName: 'Vueling', flightNumber: 'VY100', departure: '2026-01-01T05:05:00Z', arrival: '2026-01-01T07:00:00Z' }),
+            segment({ origin: 'AMS', destination: 'MAD', carrierName: 'Iberia', flightNumber: 'IB200', departure: '2026-01-01T08:00:00Z', arrival: '2026-01-01T10:00:00Z' }),
+            segment({ origin: 'MAD', destination: 'FCO', carrierName: 'Ryanair', flightNumber: 'FR300', departure: '2026-01-01T11:00:00Z', arrival: '2026-01-01T23:59:00Z' }),
           ],
         }),
       ]),
@@ -133,6 +134,7 @@ describe('SearchPage success paths', () => {
     await screen.findByRole('table')
     expect(bodyRows()).toEqual([
       [
+        'LIS → AMS → MAD → FCO',
         'Vueling / Iberia / Ryanair',
         'VY100, IB200, FR300',
         '2026-01-01 05:05',
@@ -171,9 +173,9 @@ describe('SearchPage success paths', () => {
 
     await screen.findByRole('table')
     const rows = bodyRows()
-    expect(rows[0][0]).toBe('Vueling')
-    expect(rows[0][1]).toBe('VY1, VY2')
-    expect(rows[1][0]).toBe('Vueling / Iberia / Vueling')
+    expect(rows[0][1]).toBe('Vueling')
+    expect(rows[0][2]).toBe('VY1, VY2')
+    expect(rows[1][1]).toBe('Vueling / Iberia / Vueling')
   })
 
   it('shows times in UTC and prices with two decimals', async () => {
@@ -192,9 +194,9 @@ describe('SearchPage success paths', () => {
 
     await screen.findByRole('table')
     const [row] = bodyRows()
-    expect(row[2]).toBe('2026-01-01 23:59')
-    expect(row[3]).toBe('2026-01-02 00:05')
-    expect(row[4]).toBe('0.50 USD')
+    expect(row[3]).toBe('2026-01-01 23:59')
+    expect(row[4]).toBe('2026-01-02 00:05')
+    expect(row[5]).toBe('0.50 USD')
   })
 
   it('shows each row with the price returned by the API, unchanged', async () => {
@@ -210,7 +212,7 @@ describe('SearchPage success paths', () => {
     await user.click(screen.getByRole('button', { name: 'Search' }))
 
     await screen.findByRole('table')
-    expect(bodyRows().map((row) => row[4])).toEqual(['95.50 EUR', '103.00 EUR'])
+    expect(bodyRows().map((row) => row[5])).toEqual(['95.50 EUR', '103.00 EUR'])
   })
 
   it('sends exactly one request with encoded values and unchanged case', async () => {
@@ -527,12 +529,12 @@ describe('SearchPage stale responses and unmount', () => {
 
     resolve(1, searchResponse([offer({ provider: 'BETA', offerId: 'second' })]))
     await screen.findByRole('table')
-    expect(bodyRows().map((row) => row[5])).toEqual(['BETA'])
+    expect(bodyRows().map((row) => row[6])).toEqual(['BETA'])
 
     resolve(0, searchResponse([offer({ provider: 'GAMMA', offerId: 'first' })]))
     await new Promise((r) => setTimeout(r, 20))
 
-    expect(bodyRows().map((row) => row[5])).toEqual(['BETA'])
+    expect(bodyRows().map((row) => row[6])).toEqual(['BETA'])
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

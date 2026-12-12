@@ -1,0 +1,155 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add `routeText` to `format.ts`": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098532
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108101229
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108114928
+      }
+    ],
+    "1.2 Write tests for the route text": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098559
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108118096
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108140660
+      }
+    ],
+    "1.3 Add the Route column to `ResultsTable`": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098580
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108119426
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108140314
+      }
+    ],
+    "1.4 Write the table tests and adapt the page tests": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098602
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108145342
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108170321
+      }
+    ],
+    "2. Checkpoint: frontend": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098635
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108172779
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108183683
+      }
+    ],
+    "3.1 Update `SOLUTION.md`": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098655
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108186719
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108208069
+      }
+    ],
+    "3.2 Add the AI_WORKFLOW entry": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098672
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108188934
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108207588
+      }
+    ],
+    "4. Final checkpoint": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108098691
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108211494
+      },
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108378879
+      }
+    ],
+    "1. Add the route text and the Route column": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108170342
+      }
+    ],
+    "3. Document the change": [
+      {
+        "executionId": "8b023fa1-28d1-4975-a1a2-d20e651c62e4",
+        "chatSessionId": "sess_a1b193e0-05fe-4162-9ac1-9a58c563ddda",
+        "timestamp": 1797108208101
+      }
+    ]
+  }
+}

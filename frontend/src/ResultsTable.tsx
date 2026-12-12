@@ -1,5 +1,5 @@
 import type { Offer } from './api/searchTypes'
-import { airlineNames, flightNumbers, formatPrice, formatUtc } from './format'
+import { airlineNames, flightNumbers, formatPrice, formatUtc, routeText } from './format'
 
 type ResultsTableProps = {
   offers: Offer[]
@@ -11,6 +11,7 @@ export function ResultsTable({ offers }: ResultsTableProps) {
     <table>
       <thead>
         <tr>
+          <th scope="col">Route</th>
           <th scope="col">Airline</th>
           <th scope="col">Flight numbers</th>
           <th scope="col">Departure (UTC)</th>
@@ -22,6 +23,7 @@ export function ResultsTable({ offers }: ResultsTableProps) {
       <tbody>
         {offers.map((offer) => (
           <tr key={offer.itineraryId}>
+            <td>{routeText(offer.segments)}</td>
             <td>{airlineNames(offer.segments)}</td>
             <td>{flightNumbers(offer.segments)}</td>
             <td>{formatUtc(offer.segments[0].departure)}</td>
