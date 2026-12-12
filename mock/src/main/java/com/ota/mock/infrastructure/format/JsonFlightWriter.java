@@ -2,10 +2,10 @@ package com.ota.mock.infrastructure.format;
 
 import com.ota.mock.domain.ProviderOffer;
 import com.ota.mock.domain.Segment;
+import java.io.StringWriter;
 import java.util.List;
+import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Alpha format: a JSON array of itinerary objects, ISO-8601 UTC instants and the price as a JSON number.
@@ -22,31 +22,39 @@ public final class JsonFlightWriter implements FlightFormatWriter {
 
     @Override
     public String write(List<ProviderOffer> offers) {
-        ArrayNode root = mapper.createArrayNode();
-        offers.forEach(offer -> root.add(toNode(offer)));
-        return mapper.writeValueAsString(root);
+        // Streamed through a generator instead of a JsonNode tree: a tree of a million itineraries
+        // holds several times the size of the payload and exhausts the heap.
+        StringWriter out = new StringWriter();
+        try (JsonGenerator json = mapper.createGenerator(out)) {
+            json.writeStartArray();
+            offers.forEach(offer -> write(json, offer));
+            json.writeEndArray();
+        }
+        return out.toString();
     }
 
-    private ObjectNode toNode(ProviderOffer offer) {
-        ObjectNode node = mapper.createObjectNode();
-        node.put("id", offer.offerId());
-        ObjectNode price = node.putObject("price");
-        price.put("amount", offer.price().amount());
-        price.put("currency", offer.price().currency());
-        ArrayNode legs = node.putArray("legs");
-        offer.segments().forEach(segment -> legs.add(toNode(segment)));
-        return node;
+    private static void write(JsonGenerator json, ProviderOffer offer) {
+        json.writeStartObject();
+        json.writeStringProperty("id", offer.offerId());
+        json.writeObjectPropertyStart("price");
+        json.writeNumberProperty("amount", offer.price().amount());
+        json.writeStringProperty("currency", offer.price().currency());
+        json.writeEndObject();
+        json.writeArrayPropertyStart("legs");
+        offer.segments().forEach(segment -> write(json, segment));
+        json.writeEndArray();
+        json.writeEndObject();
     }
 
-    private ObjectNode toNode(Segment segment) {
-        ObjectNode leg = mapper.createObjectNode();
-        leg.put("carrier", segment.carrierCode());
-        leg.put("carrierName", segment.carrierName());
-        leg.put("flightNo", segment.flightNumber());
-        leg.put("from", segment.origin());
-        leg.put("to", segment.destination());
-        leg.put("departs", segment.departure().toString());
-        leg.put("arrives", segment.arrival().toString());
-        return leg;
+    private static void write(JsonGenerator json, Segment segment) {
+        json.writeStartObject();
+        json.writeStringProperty("carrier", segment.carrierCode());
+        json.writeStringProperty("carrierName", segment.carrierName());
+        json.writeStringProperty("flightNo", segment.flightNumber());
+        json.writeStringProperty("from", segment.origin());
+        json.writeStringProperty("to", segment.destination());
+        json.writeStringProperty("departs", segment.departure().toString());
+        json.writeStringProperty("arrives", segment.arrival().toString());
+        json.writeEndObject();
     }
 }
