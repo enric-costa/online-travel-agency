@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ota.mock.domain.FaultDecision;
 import com.ota.mock.domain.FlightSearch;
 import com.ota.mock.domain.ProviderId;
 import com.ota.mock.domain.SearchCriteria;
+import com.ota.mock.infrastructure.FaultInjector;
 import com.ota.mock.infrastructure.format.FlightFormatWriter;
 
 /**
@@ -28,8 +30,11 @@ public class SearchController {
     private final ProviderId providerId;
     private final FlightFormatWriter writer;
     private final FlightSearch flightSearch;
+    private final FaultInjector faultInjector;
 
-    public SearchController(ProviderId providerId, FlightFormatWriter writer, FlightSearch flightSearch) {
+    public SearchController(ProviderId providerId, FlightFormatWriter writer, FlightSearch flightSearch,
+            FaultInjector faultInjector) {
+        this.faultInjector = faultInjector;
         this.providerId = providerId;
         this.writer = writer;
         this.flightSearch = flightSearch;
@@ -52,6 +57,12 @@ public class SearchController {
         Optional<LocalDate> dateFilter = dateText.flatMap(SearchController::parseDate);
         if (dateText.isPresent() && dateFilter.isEmpty()) {
             return invalid("date");
+        }
+        FaultDecision decision = faultInjector.next();
+        if (decision.failure()) {
+            return ResponseEntity.status(500)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("simulated provider failure");
         }
         var offers = flightSearch.search(providerId,
                 new SearchCriteria(originFilter, destinationFilter, dateFilter));

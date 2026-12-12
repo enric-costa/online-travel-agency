@@ -1,0 +1,421 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `FaultDecision` and `FaultPolicy` in `com.ota.mock.domain`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319396
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036326782
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036352625
+      }
+    ],
+    "1.2 Write property test for the delay range": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319438
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036356966
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036457320
+      }
+    ],
+    "1.3 Write property test for decision determinism": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319476
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036359430
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036457937
+      }
+    ],
+    "1.4 Write property test for the failure share": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319497
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036361713
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036458750
+      }
+    ],
+    "2.1 Extend `MockProperties`, `application.yml` and `MockConfiguration`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319517
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036365395
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036459086
+      }
+    ],
+    "2.2 Write property test for settings acceptance": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319549
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036498691
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036542557
+      }
+    ],
+    "2.3 Write property test for whitespace tolerance": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319583
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036500480
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036543435
+      }
+    ],
+    "2.4 Write example tests for configuration": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319605
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036502882
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036543948
+      }
+    ],
+    "3.1 Create `Sleeper` and `FaultInjector` in `com.ota.mock.infrastructure`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319629
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036467580
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036494315
+      }
+    ],
+    "3.2 Write property test for concurrent numbering": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319651
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036505341
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036544716
+      }
+    ],
+    "3.3 Write timing tests with the real sleeper": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319672
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036507936
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036545182
+      }
+    ],
+    "4.1 Call the injector from `SearchController` after parameter validation": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319694
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036551031
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036585630
+      }
+    ],
+    "4.2 Write endpoint tests with a recording sleeper": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319726
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036589301
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036635696
+      }
+    ],
+    "4.3 Run the existing mock test suite unchanged": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319756
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036637851
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036672136
+      }
+    ],
+    "5. Checkpoint: mock module": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319779
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036676255
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036895915
+      }
+    ],
+    "6.1 Parameterise `docker-compose.yml` and add the preset files": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319802
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036592282
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036636513
+      }
+    ],
+    "6.2 Verify the presets with Compose": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319822
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036678322
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036896523
+      }
+    ],
+    "7.1 Update `SOLUTION.md`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319846
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036640757
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036670916
+      }
+    ],
+    "7.2 Update `README.md`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319872
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036642447
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036671736
+      }
+    ],
+    "7.3 Update `ROADMAP.md`": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319896
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036643809
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036670399
+      }
+    ],
+    "7.4 Add the `docs/AI_WORKFLOW.md` entry": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319929
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036900005
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036919753
+      }
+    ],
+    "8. Final checkpoint": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036319989
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036923099
+      },
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797037067271
+      }
+    ],
+    "1. Add the fault policy to the domain": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036458783
+      }
+    ],
+    "2. Add the fault settings to the configuration": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036543979
+      }
+    ],
+    "3. Add the fault injector": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036545204
+      }
+    ],
+    "4. Wire the faults into the search endpoint": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036672167
+      }
+    ],
+    "6. Add the compose presets": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036896548
+      }
+    ],
+    "7. Update the documentation": [
+      {
+        "executionId": "70e86f8e-e33a-4b0a-9828-a0f9ba484f75",
+        "chatSessionId": "sess_114fa149-8091-42fa-8cf5-940895c3f411",
+        "timestamp": 1797036919794
+      }
+    ]
+  }
+}

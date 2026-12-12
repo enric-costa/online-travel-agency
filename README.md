@@ -22,6 +22,22 @@ docker compose up --build
 
 The frontend container starts after the backend reports healthy.
 
+### Presets
+
+Two presets under `presets/` set the mock latency and failure behaviour. Pick one with `--env-file`:
+
+```sh
+docker compose --env-file presets/demo.env up --build
+docker compose --env-file presets/test.env up --build
+```
+
+- `presets/demo.env`: per-provider latency (Alpha 100-800 ms, Beta 300-2000 ms, Gamma 1000-5000 ms) and failure rates of 5%, 15% and 30%.
+- `presets/test.env`: no latency, with a 30% failure rate on every provider, so failures can be exercised without waiting. Each provider has a fixed fault seed, so the failure pattern is reproducible.
+
+Faults are off by default: without an `--env-file`, the mocks add no latency and inject no failures.
+
+Warning: under the demo preset, backend search can be slow or return partial results, because the backend does not yet tolerate slow or failing providers. Provider resilience arrives with spec 010.
+
 ## URLs
 
 | What | URL |

@@ -1,11 +1,14 @@
 package com.ota.mock.infrastructure.config;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,9 +16,11 @@ import org.springframework.context.annotation.Configuration;
 import com.ota.mock.domain.CatalogueGenerator;
 import com.ota.mock.domain.CatalogueWindow;
 import com.ota.mock.domain.DailyVolume;
+import com.ota.mock.domain.FaultPolicy;
 import com.ota.mock.domain.FlightCatalogue;
 import com.ota.mock.domain.FlightSearch;
 import com.ota.mock.domain.ProviderId;
+import com.ota.mock.infrastructure.FaultInjector;
 import com.ota.mock.infrastructure.format.CsvFlightWriter;
 import com.ota.mock.infrastructure.format.FlightFormatWriter;
 import com.ota.mock.infrastructure.format.JsonFlightWriter;
@@ -34,6 +39,11 @@ public class MockConfiguration {
     static final int DEFAULT_DAYS = 7;
     private static final String MIN_VAR = "MOCK_MIN_ITINERARIES_PER_DAY";
     private static final String MAX_VAR = "MOCK_MAX_ITINERARIES_PER_DAY";
+    private static final String MIN_LATENCY_VAR = "MOCK_MIN_LATENCY_MS";
+    private static final String MAX_LATENCY_VAR = "MOCK_MAX_LATENCY_MS";
+    private static final String PERCENT_VAR = "MOCK_FAILURE_PERCENT";
+    private static final String FAULT_SEED_VAR = "MOCK_FAULT_SEED";
+    private static final Logger LOG = LoggerFactory.getLogger(MockConfiguration.class);
     private static final String RANGE = DailyVolume.MIN_COUNT + " to 1,000,000";
 
     /** Output formats a provider can serve, each bound to its writer. */
@@ -70,6 +80,64 @@ public class MockConfiguration {
     @Bean
     FlightSearch flightSearch(FlightCatalogue catalogue) {
         return new FlightSearch(catalogue);
+    }
+
+    @Bean
+    FaultPolicy faultPolicy(MockProperties properties) {
+        FaultPolicy policy = parseFaultPolicy(properties.minLatencyMs(), properties.maxLatencyMs(),
+                properties.failurePercent(), properties.faultSeed());
+        LOG.info("Fault injection: latency {} to {} ms, failure {}%, fault seed {}",
+                policy.minLatencyMillis(), policy.maxLatencyMillis(),
+                policy.failurePercent().toPlainString(), policy.seed());
+        return policy;
+    }
+
+    @Bean
+    FaultInjector faultInjector(FaultPolicy policy) {
+        return new FaultInjector(policy, Thread::sleep);
+    }
+
+    static FaultPolicy parseFaultPolicy(String minLatency, String maxLatency, String failurePercent, String faultSeed) {
+        long min = isBlank(minLatency) ? 0 : parseLong(MIN_LATENCY_VAR, minLatency);
+        long max = isBlank(maxLatency) ? 0 : parseLong(MAX_LATENCY_VAR, maxLatency);
+        if (min < 0) {
+            throw new IllegalStateException(MIN_LATENCY_VAR + " must be at least 0 but was '" + minLatency + "'");
+        }
+        if (max < min) {
+            throw new IllegalStateException(MAX_LATENCY_VAR + " must not be lower than " + MIN_LATENCY_VAR
+                    + " but " + MAX_LATENCY_VAR + " was '" + max + "' and " + MIN_LATENCY_VAR + " was '" + min + "'");
+        }
+        if (max > FaultPolicy.MAX_LATENCY_MILLIS) {
+            throw new IllegalStateException(MAX_LATENCY_VAR + " must not exceed " + FaultPolicy.MAX_LATENCY_MILLIS
+                    + " but was '" + maxLatency + "'");
+        }
+        BigDecimal percent = parsePercent(failurePercent);
+        long seed = isBlank(faultSeed) ? DEFAULT_SEED : parseLong(FAULT_SEED_VAR, faultSeed);
+        return new FaultPolicy(min, max, percent, seed);
+    }
+
+    private static BigDecimal parsePercent(String value) {
+        if (isBlank(value)) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal percent;
+        try {
+            percent = new BigDecimal(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(PERCENT_VAR + " must be a number but was '" + value + "'", e);
+        }
+        if (percent.signum() < 0 || percent.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalStateException(PERCENT_VAR + " must be between 0 and 100 but was '" + value + "'");
+        }
+        return percent;
+    }
+
+    private static long parseLong(String variable, String value) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(variable + " must be an integer but was '" + value + "'", e);
+        }
     }
 
     static ProviderId parseProviderId(String value) {

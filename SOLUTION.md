@@ -310,9 +310,37 @@ curl 'http://localhost:8080/api/itineraries?origin=<ORIGIN>&destination=<DESTINA
 
 Take `<ORIGIN>` and `<DESTINATION>` from a connecting itinerary of the Alpha response whose segments break a rule, for example a second leg that departs before the first arrives. The mock still returns it, but the backend response has no offer with that `itineraryId`. To see why, run the backend with the `com.ota.domain.SearchFlights` logger at `DEBUG` and read the log line of section 3.2. The mocks are not validated and keep serving invalid itineraries, which is what makes the demo possible.
 
-#### Not yet available
+#### Latency and failure simulation
 
-Latency and failure variables (delays, error rates, timeouts) are not defined in this spec. They arrive in spec 009.
+Delivered by spec 009. Each mock can delay its search responses and answer some of them with HTTP 500, so the backend can later be tested against slow and failing providers. With no configuration the delay is 0 and the failure share is 0, so the mock behaves as before.
+
+| Variable | Default | Range | Meaning |
+|---|---|---|---|
+| `MOCK_MIN_LATENCY_MS` | `0` | 0 to `MOCK_MAX_LATENCY_MS` | Lowest delay, in milliseconds, per search response. |
+| `MOCK_MAX_LATENCY_MS` | `0` | `MOCK_MIN_LATENCY_MS` to 60,000 | Highest delay, in milliseconds, per search response. |
+| `MOCK_FAILURE_PERCENT` | `0` | 0 to 100, decimals allowed | Target share of search requests answered with HTTP 500. |
+| `MOCK_FAULT_SEED` | `42` | any 64-bit integer | Fixes the sequence of decisions. Separate from `MOCK_SEED`. |
+
+- Each valid search request gets a delay drawn between the minimum and the maximum (exactly the minimum when both are equal) and an outcome, success or HTTP 500 with the plain-text body `simulated provider failure`. The delay applies to both outcomes, as a real unreliable provider answers an error after a while.
+- Faults apply only to `GET /itineraries` after its parameters are validated. A request with an invalid parameter answers 400 at once, takes no request number and is not delayed. `GET /health` is never delayed and never fails.
+- A succeeding request returns the same body as before this spec.
+- Invalid settings stop startup with a message that names the variable, like the volume settings. The effective settings are logged once at startup at `INFO`, and each decision at `DEBUG`.
+
+Lone minimum or maximum. A blank bound takes its default of 0. A lone `MOCK_MAX_LATENCY_MS=500` therefore means a range of 0 to 500 ms. A lone `MOCK_MIN_LATENCY_MS=500` is rejected at startup, because the maximum (0) is below the minimum.
+
+Reproducibility guarantee:
+
+- The decision for a request depends only on `MOCK_FAULT_SEED` and the request number, the position of the request in the order the mock received it (1, 2, 3, ...). Two mocks with the same fault settings given the same number of sequential requests return the same delays and outcomes call by call.
+- For concurrent requests the set of decisions is the same as for the same number of sequential requests, but which request receives which number is arrival order and is not guaranteed.
+- A failure is not tied to a route, date or filter. The same query can succeed once and fail the next time.
+
+Example, a mock with a delay of 200 to 800 ms and 30% failures:
+
+```sh
+MOCK_MIN_LATENCY_MS=200 MOCK_MAX_LATENCY_MS=800 MOCK_FAILURE_PERCENT=30 MOCK_FAULT_SEED=101
+```
+
+The backend does not yet cope with slow or failing providers beyond the timeouts of section 4.3. Resilience arrives in spec 010 (section 5).
 
 ### 4.2 Ports and adapters
 
@@ -715,6 +743,11 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-L13 | The mock reserves six invalid itineraries per day (one per defect kind) from 10 itineraries a day, up from three. Days below 10 have none. The mocks themselves are not validated and still serve invalid itineraries. | Every rule needs an invalid itinerary to catch end to end, and the mocks play the role of unreliable providers. | The catalogue of days with 10 or more itineraries differs from spec 007 for the same seed. Valid connections stay in 45 minutes to 6 hours, so the defaults keep separating valid from invalid. A threshold change in the backend that overlaps this range makes valid mock itineraries invalid. | 008 |
 | A-L14 | The mock test side restates the six rules and default thresholds on its own and does not import the backend. | The mock module must stay independent of `backend/` (A-10). | The rules exist twice, and a change to one side must be repeated on the other. The mock tests and the backend tests would diverge silently if only one were updated. | 008 |
 
+| A-L15 | `MOCK_MAX_LATENCY_MS` is capped at 60,000 ms. | The cap stops a typo from hanging a mock for hours. It is well above the 5000 ms of the demo range. | A longer delay cannot be configured and startup fails. Raise the cap in `FaultPolicy` if a later test needs it. | 009 |
+| A-L16 | Faults use `MOCK_FAULT_SEED`, separate from `MOCK_SEED`. | `MOCK_SEED` fixes the catalogue and must be equal in the three mocks. Faults need their own seed so each provider can fail on different requests. | Both default to 42. Setting only `MOCK_SEED` does not change the fault sequence. | 009 |
+| A-L17 | Only latency and HTTP 500 are simulated. | They are enough to exercise timeouts, partial results and retries. | Malformed payloads, dropped connections, HTTP 429 and slow-body streaming are not simulated. | 009 |
+| A-L18 | A delayed request blocks its servlet thread (thread-per-request). | It is the simplest way to delay a response in the mock. | Concurrent requests are delayed in parallel while threads are free. Long delays under heavy parallel load can exhaust Tomcat's default 200 threads, which is acceptable for a mock. | 009 |
+| A-L19 | The backend is not yet resilient to the faults. | Resilience is the scope of spec 010. | Until spec 010, a slow or failing mock makes the search slow or partial. | 009 |
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 018) and measured limits (spec 021). The register is consolidated and reviewed in spec 022.
 
 ## 11. AI tools and workflows

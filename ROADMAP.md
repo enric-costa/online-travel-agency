@@ -67,7 +67,7 @@ flowchart LR
 | 007 | `007_cheapest_itinerary_with_markup` | Each itinerary appears once, at the cheapest provider price plus the OTA markup. |
 | 008 | `008_itinerary_validation` | Dead legs and invalid connections never reach the user. |
 | 009 | `009_mock_latency_and_failures` | The mocks have configurable, reproducible latency and 500 errors. |
-| 010 | `010_provider_resilience` | A slow or failing provider never breaks the search; partial results are returned and failures are reported. |
+| 010 | `010_provider_resilience_gaps` | The resilience built in 003 and 004 is proven against the unreliable mocks, the retry and circuit breaker policy is decided, and "every provider failed" is reported clearly. |
 | 011 | `011_persistence_decision` | A documented, evidence-based choice of persistence technology. |
 | 012 | `012_search_result_persistence` | Each search's offers are stored as a result set with provenance and can be read back. |
 | 013 | `013_search_filters` | Users can filter by origin, destination, max price and carrier. |
@@ -352,7 +352,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 **Outcome:** The mocks behave like real unreliable GDS systems, so resilience can be demonstrated and tested.
 
 **Scope:**
-- Per-container configuration of the minimum latency, the maximum latency (random in range, 100 to 5000 ms in the demo profile), the percentage of HTTP 500 responses, and a seed so behaviour can be reproduced.
+- Per-container configuration of the minimum latency, the maximum latency (random in range, 100 to 5000 ms in the demo profile), the percentage of HTTP 500 responses, and a seed so behaviour can be reproduced. The fault seed is `MOCK_FAULT_SEED` (default 42), separate from `MOCK_SEED`: `MOCK_SEED` fixes the catalogue and must be equal in the three containers, while `MOCK_FAULT_SEED` can differ per container so each provider fails on different requests.
 - Compose profiles or env presets (for example "demo" with realistic values and "test" with zero latency and deterministic failures).
 
 **Non-goals:** No backend resilience logic yet (010). No other failure types, unless trivial (for example a malformed payload) and clearly optional.
@@ -372,33 +372,35 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` mock configuration table. README demo profile. AI_WORKFLOW entry.
 
-### 010_provider_resilience
+### 010_provider_resilience_gaps
 
-**Outcome:** A slow or failing provider never breaks the search. The user gets partial results and knows which provider failed.
+**Outcome:** The resilience behaviour already built in specs 002 to 004 is proven against the unreliable mocks, the remaining policy decisions are recorded, and the "every provider failed" case is reported clearly.
+
+**Already delivered (do not redo):** Per-search configurable provider timeout (`search.provider-timeout`) with startup validation. Independent handling of failures, timeouts and unexpected exceptions per provider, with cancellation of slow calls and a bounded search time. Partial offers from the healthy providers. Provider statuses (`SUCCESS`, `FAILED`, `TIMED_OUT`) with elapsed time in the API response. Failure logging with provider, outcome, elapsed time and cause (specs 003 and 004). Mock latency and 500 errors (spec 009).
 
 **Scope:**
-- Configurable per-provider timeouts.
-- Independent handling of HTTP 5xx, timeouts and parse errors per provider.
-- The search result includes provider statuses (OK, TIMEOUT, ERROR) and the partial offers from the healthy providers.
-- Logging and metrics for provider outcomes.
-- A decision, recorded in the ADR, on retries (default: no retry, or one bounded retry) and on circuit breaking (explicitly evaluated, adopted only if justified).
+- An ADR on the resilience policy: retries (default: no retry, or one bounded retry) and circuit breaking (explicitly evaluated, adopted only if justified), plus the timeout model already in place (one shared deadline per search) as the baseline.
+- Per-provider outcome metrics (success, failure and timeout counts and latency), if the ADR finds that logging alone is not enough.
+- The behaviour when every provider fails or times out: today the API answers 200 with no offers and no `SUCCESS` status. Decide and implement a clear response (for example 503 with the provider statuses), and record it in the ADR.
+- Integration tests of the real search against the 009 mocks with failures and latency enabled.
 
-**Non-goals:** No caching of failures. No stale fallback (spec 018). No distributed resilience tooling.
+**Non-goals:** No rewrite of the timeout or partial-result logic from 003 and 004. No caching of failures. No stale fallback (spec 018). No distributed resilience tooling.
 
 **Acceptance criteria:**
-- Given Beta returns 500, when a search runs, then results from Alpha and Gamma are returned and Beta is reported as failed.
-- Given Gamma takes longer than the timeout, when a search runs, then the response returns within the timeout plus a small margin and Gamma is reported as timed out.
-- Given all providers fail, when a search runs, then the API returns a clear error response (for example 503 with provider statuses) and does not hang.
+- Given Beta is configured to always return 500, when a search runs against the mocks, then results from Alpha and Gamma are returned and Beta is reported as `FAILED`.
+- Given Gamma is configured slower than the timeout, when a search runs against the mocks, then the response returns within the timeout plus a small margin and Gamma is reported as `TIMED_OUT`.
+- Given all providers fail or time out, when a search runs, then the API returns the agreed clear error response with the provider statuses and does not hang.
+- Given the ADR, when read, then it states the retry and circuit breaker decisions with the alternatives considered.
 
 **Dependencies:** 003, 004, 009.
 
-**Risks and open questions:** Total search deadline versus per-provider timeouts. How to express a partial result in the API contract (HTTP 200 with a `providers` status block). Retries amplify load.
+**Risks and open questions:** Whether a 503 for "all providers failed" fits clients that expect the 200 contract from 004 (the 004 spec deferred this decision to 010). Whether metrics are needed at all before a monitoring stack exists. Retries amplify load.
 
 **Requirements covered:** N2, F1.
 
-**Tests and verification:** Use case tests with fake ports for failures and timeouts. Integration tests with mocks configured for failures and latency. A test proving that total latency is bounded.
+**Tests and verification:** Integration tests against the mocks configured for failures and latency, covering partial failure, timeout and total failure. A test proving that total search latency is bounded by the timeout plus a small margin. Existing use case tests stay green.
 
-**Documentation updates:** ADR on resilience policy (timeouts, retries, circuit breaker alternatives). `SOLUTION.md` resilience and failure handling section. AI_WORKFLOW entry.
+**Documentation updates:** ADR on resilience policy (retries, circuit breaker, all-providers-failed response). `SOLUTION.md` resilience and failure handling section, describing what specs 003, 004 and 010 together deliver. AI_WORKFLOW entry.
 
 ### 011_persistence_decision
 
@@ -794,3 +796,5 @@ Every spec maps to at least one requirement.
 | 2026-12-11 | Reconciled `006_minimal_search_page` with what was delivered. The entry stays valid (one minimal React page, a table of offers with airline, flight numbers, times, price and provider, loading, error and "no results" text, same-origin call to the real backend, README M1 demo steps, one on-demand e2e smoke check). Differences to note: (1) the page also shows a provider warning naming each provider whose status is not `SUCCESS`, shown together with any partial offers, and "No results" appears only when there are no offers and every provider is `SUCCESS`; (2) the form only validates empty fields on the client; (3) times are shown in UTC; (4) a newer search aborts and supersedes the previous request; (5) the smoke check ran through the `playwright-cli` skill, adds no dependency and is outside `npm test`; (6) the README gives a Known_Route confirmed against the three mocks. Scope, order and dependencies are unchanged. | Spec 006 delivery check (task 8.5): the roadmap entry did not mention the provider warning or the refined empty-state rule that the spec added. |
 | 2026-12-11 | Amended `005_configurable_mock_volume`: `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` are now mandatory, there is a single generation path, and a mock without both fails at startup. The legacy generator is removed, so the spec 001 range of 200 to 999 flights per day is superseded. The compose stack sets both to 1 with `MOCK_DAYS=1` (demo route `LIS` to `FCO` on 2026-01-01). Spec 020 is unaffected: it still reuses the two settings. | Author request: remove the hidden default and the second generator, so the catalogue is always explicit. |
 | 2026-12-11 | Merged `007_itinerary_identity_and_dedup` and `008_cheapest_offer_and_markup` into `007_cheapest_itinerary_with_markup`. Identical itineraries are now reduced to the cheapest offer, with the markup applied, instead of being grouped with every provider offer attached. The search API keeps its flat list of offers: `price` becomes the final price and each offer gains an `itineraryId`, while the base price and the markup stay in the domain. Every later spec shifted down by one (`009_itinerary_validation` is now 008, up to `023_solution_report_final`, now 022; 23 specs, 000 to 022). Stage ranges became 000 to 006, 007 to 015 and 016 to 022. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 006 exist, and a first attempt at 007 was never committed. | Author request: deduplication without the cheapest choice does not make sense on its own, and the assignment defines identical itineraries as reduced to the cheapest one, not as grouped offers. |
+| 2026-12-12 | Clarified `009_mock_latency_and_failures`: the seed that reproduces latency and failures is `MOCK_FAULT_SEED` (default 42), separate from `MOCK_SEED`. | `MOCK_SEED` fixes the catalogue and must be equal in the three containers, so reusing it for faults would make every provider fail on the same requests. A separate seed lets each mock fail differently. |
+| 2026-12-12 | Shrank `010_provider_resilience` to `010_provider_resilience_gaps`. Timeouts, partial results, provider statuses and failure logging were already delivered by specs 003 and 004. 010 keeps the retry/circuit breaker ADR, optional metrics, the all-providers-failed response and integration tests against the 009 mocks. | Author request, after finding that most of 010 already exists. |

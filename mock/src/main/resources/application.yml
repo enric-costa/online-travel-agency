@@ -12,3 +12,8 @@ mock:
   days: ${MOCK_DAYS:}
   min-itineraries-per-day: ${MOCK_MIN_ITINERARIES_PER_DAY:}
   max-itineraries-per-day: ${MOCK_MAX_ITINERARIES_PER_DAY:}
+  # Fault injection (all optional; blank means no delay, no failures, fault seed 42).
+  min-latency-ms: ${MOCK_MIN_LATENCY_MS:}
+  max-latency-ms: ${MOCK_MAX_LATENCY_MS:}
+  failure-percent: ${MOCK_FAILURE_PERCENT:}
+  fault-seed: ${MOCK_FAULT_SEED:}

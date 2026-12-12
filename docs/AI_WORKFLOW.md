@@ -381,3 +381,33 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - API wiring test with fake providers: rejected offers are absent, the response keeps its fields and provider statuses, no rule name or count appears, and an all-rejected search returns an empty list.
 - Mock tests: the mock covers each defect kind from 10 itineraries a day, and each mock itinerary matches its defect kind according to the test-side rule checker.
 - Not verified at the time of this entry: the final run of task 9 (`mvn test` in `backend` and `mock`, `docker compose up --build`, and searches against mocks with 10 or more itineraries a day). The ADR and `SOLUTION.md` updates (tasks 8.1 and 8.2) were also not reviewed here, and real provider data was never used for the 30 minute and 12 hour defaults.
+
+## Entry 009: mock_latency_and_failures
+
+### Spec
+`.kiro/specs/009_mock_latency_and_failures/`. The mock provider can simulate latency and HTTP 500 failures on the search endpoint, configured with `MOCK_MIN_LATENCY_MS`, `MOCK_MAX_LATENCY_MS`, `MOCK_FAILURE_PERCENT` and `MOCK_FAULT_SEED`. A pure `FaultPolicy` in the mock domain decides the delay and the failure from the fault seed and a request number, and a `FaultInjector` in the infrastructure applies it. With no settings the mock behaves as before. Compose passes the settings per mock and ships `presets/demo.env` and `presets/test.env`. `SOLUTION.md`, `README.md` and `ROADMAP.md` were updated. The backend is not yet resilient to these faults (spec 010).
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the mock latency and failures, based on `docs/ASSIGNMENT.md` and `ROADMAP.md`. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 009. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`, with parallel waves where tasks were independent (for example the property tests and the documentation tasks).
+- Task 7.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: `FaultDecision` and `FaultPolicy` live in `com.ota.mock.domain` with no Spring, clock or environment access. `FaultInjector`, `Sleeper` and the configuration live in `com.ota.mock.infrastructure`.
+- `.kiro/steering/engineering.md`: simplicity, small increments, verification before reporting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `009`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Live backend tests failed for a reason unrelated to this spec. A sub-agent noticed that an uncommitted change to the catalogue settings in `docker-compose.yml` (outside spec 009) made the live tests fail. The tests were re-run against the committed catalogue and passed. That catalogue change is not part of this spec.
+- Test agents hit a transient compile error while another agent was editing `MockConfiguration`. It cleared once the edit finished and was not a defect in either change. It is the same pattern as in entry 003.
+
+### How the output was verified
+- `mvn test` in `mock/`: 5830 tests, all green.
+- `docker compose config` was checked for each preset: faults off without a preset, and the preset values per mock with `--env-file`.
+- With the demo preset, the three mocks passed their healthchecks.
+- The backend live tests passed with the committed catalogue.
+- Final checkpoint (task 8) passed: `mvn test` in `mock` (5124 tests, 0 failures) and in `backend` (6264 tests, 0 failures), and `docker compose config` with no preset (faults off) and with `presets/demo.env` and `presets/test.env` (values per mock as designed). Live tests were skipped in that run.
+- Not verified here: the backend behaviour under faults is not tested because resilience belongs to spec 010.
