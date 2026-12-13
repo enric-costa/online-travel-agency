@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.ota.domain.FlightSearcher;
 import com.ota.domain.SearchFlights;
 
 @SpringBootTest
@@ -32,12 +33,12 @@ class ItinerariesWiringTest {
 
     @Test
     void controllerUsesTheSearchFlightsBean() {
-        assertThat(ReflectionTestUtils.getField(controller, "searchFlights")).isSameAs(searchFlights);
+        assertThat(ReflectionTestUtils.getField(controller, "flightSearcher")).isSameAs(searchFlights);
     }
 
     @Test
     void controllerDependsOnTheDomainUseCaseType() throws NoSuchFieldException {
-        Field field = ItinerariesController.class.getDeclaredField("searchFlights");
-        assertThat(field.getType()).isEqualTo(SearchFlights.class);
+        Field field = ItinerariesController.class.getDeclaredField("flightSearcher");
+        assertThat(field.getType()).isEqualTo(FlightSearcher.class);
     }
 }

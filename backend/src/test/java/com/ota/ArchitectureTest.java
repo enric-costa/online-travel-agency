@@ -40,6 +40,15 @@ class ArchitectureTest {
             noClasses().that().resideInAPackage("com.ota.domain..")
                     .should().dependOnClassesThat().resideInAnyPackage(PARSER_AND_HTTP_PACKAGES);
 
+    @ArchTest
+    static final ArchRule domainDoesNotDependOnPersistenceTechnology =
+            noClasses().that().resideInAPackage("com.ota.domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.postgresql..",
+                            "org.flywaydb..",
+                            "com.zaxxer..",
+                            "org.springframework.jdbc..");
+
     // Phrased on the classes outside infrastructure (the domain and the application
     // class always exist), so it stays meaningful without allowEmptyShould.
     @ArchTest

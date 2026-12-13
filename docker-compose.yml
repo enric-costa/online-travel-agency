@@ -5,9 +5,15 @@ services:
       PROVIDERS_ALPHA_BASE_URL: http://mock-alpha:8080
       PROVIDERS_BETA_BASE_URL: http://mock-beta:8080
       PROVIDERS_GAMMA_BASE_URL: http://mock-gamma:8080
+      RESULT_STORE_ENABLED: "true"
+      RESULT_STORE_DB_URL: jdbc:postgresql://postgres:5432/ota?reWriteBatchedInserts=true
+      RESULT_STORE_DB_USER: ota
+      RESULT_STORE_DB_PASSWORD: ota
     ports:
       - "8080:8080"
     depends_on:
+      postgres:
+        condition: service_healthy
       mock-alpha:
         condition: service_healthy
       mock-beta:
@@ -21,6 +27,21 @@ services:
       retries: 5
       start_period: 30s
 
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ota
+      POSTGRES_USER: ota
+      POSTGRES_PASSWORD: ota
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ota -d ota"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   mock-alpha:
     build: ./mock
     environment:
@@ -28,12 +49,12 @@ services:
       MOCK_FORMAT: JSON
       MOCK_SEED: "42"
       MOCK_START_DATE: "2026-12-12"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
       MOCK_MIN_ITINERARIES_PER_DAY: "100"
       MOCK_MAX_ITINERARIES_PER_DAY: "200"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
-      MOCK_FAILURE_PERCENT: "5"
+      MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
     ports:
       - "8081:8080"
@@ -49,14 +70,14 @@ services:
     environment:
       MOCK_PROVIDER_ID: BETA
       MOCK_FORMAT: XML
-      MOCK_SEED: "42"
+      MOCK_SEED: "43"
       MOCK_START_DATE: "2026-12-12"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
       MOCK_MIN_ITINERARIES_PER_DAY: "100"
       MOCK_MAX_ITINERARIES_PER_DAY: "200"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
-      MOCK_FAILURE_PERCENT: "5"
+      MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
     ports:
       - "8082:8080"
@@ -72,14 +93,14 @@ services:
     environment:
       MOCK_PROVIDER_ID: GAMMA
       MOCK_FORMAT: CSV
-      MOCK_SEED: "42"
+      MOCK_SEED: "44"
       MOCK_START_DATE: "2026-12-12"
-      MOCK_DAYS: "7"
+      MOCK_DAYS: "1"
       MOCK_MIN_ITINERARIES_PER_DAY: "100"
       MOCK_MAX_ITINERARIES_PER_DAY: "200"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
-      MOCK_FAILURE_PERCENT: "50"
+      MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
     ports:
       - "8083:8080"
@@ -103,3 +124,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+
+volumes:
+  postgres-data:

@@ -88,7 +88,7 @@ The simplest implementation that delivers a demonstrable product: project founda
 
 ### Stage 2: Complete the business requirements (specs 007 to 015)
 
-Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the route column, the result store decision and cached search results, sorting and keyset pagination, filters, and a complete minimal UI.
+Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the route column, the result store decision and cached search results, keyset pagination, filters, and a complete minimal UI.
 
 **Milestone M2:** all functional requirements are implemented. Repeated searches are served from the result store, and the minimal UI exposes filters, pagination and partial-provider notices.
 

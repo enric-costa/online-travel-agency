@@ -49,6 +49,8 @@ com.ota
     web/                    HealthController, HealthResponse
 ```
 
+Spec 012 adds the result store to this split (sections 6 and 7). The ports `FlightSearcher` and `ResultStore`, the decorator `CachedFlightSearch` and the types `SearchKey`, `ResultSet`, `ReadySetRef`, `ResultTtl` and `OfferOrder` are in `com.ota.domain`. `PostgresResultStore`, its row mapper, the migration, the settings and the cleanup job are in `com.ota.infrastructure.store`, and `ResultStoreConfiguration` wires them at the composition root only when the store is enabled.
+
 Dependency rule: dependencies point toward the domain.
 
 ```mermaid
@@ -57,7 +59,7 @@ flowchart TD
   Infra --> Domain["com.ota.domain"]
 ```
 
-- `domain` must not depend on `com.ota.infrastructure..` or on `org.springframework..`.
+- `domain` must not depend on `com.ota.infrastructure..`, `org.springframework..`, `org.postgresql..`, `org.flywaydb..` or `com.zaxxer..`.
 - `infrastructure` may depend on `domain`.
 - Ports are interfaces in `domain`, expressed in domain terms. Implementations live in `infrastructure` and are wired in the composition root.
 - The framework choice (Spring Boot) is recorded in [ADR 0001](docs/adr/0001-backend-framework.md). It is confined to `infrastructure` and the composition root.
@@ -511,7 +513,7 @@ A missing, zero or negative timeout stops startup with a message that names the 
 
 ### 4.4 Search API
 
-Delivered by spec 004, extended by spec 014 (filters) and spec 007 (one offer per itinerary at the final price). The backend exposes the aggregated search of section 4.3 over HTTP. The controller is a thin delivery adapter in `com.ota.infrastructure.web`: it validates the query parameters, calls `SearchFlights` once and maps the `AggregatedResult` to DTO records. Domain records are never serialised, so the API contract can change independently of the domain. The error format decision is recorded in [ADR 0005](docs/adr/0005-api-error-format.md).
+Delivered by spec 004, extended by spec 014 (filters), spec 007 (one offer per itinerary at the final price) and spec 012 (response bound). The backend exposes the aggregated search of section 4.3 over HTTP. The controller is a thin delivery adapter in `com.ota.infrastructure.web`: it validates the query parameters, calls the `FlightSearcher` port once (the live `SearchFlights`, or `CachedFlightSearch` wrapping it, section 7) and maps the `AggregatedResult` to DTO records. Domain records are never serialised, so the API contract can change independently of the domain. The error format decision is recorded in [ADR 0005](docs/adr/0005-api-error-format.md).
 
 #### Endpoint
 
@@ -535,6 +537,10 @@ Validation (`SearchRequestParser`):
 All three parameters stay mandatory: spec 011 was reduced to the route column and does not change the search contract. One route at large mock volumes still returns every matching offer in one response. See A-46.
 
 Unknown query parameters are ignored. The search is not paginated and has no filters yet (specs 013 and 014).
+
+#### Response bound (spec 012)
+
+While the result store is enabled (`result-store.enabled=true`, the default), `offers` holds at most `result-store.response-bound` entries (default 25), ordered by final price ascending, then `itineraryId` ascending. There is no cursor and no field reporting how many offers were cut: until spec 013 adds cursor pagination, the cheapest offers are the ones returned. The same bound and order apply to a live answer, a cached answer and the answer after a failed save, so the response does not change shape with the cache state. `providers` is unchanged and, for a cached answer, holds the stored statuses of the aggregation that built the set (section 7). With the store disabled the API behaves as before spec 012: no bound, and offers in order of first appearance (see the `offers` row above). The `offers` row describes that unbounded order. The bound is the only change to the API contract, and the parameters, error format and 503 rule are unchanged. A route with more offers than the bound is still read whole from the providers on a miss (A-46, spec 016).
 
 #### Response (200, `application/json`)
 
@@ -752,17 +758,178 @@ The HTTP connect and read timeouts of the provider adapters are the search timeo
 
 ## 6. Persistence
 
-Pending: spec 012 (result store ADR, schema, ER diagram and provenance). Query and write tuning is added by spec 018.
+Delivered by spec 012. Postgres is the single result store. The stored result set is also the cache (section 7). Query and write tuning is added by spec 018.
 
-Decision taken before spec 012: Postgres is the single result store, chosen over Redis with the Redis Query Engine. The reasons, recorded in full in [PROPOSED_SOLUTION.md](PROPOSED_SOLUTION.md) and to be written into the spec 012 ADR (no spike; the Redis RAM figure is an estimate): up to 1M offers per cached set would all live in RAM in Redis, the filter plus keyset query is native in Postgres, its missing TTL is covered by `expires_at` and a cleanup job, and one store avoids a second technology.
+### 6.1 Decision
+
+Postgres 17 holds the outcome of every aggregation. It was chosen over Redis with the Redis Query Engine, over Postgres plus Redis, over an embedded database and over an in-process cache. The full comparison, the access patterns and the rejected options are in [ADR 0009](docs/adr/0009-result-store.md). In short:
+
+- The access patterns are a key lookup, filters on max price and carrier, a sort by price then id, keyset pagination, a bulk write of up to 1M rows and TTL expiry. Postgres serves all of them natively with one index per pattern. Redis would keep up to 1M offers per cached set in RAM, and it has no native TTL for the rows of a relational set, which `expires_at` and a cleanup job cover in Postgres.
+- One technology means one thing to run, back up and reason about. No second store is added.
+- The Redis RAM estimate is an estimate. It was not measured, and no spike was done. ADR 0009 states the conditions under which Redis would be the better choice.
+- The technology is contained behind the `ResultStore` port. The domain knows only `SearchKey`, `ResultSet`, `ReadySetRef` and `PricedItinerary`. A change of store means a new adapter and no change to the domain rules.
+- Carriers are stored in a child table, one row per distinct carrier of an offer, so spec 014 can filter on any carrier of an itinerary. The decision is in [ADR 0010](docs/adr/0010-offer-carrier-modelling.md).
+
+### 6.2 Schema and wiring
+
+`PostgresResultStore` (`com.ota.infrastructure.store`) implements `ResultStore` with `JdbcClient` and a Hikari pool. Flyway applies `V1__result_store.sql` at startup, so an empty database gets the schema with no manual step. Wiring is explicit in `ResultStoreConfiguration`, active only when `result-store.enabled=true`. The Boot JDBC and Flyway starters are not used, so with the store disabled there is no `DataSource` and the backend starts with no database.
+
+### 6.3 Data model
+
+```mermaid
+erDiagram
+  result_set ||--o{ offer : contains
+  result_set ||--|{ provider_status : reports
+  offer ||--|{ offer_carrier : "operated by"
+  result_set {
+    uuid id PK
+    date search_date
+    char3 origin
+    char3 destination
+    text status "building or ready"
+    boolean partial
+    int offer_count
+    timestamptz created_at
+    timestamptz expires_at
+  }
+  offer {
+    uuid result_set_id PK,FK
+    text id PK "itinerary id, collate C"
+    numeric final_price "scale 2"
+    numeric base_price "scale 2"
+    char3 currency
+    numeric markup_percent
+    text provider "winning provider"
+    text provider_offer_id
+    jsonb segments
+  }
+  offer_carrier {
+    uuid result_set_id PK,FK
+    text offer_id PK,FK
+    text carrier_code PK
+  }
+  provider_status {
+    uuid result_set_id PK,FK
+    text provider PK
+    text status
+    bigint elapsed_ms
+  }
+```
+
+| Table | Holds | Key and indexes |
+|---|---|---|
+| `result_set` | One aggregation: the search key (`search_date`, `origin`, `destination`), `status` (`building` or `ready`), `partial`, `offer_count`, `created_at` and `expires_at`. | Primary key `id`. `result_set_lookup_idx` on (`search_date`, `origin`, `destination`, `created_at desc`) for ready sets only. `result_set_expiry_idx` on `expires_at`. |
+| `offer` | One itinerary of the set after deduplication, validation and markup. | Primary key (`result_set_id`, `id`), where `id` is the itinerary id. Keyset index `offer_keyset_idx` on (`result_set_id`, `final_price`, `id`). |
+| `offer_carrier` | One row per distinct carrier code of an offer. | Primary key (`result_set_id`, `offer_id`, `carrier_code`). No carrier index yet: spec 014 adds it. |
+| `provider_status` | The outcome of each provider in the aggregation: status and elapsed milliseconds. | Primary key (`result_set_id`, `provider`). |
+
+Every child table references its parent with `on delete cascade`, so deleting a result set deletes its offers, carriers and statuses.
+
+Design choices:
+
+- The itinerary id column uses `COLLATE "C"`. SQL order then equals Java `String.compareTo` order for the ASCII ids, so the first answer (sorted in memory) and a cached answer (read through the keyset index) list the same offers in the same order.
+- Prices are `numeric(12,2)`, never floating point. `segments` is `jsonb`, read back as a whole and never filtered on.
+- A search key is not unique: after an expiry a new set is saved for the same key and the old one stays until cleanup. The lookup index serves the newest ready set.
+
+### 6.4 Provenance
+
+Each offer keeps where its price came from, so a stored price can be explained and a later spec can filter or audit on it:
+
+| Column | Provenance it records |
+|---|---|
+| `provider` | The provider of the cheapest offer for the itinerary, the winner of the selection of section 3.1. |
+| `provider_offer_id` | That provider's own offer id, for example `BETA-D20260101-I0001`. |
+| `base_price` | The winning provider's price, before markup. |
+| `markup_percent` | The percent applied when the set was built, so the markup of that moment stays visible even if `pricing.markup-percent` changes later. |
+| `final_price` | `base_price` with the markup applied, `HALF_UP` to two decimals. This is the price the API returns. |
+| `result_set.created_at` | When the aggregation ran. |
+| `provider_status` rows | Which providers answered, failed or timed out for this set, and how long each took. |
+| `result_set.partial` | Whether a provider failed or timed out while at least one answered. |
+
+A set holds only what the aggregation produced: one offer per itinerary id, no offer rejected by validation, and `final_price` computed from `base_price`. `CachedFlightSearch` never re-prices or filters a result.
+
+### 6.5 Save protocol
+
+`save` inserts the `result_set` row as `building` with its `expires_at` already set. It then inserts offers and carriers in batches of 1,000 (one transaction per batch, `reWriteBatchedInserts=true` in the JDBC URL), inserts the provider statuses, and only then updates the set to `ready` with its offer count. A `building` set is never read, so a reader never sees half a set. If a step fails, the set is deleted on a best-effort basis and the error is raised to the caller. A set abandoned by a crash is removed by the cleanup job, because its `expires_at` is already set.
+
+### 6.6 Configuration and Compose
+
+| Property | Environment variable | Default |
+|---|---|---|
+| `result-store.enabled` | `RESULT_STORE_ENABLED` | `true` |
+| `result-store.database.url` | `RESULT_STORE_DB_URL` | `jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true` |
+| `result-store.database.username` | `RESULT_STORE_DB_USER` | `ota` |
+| `result-store.database.password` | `RESULT_STORE_DB_PASSWORD` | `ota` |
+
+`docker-compose.yml` adds a `postgres:17-alpine` service with a named volume (`postgres-data`) and a `pg_isready` healthcheck. The `backend` service waits for it with `condition: service_healthy`, applies the migration on start and reports healthy. The TTL, bound and cleanup settings are in section 7.
 
 ## 7. Caching
 
-Pending: spec 012 (technology decision, strategy, key design, TTL and invalidation) and spec 017 (stampede and stale policy). Persistence and caching are one result store: the stored result set is the cache.
+Delivered by spec 012. Persistence and caching are one result store: the stored result set is the cache. It only avoids provider calls. It never replaces the aggregation, which stays the single source of offers. Stampede protection and a stale policy are added by spec 017.
+
+### 7.1 Strategy: cache-aside as a decorator
+
+`CachedFlightSearch` implements the same `FlightSearcher` port as `SearchFlights` and wraps it. `ItinerariesController` depends on the port only. When the store is enabled, `ResultStoreConfiguration` registers the decorator as the primary `FlightSearcher`. When it is disabled, the controller receives `SearchFlights` directly and the behaviour is the one of spec 011.
+
+```mermaid
+sequenceDiagram
+  participant API as ItinerariesController
+  participant C as CachedFlightSearch
+  participant S as ResultStore
+  participant L as SearchFlights
+  API->>C: search(FlightSearch)
+  C->>S: findReady(key, now)
+  alt ready set found
+    C->>S: firstPage(ref, bound)
+    S-->>C: first offers by price then id
+    C-->>API: offers + stored provider statuses
+  else miss, expired, building or store error
+    C->>L: search(FlightSearch)
+    L-->>C: AggregatedResult
+    alt at least one provider succeeded
+      C->>S: save(ResultSet, expiry by completeness)
+    end
+    C-->>API: first N offers + provider statuses
+  end
+```
+
+- A hit calls no provider. A repeat within the TTL returns the same offers and the same provider statuses, in the same fields, as the first answer.
+- A miss runs the live aggregation, saves the result and answers with its first N offers (the response bound, section 4.4).
+- A total failure (every provider `FAILED` or `TIMED_OUT`) is never saved and is returned unchanged, so the controller answers 503 as in section 4.4.
+- A store failure never fails a search. A failed read is logged at `WARNING` with the cause and the search runs live. A failed save is logged the same way and the answer comes from the live result.
+- A live failure and `SearchInterruptedException` pass through unchanged. Only the store calls are guarded.
+
+### 7.2 Key
+
+The key is the `SearchKey`: the date, the origin and the destination, with origin and destination upper-cased. `lis`, `Lis` and `LIS` share one stored set. A different date, origin or destination gives a different key. No other parameter is part of the key. Today there are no others, and when spec 014 adds filters they are applied to the stored set, not to the key, so one aggregation serves every filter combination. The key is stored as three columns, not as a string, so the lookup index serves it directly.
+
+### 7.3 TTL, expiry and cleanup
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `result-store.complete-ttl` | `RESULT_STORE_COMPLETE_TTL` | `PT5M` | Life of a Complete_Set: every provider answered. |
+| `result-store.partial-ttl` | `RESULT_STORE_PARTIAL_TTL` | `PT30S` | Life of a Partial_Set: at least one provider failed or timed out and one answered. |
+| `result-store.response-bound` | `RESULT_STORE_RESPONSE_BOUND` | `25` | Offers returned by the API (section 4.4). |
+| `result-store.cleanup-interval` | `RESULT_STORE_CLEANUP_INTERVAL` | `PT1M` | Delay between two runs of the cleanup job. |
+
+- When a set is saved, `expires_at` is its creation time plus the complete TTL, or plus the partial TTL when the set is partial. The partial TTL is shorter so a set missing a provider is retried sooner (the trade-off is in section 10).
+- Expiry is decided by the application clock. `CachedFlightSearch` reads an injected `Clock` and passes `now` to the store, so the database `now()` is never used and TTL tests control time.
+- A set is ready to serve only when its status is `ready` and `expires_at` is later than `now`. A `building` set and an expired set count as a miss. After an expiry the providers are called again and a new set is saved for the same key. If more than one ready set exists for a key, the one with the latest `created_at` is served.
+- `ExpiredResultSetCleanup` runs with a fixed delay of `cleanup-interval`. It deletes every set whose `expires_at` is not later than now, and the cascade removes its offers, carriers and statuses. It never calls a provider. A failed run is logged and retried at the next interval. Expiry is correct without it: an expired set is never served, the job only keeps the database from growing.
+- A missing, zero or negative TTL, response bound or cleanup interval stops startup with a message that names the setting and its value, for example `result-store.complete-ttl must be a positive duration but was 'PT0S'`.
+
+### 7.4 Staleness
+
+A cached answer can be up to one TTL old. The stored price is final: the markup and the validation thresholds in force when the set was built are baked into it, and a later change of `pricing.markup-percent` or of the layover settings applies only to sets built after it, once the old ones expire. The consequences are recorded in section 10.
+
+### 7.5 Not yet available
+
+- Stampede protection, so concurrent misses for one key run one aggregation, and stale serving: spec 017. Until then concurrent misses each aggregate and each save a set.
+- Pagination by cursor and filters on the stored set: specs 013 and 014. The keyset and carrier tables are shaped for them.
 
 ## 8. Pagination
 
-Pending: spec 013 (sorting and keyset pagination).
+Pending: spec 013 (keyset pagination).
 
 Planned approach, to be confirmed by the spec 013 ADR: keyset (cursor) pagination over the stored result set, sorted by price then id. A stored result set is immutable, so the usual argument that rows change while paging does not apply here. The reasons are that `OFFSET n` scans and discards n rows, so deep pages at 1M rows get slow, and that keyset needs no count of all rows. The cost is that users can only go to the next or previous page, not jump to page N. An offset implementation or benchmark is kept only as evidence.
 
@@ -851,11 +1018,8 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-L24 | The HTTP client timeout is the search timeout plus a 2 s margin (`HTTP_TIMEOUT_MARGIN`). The shared deadline therefore decides `TIMED_OUT`, not the client. | Found by the integration tests against the faulty mocks (section 5.5). | An abandoned call can hold its thread for up to the timeout plus 2 s. This does not delay the response. | 010 |
 | A-L25 | The integration tests start the real mock jars as child processes and are skipped, not failed, when the jar is not built. | No new dependency and no Docker needed for a test run. | A build that never runs `mvn -f mock/pom.xml package` silently skips them. Timing checks allow a 1 s margin and assert an upper bound only. | 010 |
 | A-46 | `origin`, `destination` and `date` stay mandatory search parameters. Spec 011 was reduced to the route column only, and the optional-filter implementation was dropped, so date-only searches do not exist. A route search still returns every matching offer in one response, with no result cap. | Keeps the search contract agreed after spec 010. Optional filters would have returned a whole day (up to 1,000,000 itineraries per day, A-28) before any pagination existed. | One route at large mock volumes can still produce a large response, high memory use and slow rendering, and may hit the shared deadline (A-19). Bounded by spec 012 (first page of 25 offers), then by keyset pagination in spec 013 and streaming in spec 016. | 011 |
-
-Planned entries, added to the table with their IDs when spec 012 is delivered:
-
-- Staleness from caching the final result. The markup and the validation thresholds are baked into the stored result set, so a configuration change only takes effect after the TTL expires (5 minutes by default). Accepted, because the TTL is short and recomputing stored sets on a config change adds complexity for little gain.
-- Shorter TTL for partial results (30 seconds by default, against 5 minutes for complete sets). Benefit: a transient provider failure heals quickly instead of serving a degraded result for the full TTL. Cost: while a provider stays down, every key re-aggregates once every 30 seconds, and each re-aggregation calls all three providers again, not only the failed one, and can wait up to the provider timeout (default 6 s). That adds provider load and latency spikes, rewrites a possibly large set, and the result can flap between partial and complete between requests. Keys that expire at the same moment can cause a herd, handled by spec 017. A TTL that is too short defeats the cache and one that is too long hides recovery, so both values are configurable. Rejected for now: not caching partial results (every search then hits the failing provider), and re-querying only the failed provider and merging into the stored set (more complexity, a possible future improvement).
+| A-47 | The cached result is the final result: the markup and the validation thresholds are baked into the stored result set. A change to `pricing.markup-percent`, `validation.min-layover` or `validation.max-layover` takes effect for a search key only after its stored set expires (5 minutes by default for a complete set). Stored sets are not recomputed on a configuration change. | A short TTL bounds the staleness, and recomputing or invalidating stored sets on a configuration change adds complexity for little gain. Both settings are read at startup (A-42, A-L12) and a change already needs a restart. | For up to one TTL after a restart with new settings, clients can still see prices or itineraries computed under the old markup or thresholds, and the same search may differ between instances if they restarted at different times. Clearing the stored sets forces an immediate effect. | 012 |
+| A-48 | A partial result set expires sooner than a complete one: `result-store.partial-ttl` (default 30 seconds) against `result-store.complete-ttl` (default 5 minutes). | A transient provider failure then heals quickly, instead of serving a degraded result for the full TTL. | While a provider stays down, each key re-aggregates once every 30 seconds. Each re-aggregation calls all three providers again, not only the failed one, and can wait up to the provider timeout (default 6 s), so provider load and latency spikes grow. A possibly large set is rewritten each time. The result can flap between partial and complete from one request to the next. Keys that expire together can cause a herd (spec 017). A TTL that is too short defeats the cache and one that is too long hides recovery, so both values are configurable. Rejected for now: not caching partial results (every search then hits the failing provider), and re-querying only the failed provider and merging it into the stored set (more complexity, a possible later improvement). | 012 |
 
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 017) and measured limits (spec 019). The register is consolidated and reviewed in spec 020.
 

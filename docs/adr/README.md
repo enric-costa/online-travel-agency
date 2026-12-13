@@ -13,3 +13,5 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0006](0006-itinerary-identity-and-pricing.md) | Itinerary identity, cheapest offer and markup | Accepted |
 | [0007](0007-itinerary-validation.md) | Itinerary validation rules and layover thresholds | Accepted |
 | [0008](0008-provider-resilience-policy.md) | Provider resilience policy | Accepted |
+| [0010](0010-offer-carrier-modelling.md) | Offer carrier modelling | Accepted |
+| [0009](0009-result-store.md) | Result store | Accepted |

@@ -473,3 +473,34 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - Final checkpoint (task 4), actually run: frontend `npm test` (63 passing) and `npm run build` (passed); backend `mvn test` ran 6577 tests with 1 failure and 3 skipped; `docker compose up --build -d --wait` brought all five containers up healthy, and the served bundle (`/assets/index-D7vvsDB6.js` on port 3000) contains the "Route" header text; the stack was then brought down with `docker compose down`.
 - The one backend failure is `LiveSearchFlightsTest` (expected one offer, got none). It is unrelated to this frontend-only spec: the test searches the fixed date 2026-01-01 while the compose mocks serve a one-day catalogue starting 2026-12-12 (`MOCK_START_DATE`), so the date is stale.
 - Not verified: the page in a real browser, and the rendered Route cells against live compose data (only the bundle text was checked).
+
+## Entry 012: cached_search_results
+
+### Spec
+`.kiro/specs/012_cached_search_results/`. Stores the final result of a search in Postgres and serves repeated searches from it. A `FlightSearcher` port is implemented by `SearchFlights` and by the `CachedFlightSearch` decorator, backed by a `ResultStore` port with a `PostgresResultStore` adapter (Flyway migration, `offer_carrier` child table). Results have a TTL (shorter when partial), a cleanup job, and a bound on the returned offers. With `result-store.enabled=false` the behaviour equals spec 011. Decisions are recorded in ADR 0009 (result store) and ADR 0010 (offer carrier modelling). `docker-compose.yml` gets a `postgres` service and `SOLUTION.md` sections 6, 7 and 10 were updated.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of cached search results, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the earlier specs. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 012. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`, with checkpoints after the domain, the adapter and the full backend.
+- Task 8.3 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the store is a port in the domain and Postgres is an adapter. The cache is a decorator that implements the same port as the search. `ArchitectureTest` gained rules that keep `org.postgresql..`, `org.flywaydb..`, `com.zaxxer..` and `org.springframework.jdbc..` out of the domain.
+- `.kiro/steering/engineering.md`: small increments, verification before reporting, stream preference, no new property-testing library.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`, and ADR numbering continued after 0008.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `012`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- The end-to-end test (task 6.5) assumed the route MAD to AMS, and asserted that the stored rows exclude rejected itineraries. With the seed 42 catalogue that route has no invalid itineraries, so the assertion passed without proving anything. The route was changed to MAD to FCO, where the catalogue has an itinerary whose second leg departs before the first lands, and the test documents why that route was chosen.
+- The Compose mocks use the seeds 42, 43 and 44, which yield no shared itineraries across providers. A test that expected deduplication across the fleet found nothing to deduplicate. The end-to-end test now starts its mock fleet with one seed for all providers, so they offer the same itineraries and the search must deduplicate. Compose keeps its three seeds, because it is the demo configuration and not a test fixture.
+- The ADR index in `docs/adr/README.md` listed 0010 above 0009. The rows were put back in order.
+
+### How the output was verified
+- Domain tests: the property tests for the search key, expiry, outcome classification and bounded order (seeded generators, at least 100 cases each), and the decorator tests with a fake store and a controllable clock.
+- Adapter tests against a real Postgres through Testcontainers: the migration and schema test (tables, primary keys, indexes read from the catalog), the readability-follows-the-clock and round-trip properties, and the examples for a `building` set, the newest ready set, `deleteExpired` and a failed save.
+- Wiring tests: enabled wires `CachedFlightSearch` into the controller, disabled wires `SearchFlights` with no `DataSource`, defaults, and invalid settings failing with the setting name. ArchUnit rules for the domain boundary.
+- End-to-end tests with real Postgres and the mock fleet: a repeated search makes no provider call, a search after expiry calls the providers again, a partial result is stored with the shorter TTL, the bound returns the first offers by price then id, and the stored rows have unique itinerary ids, no rejected offer and `final_price` equal to the markup applied to `base_price`.
+- Checkpoints 3, 5 and 7 ran the backend tests. The final checkpoint (task 9) is `docker compose up --build` with two searches, and is recorded with its own result.
+- Not verified here: the cache under concurrent identical searches (no single-flight, so each may miss and save), the behaviour with a large production volume (the RAM estimate in ADR 0009 is not measured), and staleness beyond the TTL.

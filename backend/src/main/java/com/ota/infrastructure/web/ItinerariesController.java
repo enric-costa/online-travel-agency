@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightSearch;
-import com.ota.domain.SearchFlights;
+import com.ota.domain.FlightSearcher;
 
 /**
  * Delivery adapter for the flight search use case. Parameters are read as raw strings so
@@ -16,10 +16,10 @@ import com.ota.domain.SearchFlights;
 @RestController
 class ItinerariesController {
 
-    private final SearchFlights searchFlights;
+    private final FlightSearcher flightSearcher;
 
-    ItinerariesController(SearchFlights searchFlights) {
-        this.searchFlights = searchFlights;
+    ItinerariesController(FlightSearcher flightSearcher) {
+        this.flightSearcher = flightSearcher;
     }
 
     @GetMapping("/api/itineraries")
@@ -28,7 +28,7 @@ class ItinerariesController {
             @RequestParam(required = false) String destination,
             @RequestParam(required = false) String date) {
         FlightSearch search = SearchRequestParser.parse(origin, destination, date);
-        AggregatedResult result = searchFlights.search(search);
+        AggregatedResult result = flightSearcher.search(search);
         if (result.isTotalFailure()) {
             throw new AllProvidersUnavailableException(search, result.outcomes());
         }

@@ -70,7 +70,7 @@ flowchart LR
 | 010 | `010_provider_resilience_gaps` | The resilience built in 003 and 004 is proven against the unreliable mocks, the retry and circuit breaker policy is decided, and "every provider failed" is reported clearly. |
 | 011 | `011_route_column` | Each result shows its full route, such as `LIS → AMS → FCO`. |
 | 012 | `012_cached_search_results` | Repeated searches are served from a Postgres result set without calling the providers, until the TTL expires. The ADR records why Postgres was chosen over Redis. |
-| 013 | `013_sorting_and_keyset_pagination` | Users page through large result sets quickly and predictably. |
+| 013 | `013_keyset_pagination` | Users page through large result sets quickly and predictably. |
 | 014 | `014_search_filters` | Users can filter by max price and carrier before pagination. |
 | 015 | `015_page_filters_pagination_states` | Milestone M2: the minimal UI exposes filters and paging. |
 | 016 | `016_large_dataset_mocks` | The system handles up to 1M offers per mock on the cache-miss path with bounded memory. |
@@ -487,19 +487,19 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** ADR on the result store (Postgres over Redis). `SOLUTION.md` persistence and caching sections: the decision, data model (schema, ER diagram, provenance) and caching strategy (key, TTL, expiry and cleanup). The Assumptions and trade-offs entries for staleness and for the partial-result TTL. A further ADR for the schema decisions if they are material (for example the carrier modelling). AI_WORKFLOW entry.
 
-### 013_sorting_and_keyset_pagination
+### 013_keyset_pagination
 
 **Outcome:** Users page through large result sets quickly and predictably.
 
 **Scope:**
-- Deterministic sorting: price ascending, then id as the unique tie-breaker.
+- A fixed result order: price ascending, then id as the unique tie-breaker. It is already used by the interim first-N bound of spec 012 and by the keyset index. It is not user-selectable.
 - Keyset (cursor) pagination with an opaque cursor, replacing the interim first-N bound of spec 012.
 - A limited, configurable page size, default 25 entries.
 - An ADR comparing keyset and offset. An offset implementation or benchmark is kept only as evidence.
 - The keyset reasoning, written into the ADR and the `SOLUTION.md` pagination section: a stored result set is immutable, so the usual argument that rows change while paging does not apply. The real reasons are that `OFFSET n` scans and discards n rows, so deep pages at 1M rows get slow, and that keyset needs no count of all rows. The cost is that users can only go to the next or previous page, not jump to page N.
 - The total count: omit, approximate or make optional. Decide and record it.
 
-**Non-goals:** No multi-column user-selectable sort beyond what the ADR justifies. No filters (014).
+**Non-goals:** No user-selectable sort order. A single fixed order keeps one keyset index and one cursor shape. No filters (014).
 
 **Acceptance criteria:**
 - Given 1,000 results and the default page size of 25, when pages are requested via the cursor, then 40 pages return every item exactly once in a stable order.
@@ -509,7 +509,7 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Dependencies:** 012.
 
-**Risks and open questions:** The total count is expensive. A cursor can outlive the TTL of its result set, so its behaviour must be defined. The keyset index from 012 must match the sort key and the tie-breaker (018 refines it).
+**Risks and open questions:** The total count is expensive. A cursor can outlive the TTL of its result set, so its behaviour must be defined. The keyset index from 012 must match the sort key and the tie-breaker (018 refines it). Allowing other sort orders later would need an index per order and a cursor bound to the order, the same constraint as for filters in 014.
 
 **Requirements covered:** F4 (optimised pagination), D3, F3.
 
@@ -789,3 +789,4 @@ Every spec maps to at least one requirement.
 | 2026-12-12 | Set the page size to 25 entries: the default page size of `014_sorting_and_keyset_pagination` and the interim first-page bound of `013_cached_search_results` (previously 1000). Both stay configurable. | Author decision. |
 | 2026-12-12 | Confirmed Postgres as the result store and recorded why in `012_result_store_decision`. Redis with the Redis Query Engine was reconsidered and corrected as a viable option (native TTL, price and carrier filters, keyset through a composite sort key). It is rejected for RAM per cached set, the extra keyset complexity and a second technology. The 012 spike also measures the Redis memory for 1M offers. | Author review of the Redis option, then author decision. |
 | 2026-12-12 | Dropped `012_result_store_decision` and folded its ADR into the result store spec, renamed `012_cached_search_results` (the ADR on Postgres over Redis is its first task, with no spike). Every later spec shifted down by one with no gap (`014_sorting_and_keyset_pagination` is now 013, up to `021_solution_report_final`, now 020; 21 specs, 000 to 020). Stage ranges became 000 to 006, 007 to 015 and 016 to 020. Earlier change-log rows keep the numbers valid when they were written. No spec number was reused: the `012_result_store_decision` folder was a draft that was never committed and has been removed. | Author decision: Postgres is already decided, so a separate decision spec adds no value beyond its ADR. |
+| 2026-12-13 | Renamed `013_sorting_and_keyset_pagination` to `013_keyset_pagination`. The fixed order (price, then id) already comes from 012, and the assignment does not ask for user-selectable sorting. The spec is now about the cursor, the page size, cursor expiry and the total count. | Author decision. |

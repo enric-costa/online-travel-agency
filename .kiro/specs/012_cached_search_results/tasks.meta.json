@@ -1,0 +1,448 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Write the result store ADR": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167148
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119171656
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119315727
+      }
+    ],
+    "1.2 Write the carrier modelling ADR": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167187
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119173492
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119316240
+      }
+    ],
+    "2.1 Add the search port and the key": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167211
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119175035
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119316653
+      }
+    ],
+    "2.2 Write the property test for the search key": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167258
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119319722
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119564525
+      }
+    ],
+    "2.3 Add `ResultTtl`, `ResultSet`, `ReadySetRef` and `OfferOrder`": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167283
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119321251
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119565087
+      }
+    ],
+    "2.4 Write the property tests for expiry, classification and bounded order": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167305
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119568978
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119812389
+      }
+    ],
+    "2.5 Add the `ResultStore` port and `CachedFlightSearch`": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167328
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119570676
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119812757
+      }
+    ],
+    "2.6 Write the decorator tests with a fake store and a controllable clock": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167352
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119817303
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119874844
+      }
+    ],
+    "3. Checkpoint: domain": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167376
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119877273
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119996809
+      }
+    ],
+    "4.1 Add dependencies and the migration": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167400
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120000346
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120246259
+      }
+    ],
+    "4.2 Write the migration and schema test": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167425
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120249943
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120315369
+      }
+    ],
+    "4.3 Implement `PostgresResultStore`": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167447
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120252403
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120315784
+      }
+    ],
+    "4.4 Write the adapter tests against Postgres": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167470
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120319275
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120426086
+      }
+    ],
+    "5. Checkpoint: adapter": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167501
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120429506
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120578516
+      }
+    ],
+    "6.1 Add the properties and the configuration": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167545
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120582694
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120760104
+      }
+    ],
+    "6.2 Write the wiring and settings tests": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167568
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120763494
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121025335
+      }
+    ],
+    "6.3 Add the ArchUnit rules": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167590
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120765359
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121024098
+      }
+    ],
+    "6.4 Add Postgres to `docker-compose.yml`": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167614
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120584925
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120759698
+      }
+    ],
+    "6.5 Write the end-to-end tests with the mocks": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167638
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120768153
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121024707
+      }
+    ],
+    "7. Checkpoint: full backend": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167662
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121027898
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121422468
+      }
+    ],
+    "8.1 Update `SOLUTION.md`": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167686
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121426460
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121497420
+      }
+    ],
+    "8.2 Record the assumptions and trade-offs": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167709
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121499814
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121524548
+      }
+    ],
+    "8.3 Add the AI_WORKFLOW entry": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167735
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121428471
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121498119
+      }
+    ],
+    "9. Final checkpoint": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119167759
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121528254
+      },
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121810352
+      }
+    ],
+    "1. Record the decision": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119316281
+      }
+    ],
+    "2. Add the domain model and the cache decorator": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797119874877
+      }
+    ],
+    "4. Add the Postgres adapter": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797120426158
+      }
+    ],
+    "6. Wire the store, the cleanup and Compose": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121025372
+      }
+    ],
+    "8. Document the change": [
+      {
+        "executionId": "8c980871-17c6-416b-a004-2aaeefd29550",
+        "chatSessionId": "sess_657e439d-188d-4236-8efd-90d25a311d31",
+        "timestamp": 1797121524592
+      }
+    ]
+  }
+}

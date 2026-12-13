@@ -24,7 +24,7 @@ import java.util.concurrent.TimeoutException;
  * <p>The executor is injected and owned by the caller, which closes it. Calls that pass the
  * deadline are cancelled with an interrupt so their threads are released.
  */
-public final class SearchFlights {
+public final class SearchFlights implements FlightSearcher {
 
     private static final System.Logger LOG = System.getLogger(SearchFlights.class.getName());
 
@@ -70,6 +70,7 @@ public final class SearchFlights {
      *         per configured provider
      * @throws SearchInterruptedException if the calling thread is interrupted while waiting
      */
+    @Override
     public AggregatedResult search(FlightSearch search) {
         long start = System.nanoTime();
         long deadline = start + providerTimeout.toNanos();
