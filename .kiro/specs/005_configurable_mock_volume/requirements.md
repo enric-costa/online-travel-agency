@@ -8,9 +8,9 @@ Each mock container generates its own catalogue at startup. The catalogue is det
 
 Both variables are required, so there is a single generation path. The spec 001 generation of 200 to 999 flights per day (Legacy_Generation) is removed: a mock without both settings fails to start. The compose stack sets both variables explicitly on all three mocks.
 
-The upper bound is capped at 1,000,000 itineraries per day, the upper bound of the assignment's volume. Generation is linear in the count. At 100,000 to 1,000,000 itineraries per day the limits are memory (each container holds every day in memory), JVM heap and payload sizes; these are documented here but not solved. Spec 015 (`015_large_dataset_mocks`) makes the backend and the stack handle those volumes and reuses these settings.
+The upper bound is capped at 1,000,000 itineraries per day, the upper bound of the assignment's volume. Generation is linear in the count. At 100,000 to 1,000,000 itineraries per day the limits are memory (each container holds every day in memory), JVM heap and payload sizes; these are documented here but not solved. Spec 016 (`016_performance_tuning_and_validation`) makes the backend and the stack handle those volumes and reuses these settings.
 
-Out of scope: making the backend, the payload transfer and the stack cope with 100,000 to 1,000,000 itineraries per day, and memory tuning of the mock containers (spec 015); choosing which providers offer an itinerary; configuring the airports, carriers, connection ratio or defect counts; latency and failure simulation (spec 009).
+Out of scope: making the backend, the payload transfer and the stack cope with 100,000 to 1,000,000 itineraries per day, and memory tuning of the mock containers (spec 016); choosing which providers offer an itinerary; configuring the airports, carriers, connection ratio or defect counts; latency and failure simulation (spec 009).
 
 ## Glossary
 

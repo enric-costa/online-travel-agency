@@ -17,3 +17,4 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0009](0009-result-store.md) | Result store | Accepted |
 | [0011](0011-keyset-pagination.md) | Keyset pagination | Accepted |
 | [0012](0012-search-filters.md) | Search filters: max price and carrier | Accepted |
+| [0013](0013-stampede-and-stale-policy.md) | Cache stampede and stale policy | Accepted |

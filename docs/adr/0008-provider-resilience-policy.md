@@ -157,7 +157,7 @@ No decision changed. One implementation detail was added (the HTTP timeout margi
 - **Retries:** real providers show transient failures that a second attempt within the deadline would fix, their contract allows idempotent repeated searches, and their capacity can take the extra load.
 - **Circuit breaker:** slow or failing providers saturate threads or connections across concurrent searches, the number of providers grows, or the time budget of a search shrinks below the timeout.
 - **Metrics:** a metrics backend or alerting is added, or failure rates and latency have to be tracked over time or reported against an agreement.
-- **Response:** clients need a partial or stale answer on total failure (spec 016 adds a stale fallback), or a public API standard asks for a different status.
+- **Response:** clients need a partial or stale answer on total failure (spec 015 adds a stale fallback), or a public API standard asks for a different status.
 
 ## Rejected alternatives
 

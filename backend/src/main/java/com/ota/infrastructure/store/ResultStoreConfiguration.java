@@ -59,14 +59,28 @@ public class ResultStoreConfiguration {
     PagedFlightSearcher cachedFlightSearch(
             SearchFlights live, PostgresResultStore store, ResultTtl ttl, Clock clock,
             ResultStoreProperties properties) {
-        return new CachedFlightSearch(live, store, ttl, pageSize(properties.pageSize()), clock);
+        return new CachedFlightSearch(live, store, ttl, pageSize(properties.pageSize()), clock,
+                nonNegative("result-store.stale-window", properties.staleWindow()),
+                positive("result-store.single-flight-wait", properties.singleFlightWait()));
     }
 
     @Bean
     ExpiredResultSetCleanup expiredResultSetCleanup(PostgresResultStore store, Clock clock,
             ResultStoreProperties properties) {
         positive("result-store.cleanup-interval", properties.cleanupInterval());
-        return new ExpiredResultSetCleanup(store, clock);
+        return new ExpiredResultSetCleanup(store, clock,
+                nonNegative("result-store.stale-window", properties.staleWindow()));
+    }
+
+    static Duration nonNegative(String setting, Duration value) {
+        if (value == null) {
+            throw new IllegalStateException(setting + " must be set to zero or a positive duration but was missing");
+        }
+        if (value.isNegative()) {
+            throw new IllegalStateException(
+                    setting + " must be zero or a positive duration but was '" + value + "'");
+        }
+        return value;
     }
 
     static Duration positive(String setting, Duration value) {

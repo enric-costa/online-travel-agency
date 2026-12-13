@@ -131,16 +131,15 @@ class CachedFlightSearchFilterTest {
     }
 
     @Test
-    @DisplayName("a failed page read after a hit falls back to the live result, filtered")
-    void failedPageReadFallsBackToFilteredLive() {
+    @DisplayName("a failed page read of a stored set raises PageUnavailableException")
+    void failedPageReadIsUnavailable() {
         live.result = complete(fiveOffers());
         cached.firstPage(SEARCH, OfferFilter.NONE);
         store.failPages = true;
 
-        SearchPage page = cached.firstPage(SEARCH, IB_ONLY);
-
-        assertThat(live.calls).isEqualTo(2);
-        assertThat(page.offers()).extracting(PricedItinerary::itineraryId).containsExactly("A", "C");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> cached.firstPage(SEARCH, IB_ONLY))
+                .isInstanceOf(PageUnavailableException.class);
+        assertThat(live.calls).isEqualTo(1);
     }
 
     @Test
@@ -274,6 +273,18 @@ class CachedFlightSearchFilterTest {
             for (int i = saved.size() - 1; i >= 0; i--) {
                 ResultSet set = saved.get(i);
                 if (set.key().equals(key) && now.isBefore(set.expiresAt())) {
+                    return Optional.of(ref(i));
+                }
+            }
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ReadySetRef> findStale(SearchKey key, Instant now, java.time.Duration window) {
+            for (int i = saved.size() - 1; i >= 0; i--) {
+                ResultSet set = saved.get(i);
+                if (set.key().equals(key) && !now.isBefore(set.expiresAt())
+                        && set.expiresAt().isAfter(now.minus(window))) {
                     return Optional.of(ref(i));
                 }
             }

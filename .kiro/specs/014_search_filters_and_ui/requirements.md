@@ -12,7 +12,7 @@ Decisions recorded here and written into the ADR:
 - **The Cursor is bound to the filters.** The Cursor carries the filters of the search that created it. A Cursor sent with different filters is rejected, so a Page cannot be mixed with another filter set.
 - **Carrier index.** Spec 014 adds a carrier keyset index so a carrier-filtered Page is an ordered index scan whose cost depends on the Page_Size and not on the size of the Result_Set. The filtered query is designed to be proven with `EXPLAIN`.
 
-Out of scope: sort options, new search parameters, index tuning beyond the carrier index (spec 017), streaming and large volumes (spec 015), stampede protection (spec 016), a total count of matches, comparison features, charts, routing, state libraries and design effort. The providers, mocks, aggregation, pricing, validation and the Result_Store TTL do not change.
+Out of scope: sort options, new search parameters, index tuning beyond the carrier index (spec 016), streaming and large volumes (spec 016), stampede protection (spec 016), a total count of matches, comparison features, charts, routing, state libraries and design effort. The providers, mocks, aggregation, pricing, validation and the Result_Store TTL do not change.
 
 ## Glossary
 

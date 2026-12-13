@@ -13,7 +13,7 @@ Facts that shape the decision:
 - A stored Result_Set is immutable. It is written once as `building`, becomes `ready` in one step and is never updated. Offers do not appear, disappear or change price while a user pages through it.
 - Offers have a total order: final price ascending, then itinerary id ascending (byte order). The itinerary id is unique within a set, so the pair is unique.
 - Spec 012 already created the keyset index `offer_keyset_idx` on (`result_set_id`, `final_price`, `id`), which matches that order.
-- Spec 014 adds filters, and specs 015 and 017 deal with large volumes and index tuning. A pagination method that needs a count of a filtered set would make filters expensive.
+- Spec 014 adds filters, and spec 016 deals with large volumes and index tuning. A pagination method that needs a count of a filtered set would make filters expensive.
 - The ordering is fixed. Users do not choose a sort order (out of scope).
 
 ## Options

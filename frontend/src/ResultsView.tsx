@@ -1,6 +1,7 @@
 import type { ProviderStatus, ProviderStatusValue, SearchResponse } from './api/searchTypes'
 import { Pager } from './Pager'
 import { ResultsTable } from './ResultsTable'
+import { StaleNotice } from './StaleNotice'
 
 type ResultsViewProps = {
   response: SearchResponse
@@ -25,6 +26,7 @@ export function ResultsView({ response, loading, onPage }: ResultsViewProps) {
 
   return (
     <>
+      {page.stale && <StaleNotice />}
       {problems.length > 0 && <p>{`Some providers did not answer: ${problems.map(describe).join(', ')}.`}</p>}
       {offers.length > 0 ? (
         <>

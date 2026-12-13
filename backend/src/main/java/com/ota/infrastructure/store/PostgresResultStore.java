@@ -77,6 +77,28 @@ public class PostgresResultStore implements ResultStore {
     }
 
     @Override
+    public Optional<ReadySetRef> findStale(SearchKey key, Instant now, Duration window) {
+        return jdbc.sql("""
+                        select id, offer_count, expires_at from result_set
+                        where search_date = ? and origin = ? and destination = ?
+                          and status = 'ready' and expires_at <= ? and expires_at > ?
+                        order by created_at desc
+                        limit 1""")
+                .param(key.date())
+                .param(key.origin())
+                .param(key.destination())
+                .param(utc(now))
+                .param(utc(now.minus(window)))
+                .query((rs, n) -> new ReadySetRef(
+                        rs.getObject("id", UUID.class),
+                        List.of(),
+                        rs.getInt("offer_count"),
+                        rs.getObject("expires_at", OffsetDateTime.class).toInstant()))
+                .optional()
+                .map(ref -> new ReadySetRef(ref.id(), outcomesOf(ref.id()), ref.offerCount(), ref.expiresAt()));
+    }
+
+    @Override
     public Optional<ReadySetRef> findReadyById(UUID id, Instant now) {
         return jdbc.sql("""
                         select id, offer_count, expires_at from result_set

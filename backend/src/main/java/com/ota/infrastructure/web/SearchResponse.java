@@ -11,8 +11,11 @@ import java.util.Optional;
  */
 public record SearchResponse(List<OfferDto> offers, List<ProviderStatusDto> providers, PageInfo page) {
 
-    /** Size of the page and the opaque cursors to its neighbours. */
-    public record PageInfo(int size, String nextCursor, String previousCursor) {
+    /**
+     * Size of the page, the opaque cursors to its neighbours, and whether the page comes from an expired
+     * result set served because every provider failed.
+     */
+    public record PageInfo(int size, String nextCursor, String previousCursor, boolean stale) {
     }
 
     public static SearchResponse from(SearchPage page, CursorCodec codec) {
@@ -20,7 +23,8 @@ public record SearchResponse(List<OfferDto> offers, List<ProviderStatusDto> prov
         return new SearchResponse(
                 offers,
                 page.outcomes().stream().map(ProviderStatusDto::from).toList(),
-                new PageInfo(offers.size(), encode(page.next(), codec), encode(page.previous(), codec)));
+                new PageInfo(offers.size(), encode(page.next(), codec), encode(page.previous(), codec),
+                        page.stale()));
     }
 
     private static String encode(Optional<PageAnchor> anchor, CursorCodec codec) {

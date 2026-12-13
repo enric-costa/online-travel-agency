@@ -11,7 +11,7 @@ Decisions recorded here and written into the ADR:
 - **Total count: omitted.** The Search_API returns no total. Counting a filtered set is expensive and spec 014 adds filters. A Page reports only whether a next and a previous Page exist.
 - **Cursor on an expired set: error.** A Cursor that points to a Result_Set that expired or was deleted is answered with 410 Gone. The Backend does not restart the search silently, because a new Result_Set may differ from the old one and the Pages would shift under the user. The client restarts without a Cursor.
 
-Max price and carrier filters (spec 014), user-selectable sort order, page size chosen by the client, streaming and large-volume work (spec 015), stampede protection (spec 016) and index tuning (spec 017) are out of scope. The Search_API parameters `origin`, `destination` and `date` stay mandatory. The frontend does not change (spec 014 adds paging to the UI). The providers, mocks, aggregation, pricing and validation do not change.
+Max price and carrier filters (spec 014), user-selectable sort order, page size chosen by the client, streaming and large-volume work (spec 016), stampede protection (spec 015) and index tuning (spec 016) are out of scope. The Search_API parameters `origin`, `destination` and `date` stay mandatory. The frontend does not change (spec 014 adds paging to the UI). The providers, mocks, aggregation, pricing and validation do not change.
 
 ## Glossary
 

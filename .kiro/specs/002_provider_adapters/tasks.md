@@ -104,7 +104,7 @@ Build the provider boundary in the `backend/` module bottom-up: the domain model
 - Property tests do not use jqwik, because Spring Boot 4 ships JUnit 6. Each failing case must print its seed.
 - The test-only writers duplicate knowledge of the mock wire formats. Task 11.1 guards against drift between them and the real mocks.
 - Verify the Jackson major version and the `HttpServiceProxyFactory` and `RestClientAdapter` packages in Spring Framework 7 before writing the code.
-- Timeouts, retries, partial failures and streaming are out of scope here (specs 010 and 015).
+- Timeouts, retries, partial failures and streaming are out of scope here (specs 010 and 016).
 
 ## Task Dependency Graph
 

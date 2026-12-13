@@ -21,6 +21,8 @@ result-store:
   page-size: ${RESULT_STORE_PAGE_SIZE:25}
   cursor-secret: ${RESULT_STORE_CURSOR_SECRET:dev-only-change-me-cursor-secret}
   cleanup-interval: ${RESULT_STORE_CLEANUP_INTERVAL:PT1M}
+  stale-window: ${RESULT_STORE_STALE_WINDOW:PT10M}
+  single-flight-wait: ${RESULT_STORE_SINGLE_FLIGHT_WAIT:PT15S}
   database:
     url: ${RESULT_STORE_DB_URL:jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true}
     username: ${RESULT_STORE_DB_USER:ota}

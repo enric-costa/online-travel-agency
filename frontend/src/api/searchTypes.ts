@@ -30,6 +30,7 @@ export type PageInfo = {
   size: number
   nextCursor: string | null
   previousCursor: string | null
+  stale: boolean
 }
 
 export type SearchResponse = {

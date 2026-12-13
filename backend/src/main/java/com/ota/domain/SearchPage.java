@@ -9,7 +9,17 @@ public record SearchPage(
         List<PricedItinerary> offers,
         List<ProviderOutcome> outcomes,
         Optional<PageAnchor> next,
-        Optional<PageAnchor> previous) {
+        Optional<PageAnchor> previous,
+        boolean stale) {
+
+    /** A page that is not served from a stale set. */
+    public SearchPage(
+            List<PricedItinerary> offers,
+            List<ProviderOutcome> outcomes,
+            Optional<PageAnchor> next,
+            Optional<PageAnchor> previous) {
+        this(offers, outcomes, next, previous, false);
+    }
 
     public SearchPage {
         offers = immutableCopy("offers", offers);

@@ -1,5 +1,6 @@
 package com.ota.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +14,9 @@ public interface ResultStore {
 
     /** The newest ready set for the key that has not expired at {@code now}. */
     Optional<ReadySetRef> findReady(SearchKey key, Instant now);
+
+    /** The newest ready set of the key that expired at or before {@code now} and after {@code now - window}. */
+    Optional<ReadySetRef> findStale(SearchKey key, Instant now, Duration window);
 
     /** The set with this id if it is ready and has not expired at {@code now}. */
     Optional<ReadySetRef> findReadyById(UUID id, Instant now);

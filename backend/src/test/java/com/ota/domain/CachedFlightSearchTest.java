@@ -155,16 +155,15 @@ class CachedFlightSearchTest {
     }
 
     @Test
-    @DisplayName("a failing page read after a hit falls back to the live search")
-    void failingPageReadStillAnswers() {
+    @DisplayName("a failing page read of a stored set raises PageUnavailableException")
+    void failingPageReadIsUnavailable() {
         live.result = complete(offers(5));
         cached.firstPage(SEARCH, OfferFilter.NONE);
         store.failPages = true;
 
-        SearchPage answer = cached.firstPage(SEARCH, OfferFilter.NONE);
-
-        assertThat(live.calls).isEqualTo(2);
-        assertThat(answer.offers()).hasSize(PAGE_SIZE);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE))
+                .isInstanceOf(PageUnavailableException.class);
+        assertThat(live.calls).isEqualTo(1);
     }
 
     @Test
@@ -533,6 +532,19 @@ class CachedFlightSearchTest {
             for (int i = saved.size() - 1; i >= 0; i--) {
                 ResultSet set = saved.get(i);
                 if (set.key().equals(key) && now.isBefore(set.expiresAt())) {
+                    return Optional.of(new ReadySetRef(ids.get(i), set.outcomes(), set.offers().size(),
+                            set.expiresAt()));
+                }
+            }
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ReadySetRef> findStale(SearchKey key, Instant now, java.time.Duration window) {
+            for (int i = saved.size() - 1; i >= 0; i--) {
+                ResultSet set = saved.get(i);
+                if (set.key().equals(key) && !now.isBefore(set.expiresAt())
+                        && set.expiresAt().isAfter(now.minus(window))) {
                     return Optional.of(new ReadySetRef(ids.get(i), set.outcomes(), set.offers().size(),
                             set.expiresAt()));
                 }

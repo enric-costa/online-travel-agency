@@ -44,7 +44,7 @@ function page(
   return {
     offers,
     providers,
-    page: { size: offers.length, nextCursor: cursors.next ?? null, previousCursor: cursors.previous ?? null },
+    page: { size: offers.length, nextCursor: cursors.next ?? null, previousCursor: cursors.previous ?? null, stale: false },
   }
 }
 

@@ -1,6 +1,7 @@
 package com.ota.domain;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,14 +22,32 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
     private final ResultTtl ttl;
     private final int pageSize;
     private final Clock clock;
+    private final Duration staleWindow;
+    private final Duration flightWait;
+    private final SingleFlight<SearchKey, FlightOutcome> flights = new SingleFlight<>();
+
+    private static final Duration DEFAULT_FLIGHT_WAIT = Duration.ofSeconds(15);
 
     public CachedFlightSearch(FlightSearcher live, ResultStore store, ResultTtl ttl, int pageSize, Clock clock) {
+        this(live, store, ttl, pageSize, clock, Duration.ZERO, DEFAULT_FLIGHT_WAIT);
+    }
+
+    public CachedFlightSearch(FlightSearcher live, ResultStore store, ResultTtl ttl, int pageSize, Clock clock,
+            Duration staleWindow, Duration flightWait) {
         if (live == null || store == null || ttl == null || clock == null) {
             throw new IllegalArgumentException("live, store, ttl and clock must not be null");
         }
         if (pageSize <= 0) {
             throw new IllegalArgumentException("pageSize must be positive but was " + pageSize);
         }
+        if (staleWindow == null || staleWindow.isNegative()) {
+            throw new IllegalArgumentException("staleWindow must be zero or positive but was " + staleWindow);
+        }
+        if (flightWait == null || flightWait.isNegative() || flightWait.isZero()) {
+            throw new IllegalArgumentException("flightWait must be positive but was " + flightWait);
+        }
+        this.staleWindow = staleWindow;
+        this.flightWait = flightWait;
         this.live = live;
         this.store = store;
         this.ttl = ttl;
@@ -43,17 +62,75 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         if (stored.isPresent()) {
             return stored.get();
         }
+        FlightOutcome outcome = flights.run(key, flightWait, () -> miss(key, search));
+        return switch (outcome) {
+            case FlightOutcome.Stored hit -> storedFirstPage(hit.ref(), key, filter);
+            case FlightOutcome.Live liveOutcome -> liveFirstPage(liveOutcome, key, filter);
+        };
+    }
+
+    private FlightOutcome miss(SearchKey key, FlightSearch search) {
+        try {
+            Optional<ReadySetRef> ready = store.findReady(key, clock.instant());
+            if (ready.isPresent()) {
+                return new FlightOutcome.Stored(ready.get());
+            }
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Re-checking the result store failed for %s, running the live search".formatted(key), e);
+        }
         AggregatedResult result = live.search(search);
         if (result.isTotalFailure()) {
-            return new SearchPage(List.of(), result.outcomes(), Optional.empty(), Optional.empty());
+            return new FlightOutcome.Live(result, Optional.empty());
         }
-        Optional<UUID> savedId = save(key, result);
+        return new FlightOutcome.Live(result, save(key, result));
+    }
+
+    private SearchPage storedFirstPage(ReadySetRef ref, SearchKey key, OfferFilter filter) {
+        try {
+            StoredPage stored = store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize);
+            return toPage(ref, key, filter, Direction.FORWARD, Optional.empty(), stored);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Reading result set %s failed".formatted(ref.id()), e);
+            throw new PageUnavailableException("Reading result set " + ref.id() + " failed", e);
+        }
+    }
+
+    private SearchPage liveFirstPage(FlightOutcome.Live outcome, SearchKey key, OfferFilter filter) {
+        AggregatedResult result = outcome.result();
+        if (result.isTotalFailure()) {
+            return staleOrFailure(key, filter, result);
+        }
         List<PricedItinerary> sorted = result.itineraries().stream().filter(filter::matches).sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
         List<PricedItinerary> offers = sorted.stream().limit(pageSize).toList();
         boolean hasMore = sorted.size() > pageSize;
-        Optional<PageAnchor> next = savedId.filter(id -> hasMore)
+        Optional<PageAnchor> next = outcome.savedId().filter(id -> hasMore)
                 .map(id -> anchor(id, key, filter, Direction.FORWARD, offers.getLast()));
         return new SearchPage(offers, result.outcomes(), next, Optional.empty());
+    }
+
+    /**
+     * On a total failure, serves the first filtered page of the newest stale set within the window, flagged
+     * stale, with the stored provider statuses and no cursors (a cursor into a stale set would answer 410).
+     * Without a stale set, with a zero window or when a store call fails, the total failure is returned.
+     */
+    private SearchPage staleOrFailure(SearchKey key, OfferFilter filter, AggregatedResult result) {
+        SearchPage failure = new SearchPage(List.of(), result.outcomes(), Optional.empty(), Optional.empty());
+        if (staleWindow.isZero()) {
+            return failure;
+        }
+        try {
+            return store.findStale(key, clock.instant(), staleWindow)
+                    .map(ref -> {
+                        StoredPage stored = store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize);
+                        return new SearchPage(stored.offers(), ref.outcomes(), Optional.empty(), Optional.empty(), true);
+                    })
+                    .orElse(failure);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Reading a stale result set failed for %s, answering the total failure".formatted(key), e);
+            return failure;
+        }
     }
 
     @Override

@@ -6,7 +6,7 @@ The Search_Page lists offers with airline, flight numbers, times, price and prov
 
 The change is frontend only. The Search_API, its parameters (`origin`, `destination` and `date`, all mandatory), the response fields, the mocks, deduplication, pricing and validation do not change.
 
-Out of scope: any backend or mock change; optional search parameters; pagination, result caps or streaming (specs 013 and 015); new filters (spec 014).
+Out of scope: any backend or mock change; optional search parameters; pagination, result caps or streaming (specs 013 and 016); new filters (spec 014).
 
 ## Glossary
 

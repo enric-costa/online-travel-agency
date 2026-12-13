@@ -24,7 +24,7 @@ const offer = {
 const validBody = {
   offers: [offer],
   providers: [{ provider: 'ALPHA', status: 'SUCCESS', elapsedMs: 12 }],
-  page: { size: 1, nextCursor: 'next-1', previousCursor: null },
+  page: { size: 1, nextCursor: 'next-1', previousCursor: null, stale: false },
 }
 
 function stubFetch(impl: (url: string, init?: RequestInit) => Promise<unknown>) {
@@ -83,12 +83,27 @@ describe('searchItineraries', () => {
 
   it.each([
     ['is missing', undefined],
-    ['has a non-numeric size', { size: '1', nextCursor: null, previousCursor: null }],
-    ['has a numeric cursor', { size: 1, nextCursor: 5, previousCursor: null }],
-    ['lacks previousCursor', { size: 1, nextCursor: null }],
+    ['has a non-numeric size', { size: '1', nextCursor: null, previousCursor: null, stale: false }],
+    ['has a numeric cursor', { size: 1, nextCursor: 5, previousCursor: null, stale: false }],
+    ['lacks previousCursor', { size: 1, nextCursor: null, stale: false }],
   ])('returns invalid when page %s', async (_name, page) => {
     respondWith(200, { ...validBody, page })
     expect(await run()).toEqual({ kind: 'invalid' })
+  })
+
+  it.each([
+    ['is missing', undefined],
+    ['is a string', 'true'],
+    ['is null', null],
+  ])('returns invalid when page.stale %s', async (_name, stale) => {
+    respondWith(200, { ...validBody, page: { ...validBody.page, stale } })
+    expect(await run()).toEqual({ kind: 'invalid' })
+  })
+
+  it('returns success with stale true', async () => {
+    const body = { ...validBody, page: { ...validBody.page, nextCursor: null, stale: true } }
+    respondWith(200, body)
+    expect(await run()).toEqual({ kind: 'success', response: body })
   })
 
   it('returns validation with every message for a 400 with errors', async () => {

@@ -64,7 +64,7 @@ Redis with the Redis Query Engine was considered seriously. It would bring nativ
 - A relational schema, an ER diagram and `EXPLAIN` plans make the data modelling and the pagination up to 1M rows easy to justify.
 - One store means one technology. Running Postgres and Redis together adds a second system without a measured need.
 
-Redis would fit better with small result sets, expiry precise to the second at high request rates, or no RAM constraint. The decision is taken without a spike, so the Redis RAM figure is an estimate and the ADR says so. The Postgres numbers are measured as the store is built and scaled (specs 012, 015 and 017).
+Redis would fit better with small result sets, expiry precise to the second at high request rates, or no RAM constraint. The decision is taken without a spike, so the Redis RAM figure is an estimate and the ADR says so. The Postgres numbers are measured as the store is built and scaled (specs 012 and 016).
 
 The store stays behind a domain port, so a later change of technology is contained.
 
@@ -92,9 +92,9 @@ Deduplication, cheapest offer with the 5% markup, itinerary validation, mock lat
 
 **Milestone M2:** all functional requirements are implemented. Repeated searches are served from the result store, and the minimal UI exposes filters, pagination and partial-provider notices.
 
-### Stage 3: Scalability and optimisation (specs 015 to 019)
+### Stage 3: Scalability and optimisation (specs 015 to 017)
 
-Large-volume mocks on the cache-miss path, the cache stampede and stale-result policy, database optimisation, performance validation against the assignment's volumes, and the final report.
+The cache stampede and stale-result policy, then one performance spec that handles large volumes on the cache-miss path, tunes the database from measurements and validates performance against the assignment's volumes, and the final report.
 
 **Milestone M3:** large-volume handling, stampede protection, tuning and measured performance are in place, and `SOLUTION.md` is the complete deliverable.
 

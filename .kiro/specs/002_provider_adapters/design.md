@@ -14,7 +14,7 @@ The Backend gains a provider boundary. The domain defines a small common model (
 - **Normalisation lives in the model, not in each parser.** `FlightSegment` upper-cases the carrier code, the origin and the destination in its constructor. Times are `Instant`, which is UTC by definition. Parsers only convert each wire notation to an `Instant`.
 - **Gamma carrier code.** The Gamma payload has no carrier code field, so the Gamma parser takes the first two characters of the flight number. This works because IATA carrier designators are two characters. If a flight number is shorter than that, the parser raises a parsing error.
 - **Exceptions are part of the port contract.** `ProviderParsingException` and `ProviderCommunicationException` live in the domain, as unchecked exceptions. They carry only domain terms (provider id, location, HTTP status). Spec 010 will map them to provider statuses.
-- **No timeouts, retries or streaming here.** These belong to specs 010 and 015. The `RestClient` is used with its default request factory settings and the whole body is read as a `String`. This is a known risk for a slow provider, recorded for spec 010.
+- **No timeouts, retries or streaming here.** These belong to specs 010 and 016. The `RestClient` is used with its default request factory settings and the whole body is read as a `String`. This is a known risk for a slow provider, recorded for spec 010.
 
 ## Architecture
 

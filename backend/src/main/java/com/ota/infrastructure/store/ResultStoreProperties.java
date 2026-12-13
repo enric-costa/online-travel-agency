@@ -16,6 +16,8 @@ public record ResultStoreProperties(
         @DefaultValue("25") Integer pageSize,
         @DefaultValue("dev-only-change-me-cursor-secret") String cursorSecret,
         @DefaultValue("PT1M") Duration cleanupInterval,
+        @DefaultValue("PT10M") Duration staleWindow,
+        @DefaultValue("PT15S") Duration singleFlightWait,
         @DefaultValue Database database) {
 
     /** Connection settings of the Postgres database. */

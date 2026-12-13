@@ -121,6 +121,59 @@ Things to know:
 - Cursors of the previous spec (version 1) are rejected with 400 after the upgrade. Search again.
 - The API gives no total count. The page shows only the number of offers on the current Page.
 
+## Demo: stampede and stale
+
+This shows the stale answer when every provider is down and the 503 when there is nothing to serve. It was run with Docker on the stack in this repository. The stored set normally lives 5 minutes, so the script shortens it to 20 seconds with a temporary Compose override file (`docker-compose.yml` is not edited). The settings are `RESULT_STORE_COMPLETE_TTL`, `RESULT_STORE_PARTIAL_TTL`, `RESULT_STORE_STALE_WINDOW` (10 minutes in `docker-compose.yml`) and `RESULT_STORE_SINGLE_FLIGHT_WAIT` (15 seconds).
+
+1. Create the override file and start the stack:
+
+   ```sh
+   cat > /tmp/ttl-override.yml <<'EOF'
+   services:
+     backend:
+       environment:
+         RESULT_STORE_COMPLETE_TTL: PT20S
+         RESULT_STORE_PARTIAL_TTL: PT20S
+   EOF
+   docker compose -f docker-compose.yml -f /tmp/ttl-override.yml up --build -d --wait
+   ```
+
+2. Search a route. `LHR` to `MAD` on `2026-12-12` exists in the compose catalogue. The first search calls the three mocks and takes a few seconds. All providers are `SUCCESS` and `page.stale` is `false`:
+
+   ```sh
+   curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-12'
+   ```
+
+3. Stop the mocks and wait for the stored set to expire (more than 20 seconds):
+
+   ```sh
+   docker compose stop mock-alpha mock-beta mock-gamma
+   sleep 25
+   ```
+
+4. Repeat the same search. The providers fail, so the backend serves the expired set from the stale window. The answer is 200, comes back at once, has `page.stale` `true` and has no cursors (`nextCursor` and `previousCursor` are `null`). The `providers` statuses are those of the stored set:
+
+   ```sh
+   curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-12'
+   ```
+
+   In the UI at http://localhost:3000 the same search shows the stale notice and the pager is disabled.
+
+5. Search a route never searched before. There is no stored set to fall back on, so the answer is 503 `ALL_PROVIDERS_UNAVAILABLE` with the three providers `FAILED`, and nothing is stored:
+
+   ```sh
+   curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/itineraries?origin=MAD&destination=LHR&date=2026-12-12'
+   ```
+
+6. Tear down and remove the override file:
+
+   ```sh
+   docker compose -f docker-compose.yml -f /tmp/ttl-override.yml down -v
+   rm /tmp/ttl-override.yml
+   ```
+
+The stampede part (many identical searches on a cold store calling each mock once) is covered by the integration tests, not by this script. It answers 503 `SEARCH_UNAVAILABLE` only when a waiting caller exceeds `RESULT_STORE_SINGLE_FLIGHT_WAIT`. The design and its limits (single flight is per Backend instance, stale Pages have no cursors) are in [SOLUTION.md](SOLUTION.md) section 7.6 and [ADR 0013](docs/adr/0013-stampede-and-stale-policy.md).
+
 ## Mock providers
 
 Three mock providers simulate legacy GDS systems. They run from one image and serve the same catalogue (seed `42`) in different formats. Hosts ports `8081`, `8082` and `8083` must be free.

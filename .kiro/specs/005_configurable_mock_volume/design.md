@@ -70,7 +70,7 @@ The cost is linear (Requirement 4.3): about 2,400 segments per day at 2000 itine
 
 ### Capacity at large values
 
-Everything for every day is held in memory in each container. The pool is about 1.6 times a provider's count, so a day at 1,000,000 itineraries per provider holds about 1.6 million itineraries. The measured run of the first version (a pool of 1,000,000) was about 440 MiB per day; scale it by 1.6 until the run is repeated. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 015. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
+Everything for every day is held in memory in each container. The pool is about 1.6 times a provider's count, so a day at 1,000,000 itineraries per provider holds about 1.6 million itineraries. The measured run of the first version (a pool of 1,000,000) was about 440 MiB per day; scale it by 1.6 until the run is repeated. A JVM in a container defaults to about a quarter of the container memory, so large values need `-Xmx` or `JAVA_TOOL_OPTIONS`, or fewer days. A request without filters, or for a busy route, returns very large payloads that the backend reads whole (spec 002) under one deadline (spec 003). These limits belong to spec 016. The measured run of Requirement 4.4 replaces the estimate in `SOLUTION.md`.
 
 ### MockProperties and application.yml (infrastructure, changed)
 

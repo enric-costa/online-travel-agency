@@ -129,7 +129,7 @@ The in-memory evaluation (`OfferFilter.matches`, used on a cache miss, a failed 
 
 - Users need "only these carriers" semantics, which needs a new query shape.
 - The cap of 10 carriers is too low, or measurements show the n-branch query is slower than another plan for many carriers.
-- The write cost of the extra rows matters for 1M-Offer sets (spec 015 and spec 017 measure it).
+- The write cost of the extra rows matters for 1M-Offer sets (spec 016 measures it).
 - A total count of matches becomes necessary.
 
 ## Rejected alternatives

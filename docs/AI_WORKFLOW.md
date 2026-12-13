@@ -571,3 +571,37 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - Frontend component tests (Vitest) for the inputs, carrier parsing, the pager states, paging with the submitted query, discarded cursors, the 410 message, the empty state, 400 messages, the partial notice and stale answers, plus the API client tests and the frontend build.
 - Checkpoints ran the backend and frontend tests after each step.
 - Not verified here: the recorded results of the end-to-end `docker compose up --build` run (task 10.1) and the page in a real browser, which are described in `SOLUTION.md` and the README rather than in this entry.
+
+## Entry 015: cache_stampede_and_stale_policy
+
+### Spec
+`.kiro/specs/015_cache_stampede_and_stale_policy/`. Adds in-process single flight per Search_Key to `CachedFlightSearch` (`SingleFlight`, `FlightOutcome`, `FlightWaitTimeoutException` in `com.ota.domain`), so concurrent identical misses share one aggregation. Adds a stale policy: an expired set is kept for `result-store.stale-window` and served, flagged `page.stale: true` and without cursors, only when a live aggregation is a total failure. `ResultStore` gets `findStale`, the cleanup deletes at `now - staleWindow`, a wait timeout answers 503 `SEARCH_UNAVAILABLE`, and the frontend shows a `StaleNotice`. The decision is recorded in `docs/adr/0013-stampede-and-stale-policy.md`. With the store disabled the behaviour equals spec 014. At the time of this entry tasks 8.2 (manual stack check) and 9.1 (`SOLUTION.md` and README) were not finished.
+
+### Prompts used
+- Spec creation: the spec `.config.kiro` says the fast-task workflow was used (requirements, design, tasks). The prompt itself is not in the repository, so it is not quoted here. From `ROADMAP.md` it was based on the spec 015 entry and on the result store of specs 012 to 014.
+- Execution: an orchestrated run of the tasks. `tasks.meta.json` holds one execution id for all recorded task starts, which fits one orchestrator run that followed the dependency graph in `tasks.md`. The prompts sent to each sub-agent are not stored, so they are not listed.
+- Task 9.2 (this entry) was a task prompt that asked for an honest entry based on the spec files, the git diff and the tests, and to say where the facts are unknown.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented the tasks and the orchestrator owned task status. I cannot tell from the files how many sub-agents ran or in which order beyond the waves in `tasks.md`.
+- `.kiro/steering/architecture.md`: `SingleFlight` and `FlightOutcome` use only JDK types in the domain, `findStale` is added to the `ResultStore` port, and the SQL stays in `PostgresResultStore`. `DomainFlightClassesArchitectureTest` covers the new domain classes.
+- `.kiro/steering/engineering.md`: small increments, checkpoints after the domain and the backend, seeded property tests with 100 or more seeds and no new test library.
+- `.kiro/steering/spec_convention.md`: spec naming, and ADR numbering continued after 0012.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `015`. `git status` shows no commit for this spec yet.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+Only what is visible in the files is listed. The sub-agents' own reports were not available to me.
+- Deliberate behaviour change that rewrote an older test. `CachedFlightSearchTest` used to assert that a failing page read after a hit falls back to the live search (two live calls). The design of this spec raises `PageUnavailableException` instead, with one live call. The test was renamed and its assertion changed in the diff. This is a change of spec 012 behaviour, not a regression, but it is the one place where an existing expectation was replaced.
+- Spec documents were adjusted during the run. `git status` shows modified requirements for specs 010 to 014 and `ROADMAP.md`, `PROPOSED_SOLUTION.md` and ADRs 0003, 0004, 0008, 0009, 0011, 0012. I did not inspect those diffs for this entry, so I cannot say which of them belong to spec 015 or what was wrong in them.
+- `SOLUTION.md` still says in places that stampede protection and stale serving come with spec 015 and that concurrent misses each aggregate (sections around 6, 7.4 and the closing note). These lines are stale until task 9.1 is done. Only the `page.stale` field row was updated so far.
+- The tests use `Thread.sleep(250)` in the end-to-end test of `CachedSearchEndToEndTest`. I did not verify whether it is needed for the concurrency cases or only for the clock, so timing sensitivity under load is unknown.
+- I found no recorded mistake of the sub-agents beyond the above. This is the absence of evidence in the files and not proof that nothing went wrong: the transcripts of the run were not checked.
+
+### How the output was verified
+- Domain tests (seeded, 120 to 150 cases each): one live call per key under concurrency, flights per key, a Follower's page against a reference model, shared and unstored failures, stale only on total failure, and stale eligibility on the fake store. Plus `SingleFlightTest` (7 examples) and `CachedFlightSearchFlightExamplesTest` (7 examples).
+- Adapter tests against Postgres through Testcontainers: `PostgresResultStoreStaleEligibilityPropertyTest` (150 cases), `ExpiredResultSetCleanupPropertyTest`, and new cases in `PostgresResultStoreTest` and `CachedSearchEndToEndTest`.
+- Settings, wiring and API tests: `ResultStoreSettingsValidationPropertyTest`, `ResultStoreStaleWiringTest`, `ResultStoreDisabledNoFlightTest`, `ItinerariesStaleApiTest`, and the architecture tests.
+- Frontend: `ResultsViewStale.test.tsx` and the extended `searchApi.test.ts`. I did not re-run the frontend tests for this entry.
+- For this entry I ran a subset of the backend tests (the single-flight, stale, wiring and architecture classes listed above) with `mvn -o test` in `backend/`. The Surefire reports of those classes show 0 failures and 0 errors. The console output was dominated by logged exceptions from negative-path tests, so I relied on the reports. I did not run the full suite.
+- Not verified: task 8.2, the stack by hand with `docker compose up --build` (search, stop the mocks, see the stale notice, then the 503 on a new route), so there is no recorded demo script yet. The page in a real browser. Several backend instances, since single flight is in process by design (ADR 0013). A long miss with many waiting Followers under real load, which is only reasoned about in the ADR.

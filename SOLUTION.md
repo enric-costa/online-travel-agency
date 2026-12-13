@@ -2,7 +2,7 @@
 
 This is the implementation report for the OTA Flight Aggregation & Cache Optimisation System. It describes what is built, not what is proposed. For the intended direction see [PROPOSED_SOLUTION.md](PROPOSED_SOLUTION.md). For the delivery plan see [ROADMAP.md](ROADMAP.md).
 
-Each spec extends the section it owns. A section marked `Pending: spec NNN` has not been implemented yet and names the spec that fills it. The report is completed and reviewed in spec 019.
+Each spec extends the section it owns. A section marked `Pending: spec NNN` has not been implemented yet and names the spec that fills it. The report is completed and reviewed in spec 017.
 
 ## 1. Architecture and component responsibilities
 
@@ -154,7 +154,7 @@ Search FlightSearch[origin=LIS, destination=FCO, date=2026-01-01]: received 12 o
 
 ### 4.1 Mock providers
 
-Delivered by spec 001. The `mock/` Maven module (Java 25, Spring Boot 4.2.0, no dependency on `backend/`) is built into one image and started three times in `docker-compose.yml`: Alpha, Beta and Gamma. Each container serves the same deterministic Flight Catalogue and differs only in provider identity and wire format. The runtime choice is recorded in [ADR 0002](docs/adr/0002-mock-provider-runtime.md). Spec 009 adds latency and failure configuration and spec 015 adds large dataset profiles.
+Delivered by spec 001. The `mock/` Maven module (Java 25, Spring Boot 4.2.0, no dependency on `backend/`) is built into one image and started three times in `docker-compose.yml`: Alpha, Beta and Gamma. Each container serves the same deterministic Flight Catalogue and differs only in provider identity and wire format. The runtime choice is recorded in [ADR 0002](docs/adr/0002-mock-provider-runtime.md). Spec 009 adds latency and failure configuration and spec 016 adds large dataset profiles.
 
 #### Containers and ports
 
@@ -438,7 +438,7 @@ The adapters are deliberately plain. These are not implemented here:
 
 - Per-provider timeout policy. The `RestClient` is built on a `JdkClientHttpRequestFactory` whose connect and read timeouts both equal `search.provider-timeout` (see `ProvidersConfiguration`), so a hanging provider ends its own call instead of blocking the thread indefinitely. There is one value for everything: no separate connect and read settings, and no per-provider values. Spec 010 decides whether to tune them and adds partial results.
 - Retries and circuit breaking. There is no retry: one failed call is one `ProviderCommunicationException`. Spec 010 decides the policy.
-- Streaming. The whole body is read into a `String` and parsed in memory. This is fine at the current catalogue size and will not hold for the large profiles of spec 015, which needs incremental parsing.
+- Streaming. The whole body is read into a `String` and parsed in memory. This is fine at the current catalogue size and will not hold for the large profiles of spec 016, which needs incremental parsing.
 
 ### 4.3 Real-time aggregation flow
 
@@ -578,7 +578,7 @@ The branches are bounded: at most 10 carriers, each reading at most Page size pl
 
 While the result store is enabled (`result-store.enabled=true`, the default), `offers` holds one Page: at most `result-store.page-size` entries (default 25), ordered by final price ascending, then `itineraryId` ascending. The order is fixed and no parameter changes it. The `page` field carries the cursors to the neighbouring Pages, and a request with a `cursor` returns that Page from the stored set. The same order and page size apply to a live answer, a cached answer and a cursor answer, so the response does not change shape with the cache state. `providers` is unchanged and, for a cached answer or a cursor answer, holds the stored statuses of the aggregation that built the set (section 7). A search without a `cursor` follows the cache flow of section 7. A request with a `cursor` never calls a provider. The order, the cursor, the 410 decision and the reasoning are in section 8.
 
-With the store disabled (`result-store.enabled=false`) the API behaves as before spec 012: `offers` holds the full live result in order of first appearance (see the `offers` row below), `page.size` is the number of offers, both cursors are `null`, and any `cursor` is answered with 400 `INVALID_CURSOR`. A route with more offers than the page size is still read whole from the providers on a miss (A-46, spec 015).
+With the store disabled (`result-store.enabled=false`) the API behaves as before spec 012: `offers` holds the full live result in order of first appearance (see the `offers` row below), `page.size` is the number of offers, both cursors are `null`, and any `cursor` is answered with 400 `INVALID_CURSOR`. A route with more offers than the page size is still read whole from the providers on a miss (A-46, spec 016).
 
 #### Response (200, `application/json`)
 
@@ -596,6 +596,7 @@ The body is an object so later specs can add fields without breaking clients.
 | `page.size` | The number of entries in `offers`. |
 | `page.nextCursor` | The `cursor` value that returns the following Page, or `null` when this is the last Page. |
 | `page.previousCursor` | The `cursor` value that returns the preceding Page, or `null` when this is the first Page. |
+| `page.stale` | `true` when every provider failed and the Page comes from an expired stored set within the stale window. Such a Page has no cursors. `false` otherwise. |
 | `providers` | One entry per provider, always present, also when `offers` is empty. |
 | `providers[].provider` | `ALPHA`, `BETA` or `GAMMA`. |
 | `providers[].status` | `SUCCESS`, `FAILED` or `TIMED_OUT` (see section 4.3). |
@@ -823,7 +824,7 @@ The HTTP connect and read timeouts of the provider adapters are the search timeo
 
 ## 6. Persistence
 
-Delivered by spec 012. Postgres is the single result store. The stored result set is also the cache (section 7). Query and write tuning is added by spec 017.
+Delivered by spec 012. Postgres is the single result store. The stored result set is also the cache (section 7). Query and write tuning is added by spec 016.
 
 ### 6.1 Decision
 
@@ -930,7 +931,7 @@ A set holds only what the aggregation produced: one offer per itinerary id, no o
 
 ## 7. Caching
 
-Delivered by spec 012. Persistence and caching are one result store: the stored result set is the cache. It only avoids provider calls. It never replaces the aggregation, which stays the single source of offers. Stampede protection and a stale policy are added by spec 016.
+Delivered by spec 012. Persistence and caching are one result store: the stored result set is the cache. It only avoids provider calls. It never replaces the aggregation, which stays the single source of offers. Spec 015 added single flight (concurrent misses for one key run one aggregation) and a stale policy (an expired set is served when every provider fails). The decision and its alternatives are in [ADR 0013](docs/adr/0013-stampede-and-stale-policy.md).
 
 ### 7.1 Strategy: cache-aside as a decorator
 
@@ -998,21 +999,81 @@ The key is the `SearchKey`: the date, the origin and the destination, with origi
 | `result-store.page-size` | `RESULT_STORE_PAGE_SIZE` | `25` | Offers in one Page (section 8). Replaces the `response-bound` of spec 012. |
 | `result-store.cursor-secret` | `RESULT_STORE_CURSOR_SECRET` | a development value | Secret that signs cursors (section 8). Replace it in production. |
 | `result-store.cleanup-interval` | `RESULT_STORE_CLEANUP_INTERVAL` | `PT1M` | Delay between two runs of the cleanup job. |
+| `result-store.stale-window` | `RESULT_STORE_STALE_WINDOW` | `PT10M` | How long an expired set stays usable as a stale answer (section 7.6). Zero turns stale serving off. |
+| `result-store.single-flight-wait` | `RESULT_STORE_SINGLE_FLIGHT_WAIT` | `PT15S` | Longest a Follower waits for the Leader of its key (section 7.6). Must be positive. |
 
 - When a set is saved, `expires_at` is its creation time plus the complete TTL, or plus the partial TTL when the set is partial. The partial TTL is shorter so a set missing a provider is retried sooner (the trade-off is in section 10).
 - Expiry is decided by the application clock. `CachedFlightSearch` reads an injected `Clock` and passes `now` to the store, so the database `now()` is never used and TTL tests control time.
 - A set is ready to serve only when its status is `ready` and `expires_at` is later than `now`. A `building` set and an expired set count as a miss. After an expiry the providers are called again and a new set is saved for the same key. If more than one ready set exists for a key, the one with the latest `created_at` is served.
-- `ExpiredResultSetCleanup` runs with a fixed delay of `cleanup-interval`. It deletes every set whose `expires_at` is not later than now, and the cascade removes its offers, carriers and statuses. It never calls a provider. A failed run is logged and retried at the next interval. Expiry is correct without it: an expired set is never served, the job only keeps the database from growing.
-- A missing, zero or negative TTL, page size or cleanup interval stops startup with a message that names the setting and its value, for example `result-store.complete-ttl must be a positive duration but was 'PT0S'`. A blank `cursor-secret` stops startup with a message that names the setting.
+- `ExpiredResultSetCleanup` runs with a fixed delay of `cleanup-interval`. It deletes every set whose `expires_at` plus the stale window is not later than now (`deleteExpired(now - stale window)`), so a set is kept for its TTL plus the window, and the cascade removes its offers, carriers and statuses. It never calls a provider. A failed run is logged and retried at the next interval. Expiry is correct without it: an expired set is never served, the job only keeps the database from growing.
+- A missing, zero or negative TTL, page size, cleanup interval or single-flight wait, or a negative stale window, stops startup with a message that names the setting and its value, for example `result-store.complete-ttl must be a positive duration but was 'PT0S'`. A blank `cursor-secret` stops startup with a message that names the setting.
 
 ### 7.4 Staleness
 
 A cached answer can be up to one TTL old. The stored price is final: the markup and the validation thresholds in force when the set was built are baked into it, and a later change of `pricing.markup-percent` or of the layover settings applies only to sets built after it, once the old ones expire. The consequences are recorded in section 10.
 
-### 7.5 Not yet available
+### 7.5 Delivered elsewhere
 
-- Stampede protection, so concurrent misses for one key run one aggregation, and stale serving: spec 016. Until then concurrent misses each aggregate and each save a set.
 - Pagination by cursor is delivered by spec 013 (section 8) and filters on the stored set by spec 014 (section 4.4, "Filters").
+- Stampede protection and stale serving are delivered by spec 015 (section 7.6).
+
+### 7.6 Single flight and stale policy
+
+Delivered by spec 015 ([ADR 0013](docs/adr/0013-stampede-and-stale-policy.md)). Without it, 50 concurrent identical searches on a cold or just-expired key each called all three providers, 150 calls for one answer.
+
+#### Single flight
+
+`SingleFlight` (`com.ota.domain`) keeps an in-process map from `SearchKey` to a running flight. On a miss, the first caller (Leader) runs the miss path on its own thread: it re-reads the store, and only if nothing is ready it runs the live aggregation and saves the set. Later callers with the same key (Followers) wait on the Leader's future. They hold no database connection.
+
+- The flight shares the outcome (the aggregation or its failure), not the Page. Each caller builds its own Page with its own Offer_Filter, so one flight serves every filter combination.
+- The Leader re-reads the store before aggregating, so a request that missed just before another flight saved its set calls no provider.
+- The key is released before the outcome is published, so the next search starts a new flight and finds the saved set.
+- A Total_Failure, or an exception, is given to the Leader and every Follower of that flight, never saved and never remembered. The next search starts a new flight.
+- A Follower waits at most `RESULT_STORE_SINGLE_FLIGHT_WAIT`. On expiry it stops waiting and the API answers 503 `SEARCH_UNAVAILABLE`. It does not aggregate by itself, because that would bring the stampede back while the providers are slow. The Leader keeps running and saves its set, so a retry is served from the store. An interrupted Follower restores its interrupt flag and gets the same 503.
+- The expiry herd of a partial set (30 seconds) is handled by the same flight. No jitter and no background refresh are used.
+
+```mermaid
+sequenceDiagram
+  participant U1 as Search 1 (Leader)
+  participant U2 as Search 2..N (Followers)
+  participant F as SingleFlight
+  participant S as ResultStore
+  participant L as SearchFlights
+  U1->>F: run(key)
+  U2->>F: run(key)
+  F-->>U2: join the flight, wait up to single-flight-wait
+  F->>S: findReady(key, now)
+  alt ready set found
+    S-->>F: set (no provider call)
+  else miss
+    F->>L: search(FlightSearch)
+    L-->>F: AggregatedResult
+    opt at least one provider succeeded
+      F->>S: save(ResultSet)
+    end
+  end
+  F-->>U1: outcome
+  F-->>U2: same outcome
+  Note over U1,U2: each builds its own Page with its own filter
+  opt Total_Failure
+    U1->>S: findStale(key, now, stale-window)
+    U2->>S: findStale(key, now, stale-window)
+    S-->>U1: expired set within the window, or none
+  end
+```
+
+#### Stale policy
+
+- A set is a Stale_Set when `expires_at` is at or before now and later than now minus `RESULT_STORE_STALE_WINDOW`. The newest one is chosen.
+- It is served only when the live aggregation ends in a Total_Failure (every provider failed or timed out). A live result with at least one successful provider always wins, also when it is partial and a fuller stale set exists.
+- The answer carries the stored offers filtered by the request, the stored provider statuses and `page.stale` true. The frontend shows a notice above the results.
+- A stale Page has no next or previous cursor, because a cursor reads only a fresh set (`findReadyById`, ADR 0011) and would answer 410. The user cannot page past the first Page while the providers are down.
+- With no stale set, a window of zero, or a failed store read (logged at `WARNING`), the Total_Failure is returned and the API answers 503 as before.
+- A zero window turns stale serving off. Retention is the TTL plus the window (section 7.3), so no migration was needed.
+
+#### Multi-instance limitation
+
+The flight is in the memory of one Backend process. With N Backend instances each runs one aggregation per key, so a provider sees at most N calls per key, not one. The Compose_Stack runs one Backend, so it sees one. This is accepted: the factor is the number of instances, not the number of users. A database-level lock, taken without holding a pooled connection during the wait, becomes worth its cost when the instance count produces measurable provider cost or rate limiting (ADR 0013, Decision 3).
 
 ## 8. Pagination
 
@@ -1071,7 +1132,24 @@ A cursor request takes two steps: `findReadyById`, then `readPage`. If the clean
 
 ## 9. Performance and scalability
 
-Pending: spec 015 (large volume handling), spec 017 (indexing, query plans and tuning results) and spec 018 (performance validation).
+Pending: spec 016 (large volume handling, indexing, query plans, tuning results and performance validation).
+
+### 9.1 Scaling strategy: scale out behind a load balancer
+
+The Backend keeps no state in its own memory that a request depends on. Search results, pages and cursors live in Postgres (the Result_Store), so any instance can serve any request, including the next page of a search another instance started. The Backend runs as a Docker container, so the way to serve more users is to run more containers behind a load balancer. Postgres acts as the shared, distributed cache between them.
+
+What this gives:
+
+- **Cache hits scale with instances.** Every instance reads the same stored sets, so a search computed by one instance is a hit for all the others.
+- **No sticky sessions.** Cursors are self-contained and resolved against the store, so the load balancer can use plain round robin.
+- **Stampede protection holds per instance.** Each instance runs at most one aggregation per key (section 7.6), so a provider sees at most N calls per key with N instances, not one call per user.
+
+What it does not give, and what to watch:
+
+- **Postgres is the shared limit.** Scaling the Backend moves the bottleneck to the database: connection pool size across all instances, read load on the offer table, and cleanup. Options are read replicas for page reads and a connection pooler. Neither is built.
+- **Provider calls grow with instances.** The factor is N per key (section 7.6). A database lock becomes worth its cost when provider rate limits or cost make N calls per key a problem.
+- **Distinct keys are not coalesced.** Many different routes at once each cost a full aggregation. Provider rate limits and per-instance thread pools set the ceiling.
+- **Not measured.** The Compose_Stack runs one Backend and no load balancer, and there is no load test yet. This section is the intended strategy, not a measured result. Spec 016 is where it gets validated.
 
 ## 10. Assumptions and trade-offs
 
@@ -1081,13 +1159,13 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 
 | ID | Assumption or trade-off | Reason | Consequence | Introduced by |
 |---|---|---|---|---|
-| A-01 | The stack has no database, cache or message broker yet. Only the backend, frontend and three mock providers run. | Spec 000 delivers a minimal running stack with no business behaviour. | Nothing is persisted or cached. Every search calls all providers. Specs 012 and 016 add storage and caching. | 000 |
+| A-01 | The stack has no database, cache or message broker yet. Only the backend, frontend and three mock providers run. | Spec 000 delivers a minimal running stack with no business behaviour. | Nothing is persisted or cached. Every search calls all providers. Specs 012 and 015 add storage and caching. | 000 |
 | A-02 | The frontend reaches the backend through an nginx proxy on one origin, so no CORS is configured. | A same-origin URL is the simplest setup for a local compose stack. | The backend does not accept cross-origin browser calls. Running the frontend from another origin needs CORS added. | 000 |
 | A-03 | Health is a small hand-written controller (`GET /api/health`), not Spring Boot Actuator. | It avoids a dependency and gives Docker and the frontend one stable URL. | There are no readiness details, metrics or dependency checks. Add Actuator if a later spec needs them. | 000 |
 | A-04 | Spring Boot 4.2.0 on Java 25 is the backend framework ([ADR 0001](docs/adr/0001-backend-framework.md)). The framework is confined to `infrastructure` and the composition root. | Ecosystem fit for HTTP clients, validation, data access and tests, plus Java 25 support. | The stack depends on recent Spring Boot 4.x and Java 25 images. Replacing the framework means rewriting `infrastructure` and the composition root, not the domain. | 000 |
 | A-05 | The mock providers are deterministic. One seed, start date and day count give the same catalogue every time, and all three mocks must be configured with the same values to share it. | Repeatable tests and demos, and shared itineraries that spec 007 can match and compare. | Results do not vary between runs, so the mocks do not model real-world churn. A mock configured differently from the others stops sharing itineraries. | 001 |
 | A-06 | The catalogue is dated: a Catalogue Window of 1 to 31 days (default 7 days from 2026-01-01; compose sets 1 day), with a number of itineraries per day drawn from the mandatory range `MOCK_MIN_ITINERARIES_PER_DAY` to `MOCK_MAX_ITINERARIES_PER_DAY` (compose sets 1 to 1). It is not a daily schedule repeated every day. The spec 001 range of 200 to 999 flights per day is superseded. | Keeps the catalogue small and each day independent of the rest of the window. | Searches outside the window return an empty result, not an error. Volumes of 100k to 1M itineraries per day are possible with more heap (A-29); the backend side belongs to the large-dataset spec. | 001, 005 |
-| A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 015 volumes this means very large responses. Streaming and large profiles are owned by spec 015. | 001 |
+| A-07 | All filters of the mock endpoint are optional, and a request with none returns the whole catalogue for the window. | Simple, predictable mock behaviour. | At spec 016 volumes this means very large responses. Streaming and large profiles are owned by spec 016. | 001 |
 | A-08 | All times are UTC. The mocks and the backend do no time zone normalisation. | Removes time zone ambiguity from the first specs. | Local airport times are not represented. Itinerary identity (spec 007) compares UTC instants. | 001 |
 | A-09 | A shared itinerary has identical segment data in every provider and differs only by price (factor 0.90 to 1.15 of a base price). The mocks also emit deliberately invalid itineraries. | Gives specs 007 and 008 realistic input to deduplicate, price and validate. | Real providers will not always agree so exactly on segment data. The exact key of spec 007 (A-39) would then fail to merge them and may need to be more tolerant. Since spec 008 the invalid itineraries are removed by the backend validation and no longer returned by the API (section 3.2, A-L1 to A-L14). | 001 |
 | A-10 | The mock runtime is Spring Boot, in a separate `mock/` module that does not depend on `backend/` ([ADR 0002](docs/adr/0002-mock-provider-runtime.md)). | Reuses the backend toolchain, build and boundary tests. | Three Spring Boot containers use more memory and start more slowly than a Node or plain JDK server. The `pom.xml` parent is duplicated, so version bumps are made twice. | 001 |
@@ -1095,10 +1173,10 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-12 | `Money` is a `BigDecimal` of scale 2, and an amount with more than two decimals is rejected, never rounded. The currency is three upper-case letters and is not checked against a list. | Prevents silent loss of precision from a provider. | A provider that sends three decimals fails its whole payload (see A-14). A non-existent currency code is accepted. | 002 |
 | A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over an `@HttpExchange` interface on `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md)). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | The proxy is generated at runtime, so annotation mistakes show up at startup or call time. Per-provider transport differences need a change to the shared class. | 002 |
 | A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
-| A-15 | The whole provider response is read into a `String` and parsed in memory. | Fine at the current catalogue size, and simplest to test. | Does not hold for the large profiles of spec 015, which needs incremental parsing. | 002 |
+| A-15 | The whole provider response is read into a `String` and parsed in memory. | Fine at the current catalogue size, and simplest to test. | Does not hold for the large profiles of spec 016, which needs incremental parsing. | 002 |
 | A-16 | The Gamma CSV format has no carrier code field, so the carrier code is taken as the first two characters of the flight number. | The Gamma payload carries only the flight number. | A carrier with a code that is not two characters would be misread. The mock only uses two-letter codes. | 002 |
 | A-17 | Adapters do not retry. One failed call is one `ProviderCommunicationException`. A failure is never reported as an empty list. | Retry policy is a resilience decision. | A transient provider error loses that provider's offers for the search. Spec 010 decided against retries and a circuit breaker (A-L21, A-L22). | 002 |
-| A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 018 decide whether to add a limiter or bulkhead. | 003 |
+| A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 016 decide whether to add a limiter or bulkhead. | 003 |
 | A-19 | One shared deadline applies to the whole search: `start + search.provider-timeout` (default 6 s). The HTTP connect and read timeouts were set to the same value, and spec 010 made them that value plus 2 s (A-L24). | Bounds the search at about one timeout however many providers hang. | There is no per-provider timeout and no separate connect and read setting. A slow but healthy provider gets no more time than a hung one. Spec 010 kept it this way. | 003, 010 |
 | A-20 | A failed or timed-out provider is dropped from the result. The search still succeeds with the offers of the others. The cause is logged, and the outcome carries only the status and elapsed time. | A provider failure must not break the search. | Callers see less data without an error. The outcome has no error detail, and a log is needed to diagnose it. Spec 010 builds the partial-result policy on top. | 003 |
 | A-21 | Offers are returned per provider, in the fixed order `ALPHA`, `BETA`, `GAMMA`, each in the order the provider returned them. There is no merging or ranking. | The result is the same for the same answers however the calls interleave. | This order is the input of the cheapest selection and decides ties between providers. Since spec 007 the API no longer lists the same itinerary once per provider: it returns the cheapest offer per itinerary (A-38). | 003, 007 |
@@ -1109,7 +1187,7 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-26 | Request validation is hand-written and reports every invalid parameter in one response. Bean Validation is not used. | It avoids a dependency, and gives one error path and message format for missing values, bad airport codes and bad dates. | Validation rules are maintained by hand and do not use Bean Validation annotations. | 004 |
 | A-27 | The API path is not versioned (`/api/itineraries`, no `/v1`). The response is a JSON object, not a bare array. | Versioning prefixes are out of scope. The object shape lets later specs add fields without breaking clients. | A breaking change to the contract has no version to hide behind. It would need a new path or a negotiated change. | 004 |
 | A-28 | The volume setting accepts at most 1,000,000 itineraries per day. | The cap matches the upper bound of the assignment. Generation is linear in the count, so the cap is about capacity and not about generation time. | A request above the cap makes the mock fail at startup with a message naming the variable and the cap. A larger volume needs a change to the cap. | 005 |
-| A-29 | From 100,000 itineraries per day upwards the mock needs more heap and fewer days. Measured: 1,000,000 itineraries for one day took about 440 MiB of live heap and about 1 s to generate on an Apple M1 Pro (see section 4.1). Everything is held in memory per container. | The catalogue is generated and kept in memory, so memory grows with days times itineraries. | Set `JAVA_TOOL_OPTIONS`/`-Xmx` and the container memory limit together, or use fewer days. The backend side of large volumes belongs to the large-dataset spec, now spec 015 in [ROADMAP.md](ROADMAP.md). | 005 |
+| A-29 | From 100,000 itineraries per day upwards the mock needs more heap and fewer days. Measured: 1,000,000 itineraries for one day took about 440 MiB of live heap and about 1 s to generate on an Apple M1 Pro (see section 4.1). Everything is held in memory per container. | The catalogue is generated and kept in memory, so memory grows with days times itineraries. | Set `JAVA_TOOL_OPTIONS`/`-Xmx` and the container memory limit together, or use fewer days. The backend side of large volumes belongs to spec 016 (`016_performance_tuning_and_validation`) in [ROADMAP.md](ROADMAP.md). | 005 |
 | A-30 | The coverage guarantees of spec 001 hold only when the day's pool has 10 or more itineraries (always, with a minimum of 10 or more). | Below 10 itineraries the day is too small to contain every kind of itinerary. | With fewer than 10 itineraries per day the catalogue may lack some itinerary kinds, so tests that need full coverage must use at least 10. | 005 |
 | A-31 | The volume settings are mandatory and the legacy generator (200 to 999 flights per day, all-pairs connection search) was removed. A mock without both settings fails at startup naming the missing variable(s). There is one generation path. The compose stack sets both explicitly (1 and 1, with `MOCK_DAYS=1`). | Two generation paths meant two generators to maintain and a hidden default. One path keeps the catalogue explicit and the code smaller. The sized output was unchanged by the removal, checked by fingerprint equality before and after. | Nobody can start a mock with the old 200 to 999 catalogue. Routes and dates used in docs and live tests must exist in the catalogue the configured volume generates; the compose demo route is `LIS` to `FCO` on 2026-01-01. | 005 |
 | A-32 | Connections are built from a direct flight with a new second leg, instead of searching flight pairs. | Searching pairs does not scale to large counts, and the new leg keeps generation linear. | Connections reuse fewer existing flights than the removed pair search did, so the mix of shared flights differs from the spec 001 catalogue. | 005 |
@@ -1153,9 +1231,9 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-L23 | There are no outcome metrics. Failures are only logged. | No monitoring stack exists, and each failure already logs provider, outcome, elapsed time and cause ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)). | Failure rates over time cannot be charted or alerted on. Revisit when a metrics backend is added. | 010 |
 | A-L24 | The HTTP client timeout is the search timeout plus a 2 s margin (`HTTP_TIMEOUT_MARGIN`). The shared deadline therefore decides `TIMED_OUT`, not the client. | Found by the integration tests against the faulty mocks (section 5.5). | An abandoned call can hold its thread for up to the timeout plus 2 s. This does not delay the response. | 010 |
 | A-L25 | The integration tests start the real mock jars as child processes and are skipped, not failed, when the jar is not built. | No new dependency and no Docker needed for a test run. | A build that never runs `mvn -f mock/pom.xml package` silently skips them. Timing checks allow a 1 s margin and assert an upper bound only. | 010 |
-| A-46 | `origin`, `destination` and `date` stay mandatory search parameters. Spec 011 was reduced to the route column only, and the optional-filter implementation was dropped, so date-only searches do not exist. A route search still returns every matching offer in one response, with no result cap. | Keeps the search contract agreed after spec 010. Optional filters would have returned a whole day (up to 1,000,000 itineraries per day, A-28) before any pagination existed. | One route at large mock volumes can still produce a large response, high memory use and slow rendering, and may hit the shared deadline (A-19). The response is bounded by spec 012 (first page of 25 offers) and paged by keyset pagination in spec 013. The read of the providers on a miss is addressed by streaming in spec 015. | 011 |
+| A-46 | `origin`, `destination` and `date` stay mandatory search parameters. Spec 011 was reduced to the route column only, and the optional-filter implementation was dropped, so date-only searches do not exist. A route search still returns every matching offer in one response, with no result cap. | Keeps the search contract agreed after spec 010. Optional filters would have returned a whole day (up to 1,000,000 itineraries per day, A-28) before any pagination existed. | One route at large mock volumes can still produce a large response, high memory use and slow rendering, and may hit the shared deadline (A-19). The response is bounded by spec 012 (first page of 25 offers) and paged by keyset pagination in spec 013. The read of the providers on a miss is addressed by streaming in spec 016. | 011 |
 | A-47 | The cached result is the final result: the markup and the validation thresholds are baked into the stored result set. A change to `pricing.markup-percent`, `validation.min-layover` or `validation.max-layover` takes effect for a search key only after its stored set expires (5 minutes by default for a complete set). Stored sets are not recomputed on a configuration change. | A short TTL bounds the staleness, and recomputing or invalidating stored sets on a configuration change adds complexity for little gain. Both settings are read at startup (A-42, A-L12) and a change already needs a restart. | For up to one TTL after a restart with new settings, clients can still see prices or itineraries computed under the old markup or thresholds, and the same search may differ between instances if they restarted at different times. Clearing the stored sets forces an immediate effect. | 012 |
-| A-48 | A partial result set expires sooner than a complete one: `result-store.partial-ttl` (default 30 seconds) against `result-store.complete-ttl` (default 5 minutes). | A transient provider failure then heals quickly, instead of serving a degraded result for the full TTL. | While a provider stays down, each key re-aggregates once every 30 seconds. Each re-aggregation calls all three providers again, not only the failed one, and can wait up to the provider timeout (default 6 s), so provider load and latency spikes grow. A possibly large set is rewritten each time. The result can flap between partial and complete from one request to the next. Keys that expire together can cause a herd (spec 016). A TTL that is too short defeats the cache and one that is too long hides recovery, so both values are configurable. Rejected for now: not caching partial results (every search then hits the failing provider), and re-querying only the failed provider and merging it into the stored set (more complexity, a possible later improvement). | 012 |
+| A-48 | A partial result set expires sooner than a complete one: `result-store.partial-ttl` (default 30 seconds) against `result-store.complete-ttl` (default 5 minutes). | A transient provider failure then heals quickly, instead of serving a degraded result for the full TTL. | While a provider stays down, each key re-aggregates once every 30 seconds. Each re-aggregation calls all three providers again, not only the failed one, and can wait up to the provider timeout (default 6 s), so provider load and latency spikes grow. A possibly large set is rewritten each time. The result can flap between partial and complete from one request to the next. Concurrent requests of one key at an expiry are collapsed into one aggregation by spec 015 (A-59, A-63). A TTL that is too short defeats the cache and one that is too long hides recovery, so both values are configurable. Rejected for now: not caching partial results (every search then hits the failing provider), and re-querying only the failed provider and merging it into the stored set (more complexity, a possible later improvement). | 012 |
 
 | A-49 | Deep paging is bounded by the TTL of the Result_Set. A cursor points to one stored set and is valid only while that set is `ready` and not expired (5 minutes for a complete set, 30 seconds for a partial one, by default). | A cursor that restarted the search would return different offers and shift Pages under the user (section 8.4, ADR 0011). | After the TTL a cursor answers 410 `RESULT_SET_EXPIRED` and the client must search again and start from the first Page. A user who browses slowly through a partial set can lose it within 30 seconds. A client must handle the 410. | 013 |
 | A-50 | Users go to the next or previous Page. They cannot jump to Page N, and the API returns no total count and no "page x of y". | Keyset needs no count and no offset. A total is a scan of the set, and spec 014 filters would need one per combination (section 8.5). | A UI can offer only next and previous. Jumping or showing a total needs a contract change and a count strategy. | 013 |
@@ -1168,9 +1246,14 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-56 | Cursors of spec 013 (version 1) are invalid after this spec is deployed and answer 400 `INVALID_CURSOR`. Version 2 cursors carry the filter. | The filter must be bound to the cursor, which changes the payload. Keeping a second format alive for at most one TTL was not worth it (ADR 0012). | A user holding an old cursor sees an error and repeats the search. The exposure is at most the TTL of a stored set, 5 minutes for a complete set. | 014 |
 | A-57 | `maxPrice` is inclusive and compares the final price, markup included. It accepts at most two decimals and `0`. The base price is not compared or exposed. | The final price is the only price the user sees, and "up to" reads as less than or equal. | An offer at exactly the value matches. A user cannot filter on the provider price. A value with more than two decimals is rejected, not rounded. | 014 |
 | A-58 | The carrier index denormalises the final price into `offer_carrier` and a request accepts at most 10 distinct carriers. | The price in the index gives the order without the `offer` table, and the cap bounds the rows read by the several-carrier query ([ADR 0012](docs/adr/0012-search-filters.md)). | Extra storage and write cost on every save, and a migration that rewrites existing rows. An eleventh carrier answers 400 `INVALID_CARRIER`. Write cost on 1M-offer sets is not measured yet. | 014 |
+| A-59 | Single flight is in process: one `SingleFlight` map per Backend instance, keyed by `SearchKey` ([ADR 0013](docs/adr/0013-stampede-and-stale-policy.md)). | A waiting Follower holds no database connection, nothing new is deployed, and the outcome is shared in memory so each caller builds its own filtered Page. A `building` row or an advisory lock would need polling or a connection per waiter. | With N instances, a provider can get N calls per key instead of one. Move to a database-level lock when this is a measurable cost or rate-limit problem. | 015 |
+| A-60 | A stale set is served only when every provider failed, and only within `result-store.stale-window` (default 10 minutes) after expiry. A live result with at least one successful provider always wins. | Freshness is not traded for availability when availability is not at risk, and the user is told with `page.stale`. | A partial failure returns the partial live result even when a fuller stale set exists. Stored sets live 10 minutes longer by default, which adds storage. Stale-while-revalidate and negative caching were rejected. | 015 |
+| A-61 | A stale Page has no Cursors. | A Cursor reads only a fresh set (`findReadyById`), so one into a stale set would answer 410. | While the providers are down a user sees the first Page only and cannot page further. | 015 |
+| A-62 | A long miss holds its Followers. A Follower waits at most `result-store.single-flight-wait` (default 15 seconds) and then gets 503 `SEARCH_UNAVAILABLE`, without starting its own aggregation. The Leader still finishes and saves. | An own aggregation after the bound would recreate the stampede exactly when the providers are slow. | A miss longer than the bound is worse for Followers than for the Leader, and a retry a few seconds later is served from the store. Parked Followers occupy request threads. The bound must stay above the provider timeout (6 s) plus the save time, and large sets (spec 016) may need a larger value. | 015 |
+| A-63 | Failures are shared by the flight but neither stored nor remembered. | A temporary outage does not stick after the providers recover. Retry policy belongs to [ADR 0008](docs/adr/0008-provider-resilience-policy.md). | During a long outage every search after a flight ends starts a new flight, one per key at a time. The partial-set expiry herd is handled by the flight, with no jitter. | 015 |
 
-Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 016) and measured limits (spec 018). The register is consolidated and reviewed in spec 019.
+Still to be measured or decided, and added to this register when delivered: measured limits (spec 016). The register is consolidated and reviewed in spec 017.
 
 ## 11. AI tools and workflows
 
-Pending: spec 019 (summary). The running log is [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md), and each spec adds an entry as part of its definition of done.
+Pending: spec 017 (summary). The running log is [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md), and each spec adds an entry as part of its definition of done.

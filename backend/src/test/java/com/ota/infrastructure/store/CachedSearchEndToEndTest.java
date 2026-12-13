@@ -316,6 +316,95 @@ class CachedSearchEndToEndTest {
         assertThat(providerCalls()).as("a search without cursor calls the providers again").isEqualTo(6);
     }
 
+    /**
+     * Spec 015, through the HTTP API: 50 identical searches start together on a cold store and the single
+     * flight lets only one aggregation reach the mocks.
+     *
+     * <b>Validates: Requirements 2.2, 10.1</b>
+     */
+    @Test
+    void fiftyConcurrentIdenticalSearchesOnAColdStoreCallEachMockOnce() throws Exception {
+        List<JsonNode> bodies = concurrentSearches(50, 200);
+
+        assertThat(PROXIES).extracting(CountingProxy::calls).containsExactly(1, 1, 1);
+        assertThat(bodies.stream().map(CachedSearchEndToEndTest::offerIds).distinct().count())
+                .as("every search answers the same first Page").isEqualTo(1);
+        assertThat(bodies).allSatisfy(body -> assertThat(body.get("page").get("stale").asBoolean()).isFalse());
+        assertThat(jdbc.sql("select count(*) from result_set").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    /**
+     * <b>Validates: Requirements 6.1, 10.2</b>
+     */
+    @Test
+    void fiftyConcurrentSearchesAfterAPartialSetExpiredCallEachMockAtMostOnce() throws Exception {
+        PROXIES.get(2).failing(true);
+        firstPage();
+        PROXIES.forEach(CountingProxy::reset);
+        CLOCK.set(T0.plusSeconds(30));
+
+        List<JsonNode> bodies = concurrentSearches(50, 200);
+
+        assertThat(PROXIES).extracting(CountingProxy::calls).allSatisfy(calls -> assertThat(calls).isLessThanOrEqualTo(1));
+        assertThat(bodies.stream().map(CachedSearchEndToEndTest::offerIds).distinct().count()).isEqualTo(1);
+    }
+
+    /**
+     * <b>Validates: Requirements 4.1, 10.3</b>
+     */
+    @Test
+    void allMocksFailingWithAnExpiredSetWithinTheWindowServesItFlaggedStale() throws Exception {
+        JsonNode live = get(searchUri(null), 200);
+        List<String> expected = offerIds(live);
+        PROXIES.forEach(CountingProxy::reset);
+        PROXIES.forEach(proxy -> proxy.failing(true));
+        // The set expired a minute ago, the default stale window is ten minutes.
+        CLOCK.set(T0.plus(Duration.ofMinutes(6)));
+
+        JsonNode stale = get(searchUri(null), 200);
+
+        assertThat(stale.get("page").get("stale").asBoolean()).isTrue();
+        assertThat(offerIds(stale)).isEqualTo(expected);
+        assertThat(stale.get("page").get("nextCursor").isNull()).isTrue();
+        assertThat(stale.get("page").get("previousCursor").isNull()).isTrue();
+        assertThat(providerCalls()).as("the providers were tried").isEqualTo(3);
+    }
+
+    /**
+     * <b>Validates: Requirements 4.3, 10.4, 10.5</b>
+     */
+    @Test
+    void allMocksFailingWithNoSetAnswers503AndStoresNothing() throws Exception {
+        PROXIES.forEach(proxy -> proxy.failing(true));
+
+        JsonNode body = get(searchUri(null), 503);
+
+        assertThat(body.get("code").asString()).isEqualTo("ALL_PROVIDERS_UNAVAILABLE");
+        assertThat(jdbc.sql("select count(*) from result_set").query(Integer.class).single()).isZero();
+        assertThat(providerCalls()).isEqualTo(3);
+    }
+
+    /** Sends {@code count} identical searches released together by a latch and returns their bodies. */
+    private List<JsonNode> concurrentSearches(int count, int expectedStatus) throws Exception {
+        var ready = new java.util.concurrent.CountDownLatch(count);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(count)) {
+            List<java.util.concurrent.Future<JsonNode>> futures = java.util.stream.IntStream.range(0, count)
+                    .mapToObj(i -> executor.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        return get(searchUri(null), expectedStatus);
+                    })).toList();
+            ready.await();
+            go.countDown();
+            List<JsonNode> bodies = new ArrayList<>();
+            for (var future : futures) {
+                bodies.add(future.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            return bodies;
+        }
+    }
+
     private URI searchUri(String cursor) {
         return URI.create("http://localhost:" + port + "/api/itineraries?origin=" + SEARCH.origin()
                 + "&destination=" + SEARCH.destination() + "&date=" + SEARCH.date()

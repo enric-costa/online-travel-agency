@@ -244,6 +244,68 @@ class PostgresResultStoreTest {
                         + "(select id from result_set)").query(Long.class).single()).isZero();
     }
 
+    // ---- Spec 015 examples: stale lookup and retention at the window boundaries ----
+
+    private static final Duration WINDOW = Duration.ofMinutes(10);
+
+    @Test
+    void findStaleBoundariesAreInclusiveAtExpiryAndExclusiveAtTheWindowEnd() {
+        Random random = new Random(21);
+        Instant now = T0.plus(Duration.ofHours(1));
+        Instant[] expiries = {now.plusMillis(1), now, now.minus(WINDOW).plusMillis(1), now.minus(WINDOW),
+                now.minus(WINDOW).minusMillis(1)};
+        boolean[] stale = {false, true, true, false, false};
+
+        for (int i = 0; i < expiries.length; i++) {
+            jdbc.sql("delete from result_set").update();
+            store.save(new ResultSet(KEY, randomOffers(random, 2), outcomes(random),
+                    expiries[i].minusSeconds(60), expiries[i]));
+
+            assertThat(store.findStale(KEY, now, WINDOW).isPresent())
+                    .as("set expiring %s, now %s, window %s", expiries[i], now, WINDOW).isEqualTo(stale[i]);
+        }
+    }
+
+    @Test
+    void findStaleIgnoresBuildingSetsAndOtherKeysAndReturnsTheNewestStaleSet() {
+        Random random = new Random(22);
+        Instant now = T0.plus(Duration.ofHours(1));
+        Instant expiry = now.minusSeconds(60);
+        store.save(new ResultSet(KEY, randomOffers(random, 3), outcomes(random), now.minusSeconds(400), expiry));
+        List<PricedItinerary> newer = randomOffers(random, 2);
+        store.save(new ResultSet(KEY, newer, outcomes(random), now.minusSeconds(300), expiry.plusSeconds(10)));
+        insertBuildingSet(KEY, now.minusSeconds(100), expiry);
+        store.save(new ResultSet(new SearchKey(KEY.date(), "BCN", "MAD"), randomOffers(random, 1), outcomes(random),
+                now.minusSeconds(50), expiry));
+
+        ReadySetRef ref = store.findStale(KEY, now, WINDOW).orElseThrow();
+
+        assertThat(ref.offerCount()).isEqualTo(2);
+        assertThat(store.readPage(ref, OfferFilter.NONE, com.ota.domain.Direction.FORWARD, Optional.empty(), 10)
+                .offers()).containsExactlyElementsOf(OfferOrder.firstOf(newer, 10));
+        assertThat(store.findReady(KEY, now)).as("a stale set is not ready").isEmpty();
+        assertThat(store.findReadyById(ref.id(), now)).as("a stale set is not served by id").isEmpty();
+    }
+
+    @Test
+    void deleteExpiredAtNowMinusTheWindowKeepsTheSetsUntilTheirWindowEnds() {
+        Random random = new Random(23);
+        Instant now = T0.plus(Duration.ofHours(1));
+        Instant[] expiries = {now.minus(WINDOW).minusMillis(1), now.minus(WINDOW), now.minus(WINDOW).plusMillis(1),
+                now};
+        for (Instant expiry : expiries) {
+            store.save(new ResultSet(KEY, randomOffers(random, 2), outcomes(random), expiry.minusSeconds(60), expiry));
+        }
+
+        int deleted = store.deleteExpired(now.minus(WINDOW));
+
+        assertThat(deleted).as("only the sets whose expiry plus the window is not after now").isEqualTo(2);
+        assertThat(count("result_set")).isEqualTo(2);
+        assertThat(store.findStale(KEY, now, WINDOW)).as("the newest is stale, expiry equals now").isPresent();
+        assertThat(store.findStale(KEY, now.plusMillis(1), WINDOW).orElseThrow().expiresAt())
+                .isEqualTo(now.truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+    }
+
     @Test
     void aFailedSaveLeavesNoReadySetAndNoRows() {
         Random random = new Random(13);

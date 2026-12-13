@@ -37,7 +37,7 @@ const allSuccess: ProviderStatus[] = [
 ]
 
 function searchResponse(offers: Offer[], providers: ProviderStatus[] = allSuccess): SearchResponse {
-  return { offers, providers, page: { size: offers.length, nextCursor: null, previousCursor: null } }
+  return { offers, providers, page: { size: offers.length, nextCursor: null, previousCursor: null, stale: false } }
 }
 
 /** A minimal fetch Response stand-in: the API module only reads `status` and `json()`. */

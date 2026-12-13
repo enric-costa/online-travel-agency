@@ -56,7 +56,8 @@ const isPageInfo = (value: unknown): boolean =>
   typeof value.size === 'number' &&
   Number.isFinite(value.size) &&
   isCursor(value.nextCursor) &&
-  isCursor(value.previousCursor)
+  isCursor(value.previousCursor) &&
+  typeof value.stale === 'boolean'
 
 // Checks only the fields the page reads.
 function isSearchResponse(value: unknown): value is SearchResponse {

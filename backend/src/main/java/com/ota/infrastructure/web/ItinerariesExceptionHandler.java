@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.ota.domain.CursorNotSupportedException;
 import com.ota.domain.FlightSearch;
+import com.ota.domain.FlightWaitTimeoutException;
 import com.ota.domain.PageUnavailableException;
 import com.ota.domain.ResultSetExpiredException;
 import com.ota.domain.SearchInterruptedException;
@@ -57,6 +58,13 @@ class ItinerariesExceptionHandler {
     @ExceptionHandler(SearchInterruptedException.class)
     ProblemDetail interrupted(SearchInterruptedException e) {
         LOG.log(System.Logger.Level.WARNING, "Search interrupted before completing", e);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Search unavailable",
+                "The search could not be completed. Please try again.", "SEARCH_UNAVAILABLE");
+    }
+
+    @ExceptionHandler(FlightWaitTimeoutException.class)
+    ProblemDetail flightWaitTimeout(FlightWaitTimeoutException e) {
+        LOG.log(System.Logger.Level.WARNING, "Timed out waiting for a search already running for the same key", e);
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Search unavailable",
                 "The search could not be completed. Please try again.", "SEARCH_UNAVAILABLE");
     }
