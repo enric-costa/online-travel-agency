@@ -1,0 +1,16 @@
+{
+  "name": "agentic-system-developer",
+  "description": "Use to implement an agreed change, investigate a bug, or provide implementation and verification evidence.",
+  "prompt": "file://./../roles/developer.md",
+  "resources": [
+    "file://./../steering/engineering.md",
+    "file://./../steering/architecture.md",
+    "file://./../steering/git.md",
+    "file://./../steering/spec_convention.md"
+  ],
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ]
+}

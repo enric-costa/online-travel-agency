@@ -35,7 +35,7 @@
 
 - **Stage 1 (specs 000 to 006): working end-to-end product.** Milestone M1: a user searches and sees aggregated results from all three mocks.
 - **Stage 2 (specs 007 to 014): all business requirements.** Milestone M2: dedup, cheapest offer, markup, validation, resilience, the cached result store, keyset pagination, filters and the minimal UI.
-- **Stage 3 (specs 015 to 017): scalability and optimisation.** Milestone M3: cache stampede and stale policy, large-volume handling, database tuning and performance validation, and the final report.
+- **Stage 3 (specs 015 and 016): scalability and optimisation.** Milestone M3: cache stampede and stale policy, large-volume handling, database tuning and performance validation. The final `SOLUTION.md` and README were written outside the spec flow (see the change log).
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
     B009[009] --> B010[010] --> B011[011] --> B012[012] --> B013[013] --> B014[014 M2]
   end
   subgraph S3[Stage 3: scalability]
-    C015[015] --> C016[016] --> C017[017 M3]
+    C015[015] --> C016[016 M3]
   end
   A006 --> B007
   B014 --> C015
@@ -74,7 +74,6 @@ flowchart LR
 | 014 | `014_search_filters_and_ui` | Milestone M2: users filter by max price and carrier before pagination, and the minimal UI exposes filters and paging. |
 | 015 | `015_cache_stampede_and_stale_policy` | One aggregation per key under concurrent identical searches, and explicit stale-serving rules. |
 | 016 | `016_performance_tuning_and_validation` | Up to 1M offers per mock are handled on the cache-miss path with bounded memory, indexes, bulk writes, pool and cleanup are tuned from measurements, and there is evidence at 100k to 1M volumes with an honest list of limits. |
-| 017 | `017_solution_report_final` | Milestone M3: `SOLUTION.md` is the complete deliverable required by the assignment. |
 
 ## Detailed specifications
 
@@ -625,34 +624,6 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` performance and scalability section (large volume handling, indexing, query plans, cleanup, tuning results, the numbers and the environment, and the interplay with timeouts) and the 012 ADR with the measured Postgres numbers. AI_WORKFLOW entry.
 
-### 017_solution_report_final
-
-**Outcome:** Milestone M3. `SOLUTION.md` is the complete deliverable required by the assignment.
-
-**Scope:**
-- Consolidate and edit `SOLUTION.md`: architecture and component responsibilities; hexagonal modules and boundaries; domain and data model; provider integration and aggregation flow; resilience; persistence and caching (result store, key, TTL, expiry and cleanup); pagination trade-offs (keyset vs offset up to 1M rows); performance; limitations and trade-offs.
-- AI tools, agents, prompts and workflows, consolidated from `docs/AI_WORKFLOW.md`, with the learnings: what worked, what the AI got wrong, how the work was verified.
-- Update `PROPOSED_SOLUTION.md` pointers.
-- Final README with run and test instructions.
-- Confirm that a clean `docker compose up --build` and the full test suite work.
-
-**Non-goals:** No new features.
-
-**Acceptance criteria:**
-- Given the final repo, when a reviewer reads `SOLUTION.md`, then every required topic in the assignment's delivery section is covered and consistent with the code.
-- Given a clean clone, when `docker compose up --build` runs, then the full stack boots.
-- Given the traceability table, when checked, then every requirement points to implemented and documented behaviour.
-
-**Dependencies:** All previous specs.
-
-**Risks and open questions:** Documentation drift (mitigated by the per-spec doc updates). The ADR index must be complete.
-
-**Requirements covered:** D1, D2, D3, D4, N1, N3.
-
-**Tests and verification:** Full test suite run. Clean-clone compose boot. Doc review checklist against section 4 of `ASSIGNMENT.md`.
-
-**Documentation updates:** Final `SOLUTION.md`, README and ADR index.
-
 ## Requirement traceability
 
 Requirement IDs extracted from `docs/ASSIGNMENT.md`:
@@ -683,11 +654,11 @@ Mapping to iterations:
 | F5 | 006, 011, 014 | Minimal page, route column, then filters and paging in 014. |
 | N1 | 000, 002, 003, 007, 008, 012 | Architecture test in 002. Each spec keeps domain rules framework-free, and the store stays behind a port. |
 | N2 | 009, 010, 014, 015, 016 | Failure simulation, resilience, visible partial results, stale policy, miss time versus timeouts, measurement. |
-| N3 | 000, 001, 006, 012, 017 | Compose stack grows with each spec (Postgres from 012). Final clean-clone check in 017. |
-| D1 | 000 (test setup), every spec (tests), 017 (full run) | |
-| D2 | 000, every spec (AI_WORKFLOW and ADR entries), 012, 017 | |
-| D3 | 012, 013, 016, 017 | |
-| D4 | 012 (assumptions and trade-offs), 015, 016, 017 | Limitations are also noted by each spec. |
+| N3 | 000, 001, 006, 012 | Compose stack grows with each spec (Postgres from 012). |
+| D1 | 000 (test setup), every spec (tests) | |
+| D2 | 000, every spec (AI_WORKFLOW and ADR entries), 012 | Final `SOLUTION.md` written outside the spec flow. |
+| D3 | 012, 013, 016 | |
+| D4 | 012 (assumptions and trade-offs), 015, 016 | Limitations are also noted by each spec. |
 
 Every spec maps to at least one requirement.
 
@@ -727,3 +698,4 @@ Every spec maps to at least one requirement.
 | 2026-12-13 | Renamed `013_sorting_and_keyset_pagination` to `013_keyset_pagination`. The fixed order (price, then id) already comes from 012, and the assignment does not ask for user-selectable sorting. The spec is now about the cursor, the page size, cursor expiry and the total count. | Author decision. |
 | 2026-12-13 | Merged `014_search_filters` and `015_page_filters_pagination_states` into `014_search_filters_and_ui` (Milestone M2): the filters API and the UI that exposes filters and paging are one spec, because neither is useful without the other. Every later spec shifted down by one (`016_large_dataset_mocks` is now 015, up to `020_solution_report_final`, now 019; 20 specs, 000 to 019). Stage ranges became 000 to 006, 007 to 014 and 015 to 019. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 013 exist and only specs not yet created were renumbered. | Author request: filters without the UI, or the UI without filters, do not make sense on their own. |
 | 2026-12-13 | Dropped `015_large_dataset_mocks` as a standalone spec and merged `017_database_optimisation` and `018_performance_validation` with its backend work into `016_performance_tuning_and_validation`: one benchmark harness first, then streaming parsers, batched bulk inserts and the memory bound on the miss path, then tuning from measurements, then validation at 100k to 1M. `016_cache_stampede_and_stale_policy` became 015 and `019_solution_report_final` became 017. Stage 3 is now 015 to 017 (18 specs, 000 to 017). Stage ranges became 000 to 006, 007 to 014 and 015 to 017. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 014 exist and only specs not yet created were renumbered. | Author request: the 1M mock volume is already covered by the 005 settings and was run manually, so a mock spec added nothing. Tuning and validation are one measurement loop that needs one harness. |
+| 2026-12-13 | Dropped `017_solution_report_final`. Stage 3 is now 015 and 016 (17 specs, 000 to 016). The final `SOLUTION.md` (shorter, three sections as in the assignment) and the README were written directly, without a spec. No spec folder 017 ever existed, so no number was reused. | Author decision: the final report is documentation, not a feature, so it does not need the spec flow. |

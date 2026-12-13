@@ -92,9 +92,9 @@ Deduplication, cheapest offer with the 5% markup, itinerary validation, mock lat
 
 **Milestone M2:** all functional requirements are implemented. Repeated searches are served from the result store, and the minimal UI exposes filters, pagination and partial-provider notices.
 
-### Stage 3: Scalability and optimisation (specs 015 to 017)
+### Stage 3: Scalability and optimisation (specs 015 and 016)
 
-The cache stampede and stale-result policy, then one performance spec that handles large volumes on the cache-miss path, tunes the database from measurements and validates performance against the assignment's volumes, and the final report.
+The cache stampede and stale-result policy, then one performance spec that handles large volumes on the cache-miss path, tunes the database from measurements and validates performance against the assignment's volumes. The final report is `SOLUTION.md`, written outside the spec flow.
 
 **Milestone M3:** large-volume handling, stampede protection, tuning and measured performance are in place, and `SOLUTION.md` is the complete deliverable.
 
