@@ -1,6 +1,7 @@
 package com.ota.infrastructure.web;
 
 import com.ota.domain.Direction;
+import com.ota.domain.OfferFilter;
 import com.ota.domain.PageAnchor;
 import com.ota.domain.SearchKey;
 import com.ota.domain.SortPosition;
@@ -11,6 +12,8 @@ import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -22,13 +25,14 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Turns a {@link PageAnchor} into an opaque cursor and back. A cursor is
  * {@code base64url(payload) + "." + base64url(HMAC-SHA256(secret, payload))}, where the payload is compact
- * JSON {@code {"v":1,"d":"F|B","s":"<uuid>","k":"2027-03-01|LIS|AMS","p":"123.45","i":"<itinerary id>"}}.
+ * JSON {@code {"v":1,"d":"F|B","s":"<uuid>","k":"2027-03-01|LIS|AMS","p":"123.45","i":"<itinerary id>",
+ * "m":"<max price>"|null,"c":["<sorted carrier codes>"]}}. Version 1 cursors are rejected.
  * The cursor is tamper-evident, not secret. The signature is checked in constant time before the payload is
  * parsed. Every failure is an {@link InvalidCursorException} whose message holds no cursor content.
  */
 final class CursorCodec {
 
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final String MAC_ALGORITHM = "HmacSHA256";
     private static final String INVALID = "The cursor is not valid";
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -53,6 +57,8 @@ final class CursorCodec {
         // Plain string keeps the scale, so the decoded position equals the encoded one.
         payload.put("p", anchor.position().price().toPlainString());
         payload.put("i", anchor.position().itineraryId());
+        payload.put("m", anchor.filter().maxPrice().map(BigDecimal::toPlainString).orElse(null));
+        payload.put("c", List.copyOf(anchor.filter().carriers()));
         byte[] bytes = mapper.writeValueAsBytes(payload);
         return ENCODER.encodeToString(bytes) + "." + ENCODER.encodeToString(sign(bytes));
     }
@@ -93,7 +99,7 @@ final class CursorCodec {
     }
 
     private static PageAnchor parse(JsonNode node) {
-        if (!node.isObject() || node.size() != 6) {
+        if (!node.isObject() || node.size() != 8) {
             throw new IllegalArgumentException("unexpected payload");
         }
         JsonNode version = node.get("v");
@@ -113,7 +119,29 @@ final class CursorCodec {
                 UUID.fromString(text(node, "s")),
                 new SearchKey(LocalDate.parse(searchKey[0]), searchKey[1], searchKey[2]),
                 direction,
-                new SortPosition(new BigDecimal(text(node, "p")), text(node, "i")));
+                new SortPosition(new BigDecimal(text(node, "p")), text(node, "i")),
+                filter(node));
+    }
+
+    private static OfferFilter filter(JsonNode node) {
+        JsonNode max = node.get("m");
+        JsonNode carriers = node.get("c");
+        if (max == null || carriers == null || !carriers.isArray() || !(max.isNull() || max.isString())) {
+            throw new IllegalArgumentException("bad filter");
+        }
+        List<String> codes = carriers.valueStream().map(c -> {
+            if (!c.isString()) {
+                throw new IllegalArgumentException("bad carrier");
+            }
+            return c.stringValue();
+        }).toList();
+        OfferFilter filter = new OfferFilter(
+                max.isNull() ? Optional.empty() : Optional.of(new BigDecimal(max.stringValue())),
+                java.util.Set.copyOf(codes));
+        if (!List.copyOf(filter.carriers()).equals(codes)) {
+            throw new IllegalArgumentException("carriers are not canonical");
+        }
+        return filter;
     }
 
     private static String text(JsonNode node, String field) {

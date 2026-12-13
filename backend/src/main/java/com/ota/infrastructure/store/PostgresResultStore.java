@@ -1,6 +1,7 @@
 package com.ota.infrastructure.store;
 
 import com.ota.domain.Direction;
+import com.ota.domain.OfferFilter;
 import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOutcome;
@@ -39,6 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class PostgresResultStore implements ResultStore {
 
     static final int CHUNK_SIZE = 1000;
+    static final int MAX_CARRIERS = 10;
 
     private static final Logger LOG = Logger.getLogger(PostgresResultStore.class.getName());
 
@@ -91,7 +93,7 @@ public class PostgresResultStore implements ResultStore {
     }
 
     @Override
-    public StoredPage readPage(ReadySetRef set, Direction direction, Optional<SortPosition> from, int limit) {
+    public StoredPage readPage(ReadySetRef set, OfferFilter filter, Direction direction, Optional<SortPosition> from, int limit) {
         if (limit <= 0) {
             throw new IllegalArgumentException("limit must be positive but was " + limit);
         }
@@ -99,12 +101,18 @@ public class PostgresResultStore implements ResultStore {
         if (!forward && from.isEmpty()) {
             throw new IllegalArgumentException("a backward read requires a position");
         }
-        JdbcClient.StatementSpec statement = jdbc.sql(pageSql(forward, from.isPresent()));
-        statement = statement.param(set.id());
-        if (from.isPresent()) {
-            statement = statement.param(from.get().price()).param(from.get().itineraryId());
+        List<String> carriers = List.copyOf(filter.carriers());
+        if (carriers.size() > MAX_CARRIERS) {
+            throw new IllegalArgumentException("at most " + MAX_CARRIERS + " carriers but was " + carriers.size());
         }
-        List<PricedItinerary> read = statement.param(limit + 1).query((rs, n) -> rows.fromRow(rs)).list();
+        List<Object> params = new ArrayList<>();
+        String sql = filteredPageSql(forward, from.isPresent(), filter.maxPrice().isPresent(), carriers.size());
+        bindPageParameters(params, set.id(), filter, carriers, from, limit + 1);
+        JdbcClient.StatementSpec statement = jdbc.sql(sql);
+        for (Object param : params) {
+            statement = statement.param(param);
+        }
+        List<PricedItinerary> read = statement.query((rs, n) -> rows.fromRow(rs)).list();
         boolean hasMore = read.size() > limit;
         List<PricedItinerary> page = new ArrayList<>(read.subList(0, Math.min(read.size(), limit)));
         if (!forward) {
@@ -123,6 +131,64 @@ public class PostgresResultStore implements ResultStore {
         String order = forward ? "final_price, id" : "final_price desc, id desc";
         return "select " + OfferRowMapper.SELECT_COLUMNS
                 + " from offer where result_set_id = ?" + condition + " order by " + order + " limit ?";
+    }
+
+    /**
+     * The page query for a filter. The text depends only on the shape (direction, whether a position
+     * and a price bound are present, and how many carriers), never on a filter value. Three shapes:
+     * no carrier (keyset query on {@code offer}), one carrier (ordered scan of the carrier index
+     * joined to {@code offer} by primary key) and several carriers (one bounded ordered branch per
+     * carrier, {@code union}, order, limit, join). Package-private for the plan tests.
+     */
+    static String filteredPageSql(boolean forward, boolean positioned, boolean priceBound, int carrierCount) {
+        if (carrierCount == 0) {
+            String price = priceBound ? " and final_price <= ?" : "";
+            String condition = positioned ? " and (final_price, id) " + (forward ? ">" : "<") + " (?, ?)" : "";
+            String order = forward ? "final_price, id" : "final_price desc, id desc";
+            return "select " + OfferRowMapper.SELECT_COLUMNS
+                    + " from offer where result_set_id = ?" + price + condition + " order by " + order + " limit ?";
+        }
+        String order = forward ? "final_price, offer_id" : "final_price desc, offer_id desc";
+        String branch = "select final_price, offer_id from offer_carrier where result_set_id = ? and carrier_code = ?"
+                + (priceBound ? " and final_price <= ?" : "")
+                + (positioned ? " and (final_price, offer_id) " + (forward ? ">" : "<") + " (?, ?)" : "")
+                + " order by " + order + " limit ?";
+        String candidates = carrierCount == 1
+                ? branch
+                : "select final_price, offer_id from ("
+                        + IntStream.range(0, carrierCount).mapToObj(i -> "(" + branch + ")")
+                                .collect(java.util.stream.Collectors.joining(" union "))
+                        + ") u order by " + order + " limit ?";
+        String columns = java.util.Arrays.stream(OfferRowMapper.SELECT_COLUMNS.split(", "))
+                .map(c -> "o." + c)
+                .collect(java.util.stream.Collectors.joining(", "));
+        return "select " + columns + " from (" + candidates + ") c"
+                + " join offer o on o.result_set_id = ? and o.id = c.offer_id"
+                + " order by " + (forward ? "c.final_price, c.offer_id" : "c.final_price desc, c.offer_id desc");
+    }
+
+    /** Binds the values of {@link #filteredPageSql} in the order its placeholders appear. */
+    private static void bindPageParameters(
+            List<Object> params, UUID setId, OfferFilter filter, List<String> carriers,
+            Optional<SortPosition> from, int rowLimit) {
+        if (carriers.isEmpty()) {
+            params.add(setId);
+            filter.maxPrice().ifPresent(params::add);
+            from.ifPresent(p -> { params.add(p.price()); params.add(p.itineraryId()); });
+            params.add(rowLimit);
+            return;
+        }
+        carriers.forEach(carrier -> {
+            params.add(setId);
+            params.add(carrier);
+            filter.maxPrice().ifPresent(params::add);
+            from.ifPresent(p -> { params.add(p.price()); params.add(p.itineraryId()); });
+            params.add(rowLimit);
+        });
+        if (carriers.size() > 1) {
+            params.add(rowLimit);
+        }
+        params.add(setId);
     }
 
     @Override
@@ -184,17 +250,19 @@ public class PostgresResultStore implements ResultStore {
                     ps.setString(8, o.offer().offerId());
                     ps.setString(9, rows.segmentsJson(o.offer().segments()));
                 });
-        List<String[]> carriers = chunk.stream()
-                .flatMap(o -> rows.carriersOf(o).stream().map(c -> new String[] {o.itineraryId(), c}))
+        List<Object[]> carriers = chunk.stream()
+                .flatMap(o -> rows.carriersOf(o).stream()
+                        .map(c -> new Object[] {o.itineraryId(), c, o.finalPrice().amount()}))
                 .toList();
         template.batchUpdate(
-                "insert into offer_carrier (result_set_id, offer_id, carrier_code) values (?, ?, ?)",
+                "insert into offer_carrier (result_set_id, offer_id, carrier_code, final_price) values (?, ?, ?, ?)",
                 carriers,
                 carriers.size(),
                 (ps, c) -> {
                     ps.setObject(1, id);
-                    ps.setString(2, c[0]);
-                    ps.setString(3, c[1]);
+                    ps.setString(2, (String) c[0]);
+                    ps.setString(3, (String) c[1]);
+                    ps.setBigDecimal(4, (java.math.BigDecimal) c[2]);
                 });
     }
 

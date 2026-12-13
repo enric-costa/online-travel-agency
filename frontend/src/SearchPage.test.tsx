@@ -37,7 +37,7 @@ const allSuccess: ProviderStatus[] = [
 ]
 
 function searchResponse(offers: Offer[], providers: ProviderStatus[] = allSuccess): SearchResponse {
-  return { offers, providers }
+  return { offers, providers, page: { size: offers.length, nextCursor: null, previousCursor: null } }
 }
 
 /** A minimal fetch Response stand-in: the API module only reads `status` and `json()`. */
@@ -100,7 +100,7 @@ describe('SearchPage success paths', () => {
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
     ).toEqual(['Route', 'Airline', 'Flight numbers', 'Departure (UTC)', 'Arrival (UTC)', 'Price', 'Provider'])
-    expect(screen.getByText('3 offers')).toBeInTheDocument()
+    expect(screen.getByText('3 offers on this page')).toBeInTheDocument()
     expect(bodyRows().map((row) => row[6])).toEqual(['GAMMA', 'ALPHA', 'BETA'])
     expect(bodyRows().map((row) => row[5])).toEqual(['120.50 EUR', '86.94 EUR', '100.00 EUR'])
     expect(bodyRows()[1]).toEqual([
@@ -143,7 +143,7 @@ describe('SearchPage success paths', () => {
         'ALPHA',
       ],
     ])
-    expect(screen.getByText('1 offers')).toBeInTheDocument()
+    expect(screen.getByText('1 offers on this page')).toBeInTheDocument()
   })
 
   it('collapses an adjacent repeated carrier but keeps a non-adjacent one', async () => {
@@ -290,7 +290,7 @@ describe('SearchPage loading, empty and provider-problem states', () => {
     await search(user)
     await screen.findByText('Searching…')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.queryByText('1 offers')).not.toBeInTheDocument()
+    expect(screen.queryByText('1 offers on this page')).not.toBeInTheDocument()
 
     resolve(1, searchResponse([]))
     expect(await screen.findByText('No results')).toBeInTheDocument()

@@ -259,7 +259,7 @@ class ItinerariesControllerTest {
         com.ota.domain.PageAnchor anchor = new com.ota.domain.PageAnchor(java.util.UUID.randomUUID(),
                 new com.ota.domain.SearchKey(LocalDate.of(2026, 6, 1), "MAD", "BCN"),
                 com.ota.domain.Direction.FORWARD,
-                new com.ota.domain.SortPosition(new BigDecimal("10.00"), "X"));
+                new com.ota.domain.SortPosition(new BigDecimal("10.00"), "X"), com.ota.domain.OfferFilter.NONE);
 
         mockMvc.perform(search("MAD", "BCN").param("cursor", codec.encode(anchor)))
                 .andExpect(status().isBadRequest())

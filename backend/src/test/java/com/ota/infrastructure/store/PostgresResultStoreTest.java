@@ -3,6 +3,7 @@ package com.ota.infrastructure.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ota.domain.OfferFilter;
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.CachedFlightSearch;
 import com.ota.domain.FlightSearch;
@@ -154,8 +155,8 @@ class PostgresResultStoreTest {
         CachedFlightSearch cached = new CachedFlightSearch(liveSearch, store, TTL, bound, clock);
         FlightSearch request = new FlightSearch("MAD", "BCN", LocalDate.of(2030, 1, 1));
 
-        SearchPage first = cached.firstPage(request);
-        SearchPage second = cached.firstPage(request);
+        SearchPage first = cached.firstPage(request, OfferFilter.NONE);
+        SearchPage second = cached.firstPage(request, OfferFilter.NONE);
 
         assertThat(liveCalls).as("second answer comes from the store (seed %d)", seed).hasValue(1);
         assertThat(second.offers())
@@ -180,6 +181,24 @@ class PostgresResultStoreTest {
 
     // ---- Examples ----
 
+    /** Requirement 8.4: every carrier row carries the final price of its offer. */
+    @Test
+    void savedCarrierRowsHoldTheOfferFinalPrice() {
+        Random random = new Random(17);
+        List<PricedItinerary> offers = randomOffers(random, 30);
+        store.save(new ResultSet(KEY, offers, outcomes(random), T0, T0.plus(Duration.ofMinutes(10))));
+
+        Map<String, BigDecimal> expected = offers.stream()
+                .collect(Collectors.toMap(PricedItinerary::itineraryId, o -> o.finalPrice().amount()));
+        List<Map.Entry<String, BigDecimal>> rows = jdbc.sql("select offer_id, final_price from offer_carrier")
+                .query((rs, n) -> Map.entry(rs.getString(1), rs.getBigDecimal(2)))
+                .list();
+
+        assertThat(rows).isNotEmpty();
+        assertThat(rows).allSatisfy(row -> assertThat(row.getValue())
+                .isEqualByComparingTo(expected.get(row.getKey())));
+    }
+
     @Test
     void aBuildingSetIsNotFound() {
         insertBuildingSet(KEY, T0, T0.plus(Duration.ofHours(1)));
@@ -201,7 +220,7 @@ class PostgresResultStoreTest {
         ReadySetRef ref = store.findReady(KEY, T0.plusSeconds(10)).orElseThrow();
 
         assertThat(ref.offerCount()).isEqualTo(2);
-        assertThat(store.readPage(ref, com.ota.domain.Direction.FORWARD, Optional.empty(), 10).offers()).containsExactlyElementsOf(OfferOrder.firstOf(newer, 10));
+        assertThat(store.readPage(ref, OfferFilter.NONE, com.ota.domain.Direction.FORWARD, Optional.empty(), 10).offers()).containsExactlyElementsOf(OfferOrder.firstOf(newer, 10));
     }
 
     @Test

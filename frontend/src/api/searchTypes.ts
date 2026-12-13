@@ -26,9 +26,16 @@ export type ProviderStatus = {
   elapsedMs: number
 }
 
+export type PageInfo = {
+  size: number
+  nextCursor: string | null
+  previousCursor: string | null
+}
+
 export type SearchResponse = {
   offers: Offer[]
   providers: ProviderStatus[]
+  page: PageInfo
 }
 
 export type ProblemResponse = {

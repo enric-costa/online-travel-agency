@@ -23,7 +23,7 @@ public interface ResultStore {
      * {@code BACKWARD} requires a position and reads the offers strictly before it. {@code hasMore} tells
      * whether at least one more offer exists in the direction read. The {@code limit} is positive.
      */
-    StoredPage readPage(ReadySetRef set, Direction direction, Optional<SortPosition> from, int limit);
+    StoredPage readPage(ReadySetRef set, OfferFilter filter, Direction direction, Optional<SortPosition> from, int limit);
 
     /** Stores the set and returns its id. It becomes readable only when every offer is saved. */
     UUID save(ResultSet set);

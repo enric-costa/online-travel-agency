@@ -24,6 +24,7 @@ const offer = {
 const validBody = {
   offers: [offer],
   providers: [{ provider: 'ALPHA', status: 'SUCCESS', elapsedMs: 12 }],
+  page: { size: 1, nextCursor: 'next-1', previousCursor: null },
 }
 
 function stubFetch(impl: (url: string, init?: RequestInit) => Promise<unknown>) {
@@ -56,6 +57,38 @@ describe('searchItineraries', () => {
       '/api/itineraries?origin=Lis+bon&destination=fco%26x%3D1&date=2026-01-01',
       { signal },
     )
+  })
+
+  it('sends maxPrice, one carrier per code and the cursor only when present', async () => {
+    const fetchMock = respondWith(200, validBody)
+    const signal = new AbortController().signal
+    await searchItineraries({ ...query, maxPrice: '200.50', carriers: ['VY', 'TP'], cursor: 'abc=' }, signal)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01&maxPrice=200.50&carrier=VY&carrier=TP&cursor=abc%3D',
+      { signal },
+    )
+  })
+
+  it('omits empty filter values and an empty carrier list', async () => {
+    const fetchMock = respondWith(200, validBody)
+    const signal = new AbortController().signal
+    await searchItineraries({ ...query, maxPrice: '', carriers: [], cursor: undefined }, signal)
+    expect(fetchMock).toHaveBeenCalledWith('/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01', { signal })
+  })
+
+  it('returns expired for a 410', async () => {
+    respondWith(410, { error: 'gone' })
+    expect(await run()).toEqual({ kind: 'expired' })
+  })
+
+  it.each([
+    ['is missing', undefined],
+    ['has a non-numeric size', { size: '1', nextCursor: null, previousCursor: null }],
+    ['has a numeric cursor', { size: 1, nextCursor: 5, previousCursor: null }],
+    ['lacks previousCursor', { size: 1, nextCursor: null }],
+  ])('returns invalid when page %s', async (_name, page) => {
+    respondWith(200, { ...validBody, page })
+    expect(await run()).toEqual({ kind: 'invalid' })
   })
 
   it('returns validation with every message for a 400 with errors', async () => {

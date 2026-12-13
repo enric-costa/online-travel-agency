@@ -3,6 +3,7 @@ package com.ota.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ota.domain.OfferFilter;
 import com.ota.domain.Direction;
 import com.ota.domain.PageAnchor;
 import com.ota.domain.SearchKey;
@@ -11,7 +12,9 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import javax.crypto.Mac;
@@ -34,7 +37,7 @@ class CursorCodecTest {
     private final CursorCodec codec = new CursorCodec("secret");
     private final PageAnchor anchor = new PageAnchor(UUID.randomUUID(),
             new SearchKey(LocalDate.of(2027, 3, 1), "LIS", "AMS"), Direction.BACKWARD,
-            new SortPosition(new BigDecimal("123.50"), "a|b.c"));
+            new SortPosition(new BigDecimal("123.50"), "a|b.c"), OfferFilter.NONE);
 
     // ---------------------------------------------------------------- examples
 
@@ -68,14 +71,34 @@ class CursorCodecTest {
     }
 
     @Test
-    void correctlySignedPayloadOfAnotherVersionIsRejected() {
-        String payload = "{\"v\":2,\"d\":\"F\",\"s\":\"" + anchor.resultSetId()
-                + "\",\"k\":\"2027-03-01|LIS|AMS\",\"p\":\"123.50\",\"i\":\"a|b.c\"}";
-        String current = payload.replace("\"v\":2", "\"v\":1");
-        assertThat(codec.decode(signed("secret", current))).isNotNull();
-        String cursor = signed("secret", payload);
-        assertThatThrownBy(() -> codec.decode(cursor)).isInstanceOf(InvalidCursorException.class)
-                .hasMessageNotContaining(cursor);
+    void roundTripPreservesTheFilter() {
+        PageAnchor filtered = new PageAnchor(anchor.resultSetId(), anchor.key(), Direction.FORWARD,
+                anchor.position(), new OfferFilter(Optional.of(new BigDecimal("200")), Set.of("ib", "AF")));
+        String cursor = codec.encode(filtered);
+        assertThat(codec.decode(cursor)).isEqualTo(filtered);
+        assertThat(codec.decode(cursor).filter().carriers()).containsExactly("AF", "IB");
+    }
+
+    @Test
+    void correctlySignedPayloadsOfOtherVersionsOrFieldSetsAreRejected() {
+        String tail = "\"d\":\"F\",\"s\":\"" + anchor.resultSetId()
+                + "\",\"k\":\"2027-03-01|LIS|AMS\",\"p\":\"123.50\",\"i\":\"a|b.c\"";
+        assertThat(codec.decode(signed("secret", "{\"v\":2," + tail + ",\"m\":null,\"c\":[]}"))).isNotNull();
+        for (String payload : new String[] {
+                "{\"v\":1," + tail + "}",
+                "{\"v\":1," + tail + ",\"m\":null,\"c\":[]}",
+                "{\"v\":3," + tail + ",\"m\":null,\"c\":[]}",
+                "{\"v\":2," + tail + "}",
+                "{\"v\":2," + tail + ",\"m\":null,\"c\":[],\"x\":1}",
+                "{\"v\":2," + tail + ",\"m\":null,\"c\":\"IB\"}",
+                "{\"v\":2," + tail + ",\"m\":200,\"c\":[]}",
+                "{\"v\":2," + tail + ",\"m\":null,\"c\":[1]}",
+                "{\"v\":2," + tail + ",\"m\":null,\"c\":[\"IB\",\"AF\"]}",
+                "{\"v\":2," + tail + ",\"m\":\"-1\",\"c\":[]}"}) {
+            String cursor = signed("secret", payload);
+            assertThatThrownBy(() -> codec.decode(cursor)).isInstanceOf(InvalidCursorException.class)
+                    .hasMessageNotContaining(cursor);
+        }
     }
 
     @Test
@@ -207,7 +230,15 @@ class CursorCodecTest {
         String itinerary = IntStream.range(0, 1 + random.nextInt(40))
                 .mapToObj(i -> String.valueOf(ID_CHARS.charAt(random.nextInt(ID_CHARS.length()))))
                 .reduce("", String::concat) + "x";
-        return new PageAnchor(id, key, direction, new SortPosition(price, itinerary));
+        return new PageAnchor(id, key, direction, new SortPosition(price, itinerary), randomFilter(random));
+    }
+
+    private static OfferFilter randomFilter(Random random) {
+        Optional<BigDecimal> max = random.nextBoolean() ? Optional.empty()
+                : Optional.of(BigDecimal.valueOf(random.nextInt(100_000), 2));
+        Set<String> carriers = IntStream.range(0, random.nextInt(4)).mapToObj(i -> iata(random).substring(0, 2))
+                .collect(java.util.stream.Collectors.toSet());
+        return new OfferFilter(max, carriers);
     }
 
     private static String iata(Random random) {

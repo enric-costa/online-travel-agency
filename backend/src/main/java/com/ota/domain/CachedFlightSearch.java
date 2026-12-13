@@ -37,9 +37,9 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
     }
 
     @Override
-    public SearchPage firstPage(FlightSearch search) {
+    public SearchPage firstPage(FlightSearch search, OfferFilter filter) {
         SearchKey key = SearchKey.of(search);
-        Optional<SearchPage> stored = readFirstStoredPage(key);
+        Optional<SearchPage> stored = readFirstStoredPage(key, filter);
         if (stored.isPresent()) {
             return stored.get();
         }
@@ -48,11 +48,11 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
             return new SearchPage(List.of(), result.outcomes(), Optional.empty(), Optional.empty());
         }
         Optional<UUID> savedId = save(key, result);
-        List<PricedItinerary> sorted = result.itineraries().stream().sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
+        List<PricedItinerary> sorted = result.itineraries().stream().filter(filter::matches).sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
         List<PricedItinerary> offers = sorted.stream().limit(pageSize).toList();
         boolean hasMore = sorted.size() > pageSize;
         Optional<PageAnchor> next = savedId.filter(id -> hasMore)
-                .map(id -> anchor(id, key, Direction.FORWARD, offers.getLast()));
+                .map(id -> anchor(id, key, filter, Direction.FORWARD, offers.getLast()));
         return new SearchPage(offers, result.outcomes(), next, Optional.empty());
     }
 
@@ -66,7 +66,7 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
                 throw new ResultSetExpiredException("The result set " + anchor.resultSetId() + " is not available");
             }
             ref = found.get();
-            stored = store.readPage(ref, anchor.direction(), Optional.of(anchor.position()), pageSize);
+            stored = store.readPage(ref, anchor.filter(), anchor.direction(), Optional.of(anchor.position()), pageSize);
         } catch (ResultSetExpiredException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -74,13 +74,13 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
                     "Reading a page of result set %s failed".formatted(anchor.resultSetId()), e);
             throw new PageUnavailableException("Reading a page of result set " + anchor.resultSetId() + " failed", e);
         }
-        return toPage(ref, anchor.key(), anchor.direction(), Optional.of(anchor.position()), stored);
+        return toPage(ref, anchor.key(), anchor.filter(), anchor.direction(), Optional.of(anchor.position()), stored);
     }
 
-    private Optional<SearchPage> readFirstStoredPage(SearchKey key) {
+    private Optional<SearchPage> readFirstStoredPage(SearchKey key, OfferFilter filter) {
         try {
-            return store.findReady(key, clock.instant()).map(ref -> toPage(ref, key, Direction.FORWARD,
-                    Optional.empty(), store.readPage(ref, Direction.FORWARD, Optional.empty(), pageSize)));
+            return store.findReady(key, clock.instant()).map(ref -> toPage(ref, key, filter, Direction.FORWARD,
+                    Optional.empty(), store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize)));
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING,
                     "Reading the result store failed for %s, running the live search".formatted(key), e);
@@ -88,7 +88,7 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         }
     }
 
-    private static SearchPage toPage(ReadySetRef ref, SearchKey key, Direction direction,
+    private static SearchPage toPage(ReadySetRef ref, SearchKey key, OfferFilter filter, Direction direction,
             Optional<SortPosition> from, StoredPage stored) {
         List<PricedItinerary> offers = stored.offers();
         if (offers.isEmpty()) {
@@ -100,18 +100,18 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         Optional<PageAnchor> previous;
         if (direction == Direction.FORWARD) {
             next = Optional.of(stored.hasMore()).filter(more -> more)
-                    .map(more -> anchor(ref.id(), key, Direction.FORWARD, last));
-            previous = from.map(position -> anchor(ref.id(), key, Direction.BACKWARD, first));
+                    .map(more -> anchor(ref.id(), key, filter, Direction.FORWARD, last));
+            previous = from.map(position -> anchor(ref.id(), key, filter, Direction.BACKWARD, first));
         } else {
             previous = Optional.of(stored.hasMore()).filter(more -> more)
-                    .map(more -> anchor(ref.id(), key, Direction.BACKWARD, first));
-            next = Optional.of(anchor(ref.id(), key, Direction.FORWARD, last));
+                    .map(more -> anchor(ref.id(), key, filter, Direction.BACKWARD, first));
+            next = Optional.of(anchor(ref.id(), key, filter, Direction.FORWARD, last));
         }
         return new SearchPage(offers, ref.outcomes(), next, previous);
     }
 
-    private static PageAnchor anchor(UUID setId, SearchKey key, Direction direction, PricedItinerary offer) {
-        return new PageAnchor(setId, key, direction, SortPosition.of(offer));
+    private static PageAnchor anchor(UUID setId, SearchKey key, OfferFilter filter, Direction direction, PricedItinerary offer) {
+        return new PageAnchor(setId, key, direction, SortPosition.of(offer), filter);
     }
 
     private Optional<UUID> save(SearchKey key, AggregatedResult result) {

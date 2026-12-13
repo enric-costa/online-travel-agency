@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ota.domain.OfferFilter;
 import com.ota.domain.Direction;
 import com.ota.domain.FlightSearch;
 import com.ota.domain.FlightSearcher;
@@ -87,7 +88,7 @@ class ItinerariesPagingApiTest {
         } while (requestKey.equals(anchorKey));
         PageAnchor anchor = new PageAnchor(new UUID(random.nextLong(), random.nextLong()), anchorKey,
                 random.nextBoolean() ? Direction.FORWARD : Direction.BACKWARD,
-                new SortPosition(BigDecimal.valueOf(random.nextInt(100_000), 2), "IT-" + random.nextInt()));
+                new SortPosition(BigDecimal.valueOf(random.nextInt(100_000), 2), "IT-" + random.nextInt()), OfferFilter.NONE);
 
         String body = mockMvc.perform(get(PATH)
                         .param("origin", requestKey.origin())
@@ -99,7 +100,7 @@ class ItinerariesPagingApiTest {
                 .andReturn().getResponse().getContentAsString();
 
         verify(pagedSearcher, never()).page(any(), any());
-        verify(pagedSearcher, never()).firstPage(any());
+        verify(pagedSearcher, never()).firstPage(any(), any());
         assertThat(body).doesNotContain(anchor.resultSetId().toString());
     }
 
@@ -121,7 +122,7 @@ class ItinerariesPagingApiTest {
 
     @Test
     void firstPageHasPageInfoWithNullCursorsAndNoTotal() throws Exception {
-        when(pagedSearcher.firstPage(SEARCH)).thenReturn(new SearchPage(
+        when(pagedSearcher.firstPage(SEARCH, OfferFilter.NONE)).thenReturn(new SearchPage(
                 List.of(offer("A-1", "100.00")), outcomes(), Optional.empty(), Optional.empty()));
 
         String body = mockMvc.perform(search())
@@ -141,7 +142,7 @@ class ItinerariesPagingApiTest {
     void nextAndPreviousCursorsRoundTripToPageCalls() throws Exception {
         PageAnchor next = anchor(Direction.FORWARD, "110.00", "N");
         PageAnchor previous = anchor(Direction.BACKWARD, "90.00", "P");
-        when(pagedSearcher.firstPage(SEARCH)).thenReturn(new SearchPage(
+        when(pagedSearcher.firstPage(SEARCH, OfferFilter.NONE)).thenReturn(new SearchPage(
                 List.of(offer("A-1", "100.00")), outcomes(), Optional.of(next), Optional.of(previous)));
 
         String body = mockMvc.perform(search()).andExpect(status().isOk())
@@ -233,7 +234,7 @@ class ItinerariesPagingApiTest {
     }
 
     private static PageAnchor anchor(Direction direction, String price, String id) {
-        return new PageAnchor(UUID.randomUUID(), KEY, direction, new SortPosition(new BigDecimal(price), id));
+        return new PageAnchor(UUID.randomUUID(), KEY, direction, new SortPosition(new BigDecimal(price), id), OfferFilter.NONE);
     }
 
     private static List<ProviderOutcome> outcomes() {

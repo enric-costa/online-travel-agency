@@ -539,3 +539,35 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - Manual check with `docker compose` and `RESULT_STORE_PAGE_SIZE=2`: the first Page had a `nextCursor` and no `previousCursor`, following that `nextCursor` returned the second Page with both cursors, and a tampered cursor answered 400 `INVALID_CURSOR`. No total appeared in the body. Backward paging was not checked by hand; it is covered by the adapter and API tests.
 - Checkpoints ran the backend tests. The final checkpoint (task 9) is recorded with its own result.
 - Not verified: the speed of keyset against offset on a large set, since the benchmark was dropped. The cursor under a change of `cursor-secret` while clients hold old cursors, which answers as an invalid cursor and was not exercised against a live client. The page in a real browser.
+
+## Entry 014: search_filters_and_ui
+
+### Spec
+`.kiro/specs/014_search_filters_and_ui/`. Adds the `maxPrice` and repeatable `carrier` filters to `GET /api/itineraries`, applied on the stored result set without a new provider call. The filter is not part of the Search_Key and is bound to the cursor (cursor version 2, version 1 cursors are rejected). A migration adds `final_price` to the carrier rows and the index `offer_carrier_keyset_idx`, and the Postgres adapter has three fixed query shapes (no carrier, one carrier, several carriers). The search page gained the "Max price" and "Carriers" inputs, a pager and the expired, empty and partial states. The decision is recorded in ADR 0012, and `SOLUTION.md` and the README were updated.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the search filters and the UI, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the keyset pagination from spec 013. It went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 014. A Kiro orchestrator dispatched `spec-task-execution` sub-agents task by task, following the dependency graph in `tasks.md`, with checkpoints after the domain, the adapter, the API and the frontend.
+- Task 10.3 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: `OfferFilter` lives in `com.ota.domain` and uses domain types only. The SQL, the cursor codec and the request parsing are infrastructure, and `ArchitectureTest` keeps the boundary.
+- `.kiro/steering/engineering.md`: small increments, verification before reporting, stream preference, no new test library.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`, and ADR numbering continued after 0011.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `014`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- The controller bound `carrier=` to an empty list, so a blank value looked like "no carrier filter" and `INVALID_CARRIER` was hidden. The API tests for blank values caught it, and the binding was fixed so a blank value reaches the parser and is reported.
+- The `ArchitectureTest` rule that keeps domain types out of the public methods of the web package flagged `ParsedSearch`, the new result of `SearchRequestParser`. The type is a web-internal carrier of the parsed request, so the rule got an explicit exclusion for `ParsedSearch` instead of weakening it for other types.
+- A concurrent build briefly clobbered `target/` while other tasks were running, which caused spurious Spring context-load failures. The failures disappeared when the builds ran one at a time, with no code change. This is the same pattern as the concurrent edits noted in entries 001 and 003.
+
+### How the output was verified
+- Property tests in the project's seeded JUnit pattern (at least 100 seeds, no new library): the filter selection, normalisation and equality, parameter classification, the cursor round trip with the filter, cursor and filter binding, the carrier price invariant, Postgres against in-memory filtering with heavy price ties and multi-carrier offers, and filtered forward and backward traversal.
+- Adapter and migration tests against a real Postgres through Testcontainers: V1 to V2 with an offer with two carriers, the examples for `maxPrice`, any-segment carrier, an offer matching two carriers once, max price 0 and a filter matching nothing.
+- `EXPLAIN` plans on a 200,000-offer set with a rare carrier after `ANALYZE`: one carrier uses `offer_carrier_keyset_idx` with no sort node under the limit, several carriers read a bounded number of rows, and max price only uses `offer_keyset_idx`.
+- Decorator tests with a fake store (hit, miss, failed save, failed read, store disabled, no provider call for a second filter) and API tests for each invalid value, version 1 cursors and the disabled store.
+- Frontend component tests (Vitest) for the inputs, carrier parsing, the pager states, paging with the submitted query, discarded cursors, the 410 message, the empty state, 400 messages, the partial notice and stale answers, plus the API client tests and the frontend build.
+- Checkpoints ran the backend and frontend tests after each step.
+- Not verified here: the recorded results of the end-to-end `docker compose up --build` run (task 10.1) and the page in a real browser, which are described in `SOLUTION.md` and the README rather than in this entry.

@@ -67,6 +67,60 @@ The Health Endpoint returns `{"status":"UP"}`. The frontend also reaches it thro
 
 A route with no flights shows `No results`.
 
+## M2 demo
+
+M2 adds the result store, keyset paging and the `maxPrice` and `carrier` filters. The steps use the UI first and the equivalent `curl` calls after. Details of the API are in [SOLUTION.md](SOLUTION.md) section 4.4 and the decision in [ADR 0012](docs/adr/0012-search-filters.md).
+
+1. Start the stack, which now includes Postgres for the result store:
+
+   ```sh
+   docker compose up --build
+   ```
+
+2. Pick a route that exists. `docker-compose.yml` sets each mock to 100 to 200 itineraries on `2026-12-12`, with its own seed per provider, so the route is not fixed. Read one from the first itinerary of Alpha (`from` of its first leg and `to` of its last leg):
+
+   ```sh
+   curl -s 'http://localhost:8081/itineraries?date=2026-12-12' | head -c 600
+   ```
+
+   The mocks add 100 to 5000 ms of latency, so the first search of a route can take a few seconds. The steps below call the route `ORIGIN` to `DESTINATION`.
+
+3. Open http://localhost:3000 and search `ORIGIN`, `DESTINATION` and `2026-12-12` with no filters. The page shows the offers of the first Page, ordered by final price, and the line "N offers on this page".
+4. Filter by carrier. Type a carrier code in Carriers (`IB`, `VY`, `BA`, `LH`, `AF`, `KL`, `FR` or `U2`; several codes can be separated by commas or spaces) and search again. Only offers with at least one segment flown by one of those carriers are shown.
+5. Filter by max price. Type an amount in Max price, for example `250`, and search again. Only offers with a final price (markup included) up to and including that amount are shown. Carrier and price can be combined.
+6. Page. When there are more offers than the page size (25 by default), use Next and Previous. The buttons are disabled while a request runs and when there is no Page in that direction. To see paging on a small route, add `RESULT_STORE_PAGE_SIZE: "2"` to the `backend` environment in `docker-compose.yml` and restart.
+7. Repeat the search with other filters. The second search of the route comes back at once, because it reads the stored set and calls no provider. The `providers` statuses and their `elapsedMs` are those of the first search.
+8. After the stored set expires (5 minutes for a complete set), Next or Previous shows "The results expired. Please search again." and no offers. Search again to start from the first Page.
+
+The same flow with `curl` (replace `ORIGIN` and `DESTINATION`):
+
+```sh
+# First page, no filters. The response holds page.nextCursor and the provider statuses.
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12'
+
+# Filter by carrier. Repeat the parameter for several carriers.
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&carrier=IB'
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&carrier=IB&carrier=VY'
+
+# Filter by max price (inclusive, final price) and combine with a carrier.
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&maxPrice=250'
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&maxPrice=250&carrier=IB'
+
+# Next page: send the cursor with the same origin, destination, date and filters.
+curl -s 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&maxPrice=250&carrier=IB&cursor=<page.nextCursor>'
+
+# Time a repeat with other filters. It is fast because no provider is called.
+curl -s -o /dev/null -w '%{time_total}s\n' 'http://localhost:8080/api/itineraries?origin=ORIGIN&destination=DESTINATION&date=2026-12-12&carrier=VY'
+```
+
+Things to know:
+
+- A cursor works only with the filters it came with. Sending it with another `maxPrice` or `carrier` answers 400 `INVALID_CURSOR`. To change a filter, search again without a cursor.
+- Invalid filters answer 400 with `INVALID_MAX_PRICE` (for example `maxPrice=-1`, `maxPrice=1.234` or `maxPrice=abc`) or `INVALID_CARRIER` (for example `carrier=` or `carrier=ABCD`).
+- A filter that matches nothing answers 200 with an empty `offers` list, and the page shows `No results`.
+- Cursors of the previous spec (version 1) are rejected with 400 after the upgrade. Search again.
+- The API gives no total count. The page shows only the number of offers on the current Page.
+
 ## Mock providers
 
 Three mock providers simulate legacy GDS systems. They run from one image and serve the same catalogue (seed `42`) in different formats. Hosts ports `8081`, `8082` and `8083` must be free.

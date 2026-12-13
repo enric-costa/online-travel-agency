@@ -517,7 +517,7 @@ Delivered by spec 004, extended by spec 014 (filters), spec 007 (one offer per i
 
 #### Endpoint
 
-`GET /api/itineraries?origin=<IATA>&destination=<IATA>&date=<yyyy-MM-dd>[&cursor=<cursor>]`
+`GET /api/itineraries?origin=<IATA>&destination=<IATA>&date=<yyyy-MM-dd>[&maxPrice=<amount>][&carrier=<code>]...[&cursor=<cursor>]`
 
 Other methods get 405, except `HEAD`, which Spring answers from the `GET` mapping. The old `/api/flights/search` path is not served.
 
@@ -526,7 +526,9 @@ Other methods get 405, except `HEAD`, which Spring answers from the `GET` mappin
 | `origin` | yes | Three letters, any case. Searched upper-cased (`zrh` becomes `ZRH`). |
 | `destination` | yes | Three letters, any case. Searched upper-cased. Must differ from `origin` after case normalisation. |
 | `date` | yes | A real calendar date in `yyyy-MM-dd` (`2026-02-30` is rejected). |
-| `cursor` | no | An opaque token taken from `page.nextCursor` or `page.previousCursor` of an earlier response. It returns the adjacent Page of the same stored result set, with no provider call. It must belong to the same `origin`, `destination` and `date`. Rules and errors are in section 8. |
+| `maxPrice` | no | Highest final price to return, inclusive. Digits with an optional point and one or two decimals (`200`, `200.5`, `200.00`), up to ten integer digits. See "Filters" below. |
+| `carrier` | no | A carrier code of one to three letters or digits, any case. Repeat the parameter for several carriers (`carrier=VY&carrier=IB`), up to 10 distinct codes. See "Filters" below. |
+| `cursor` | no | An opaque token taken from `page.nextCursor` or `page.previousCursor` of an earlier response. It returns the adjacent Page of the same stored result set, with no provider call. It must belong to the same `origin`, `destination`, `date`, `maxPrice` and `carrier` values. Rules and errors are in section 8. |
 
 Validation (`SearchRequestParser`):
 
@@ -537,7 +539,40 @@ Validation (`SearchRequestParser`):
 
 All three parameters stay mandatory: spec 011 was reduced to the route column and does not change the search contract. One route at large mock volumes still returns every matching offer in one response. See A-46.
 
-Unknown query parameters are ignored. The search has no filters yet (spec 014). Pagination is described below and in section 8.
+Unknown query parameters are ignored. The filters are described in the next subsection. Pagination is described below and in section 8.
+
+#### Filters (spec 014)
+
+Two optional filters narrow the stored result set. The decision and its alternatives are recorded in [ADR 0012](docs/adr/0012-search-filters.md).
+
+| Filter | Semantics |
+|---|---|
+| `maxPrice` | An offer matches when its final price (markup included) is less than or equal to the value. The comparison is inclusive, so an offer at exactly the value matches, and `maxPrice=0` is valid. The base price is never compared or exposed. The value is rescaled to two decimals, so `200` and `200.00` are the same filter. |
+| `carrier` | An offer matches when at least one of its segments is flown by one of the requested carriers (any-segment semantics). An offer with a requested carrier on one leg and another carrier on the next still matches. "Only these airlines" cannot be expressed. Codes are upper-cased and de-duplicated, so order, case and repeats do not matter. An offer that matches several requested carriers is returned once. |
+
+- Both filters together are an AND: an offer must satisfy the price bound and the carrier condition. Absent filters add no constraint, and a request without them behaves as in spec 013.
+- Filters are not part of the Search_Key. One stored set serves every filter combination, so changing a filter on a stored route calls no provider (section 7.2). A filter that matches nothing gives 200 with an empty `offers`, `page.size` 0, both cursors `null` and the stored `providers`.
+- The filter is applied in the database before the keyset condition and the limit, so every Page except the last is full and `page.nextCursor` is `null` only on the last matching Page.
+- With the store disabled, or when the store fails and the search falls back to the live result, the same filter is applied in memory (`OfferFilter.matches`) to the full live result. The answer holds the same offers as the database path, and `PostgresResultStoreFilterEquivalenceTest` checks that the two agree over generated sets.
+
+Validation, in `SearchRequestParser`, before any store or provider call, and reported together with the other parameter errors in one 400:
+
+| Code | Parameter | When |
+|---|---|---|
+| `INVALID_MAX_PRICE` | `maxPrice` | The value is empty or blank, negative, has more than two decimals, has an exponent or sign, is not a number, or has more than ten integer digits. |
+| `INVALID_CARRIER` | `carrier` | Any value is empty, longer than three characters or not a letter or digit, or more than 10 distinct codes are sent. |
+
+Cursor binding. The cursor payload moved from version 1 to version 2 and now holds the Max_Price (`m`, a string or `null`) and the sorted carrier codes (`c`). The signature is still checked first. A cursor with another version, or with an unexpected set of fields, answers 400 `INVALID_CURSOR`, so cursors of spec 013 stop working when this spec is deployed (A-56). The controller compares the filter in the cursor with the filter of the request, by value, before the store is read. A cursor sent with another filter answers 400 `INVALID_CURSOR`, so a Page cannot be mixed with another filtered sequence. The next and previous cursors of a response carry the filter of that Page. To change a filter the client searches again, without a cursor.
+
+Carrier_Index. Migration `V2__offer_carrier_price.sql` adds a `final_price` column to `offer_carrier` (backfilled from `offer`, then `not null`) and the index `offer_carrier_keyset_idx` on (`result_set_id`, `carrier_code`, `final_price`, `offer_id`). The save writes the offer's final price into each of its carrier rows. The price is denormalised so that the carrier index alone yields the order. `PostgresResultStore.readPage` uses three fixed SQL shapes, with bound parameters only and no `OFFSET`:
+
+| Filter | Query |
+|---|---|
+| No carrier (with or without `maxPrice`) | The keyset query of section 8.2 on `offer`, with `final_price <= ?` as an extra condition. It uses `offer_keyset_idx`. |
+| One carrier | An ordered range scan of `offer_carrier_keyset_idx` for that carrier, limited to the Page size plus one, joined to `offer` by primary key for those rows. |
+| Several carriers | One ordered branch per carrier, each limited to the Page size plus one rows, merged with `UNION` (which drops the copies of an offer that matches several carriers), ordered, limited again and joined to `offer`. |
+
+The branches are bounded: at most 10 carriers, each reading at most Page size plus one rows, so the rows read depend on the Page size and the number of carriers, not on the size of the set or the rarity of the carrier. Limiting each branch loses nothing, because an offer among the first Page size plus one merged matches is among the first Page size plus one rows of every branch that holds it (ADR 0012). `PostgresResultStoreFilterPlanTest` asserts with `EXPLAIN`, on a set of 200,000 offers with a rare carrier, that the one-carrier query uses `offer_carrier_keyset_idx` with no sort node. The total cost is one extra column and index on `offer_carrier`, so a save writes slightly more.
 
 #### Pages (spec 013)
 
@@ -615,13 +650,13 @@ Errors use RFC 9457 problem details (`application/problem+json`). Bodies never c
 |---|---|---|
 | One or more invalid parameters | 400 | `INVALID_REQUEST`, with an `errors` entry per invalid parameter |
 | Every provider failed or timed out | 503 | `ALL_PROVIDERS_UNAVAILABLE`, with a `providers` list (see above) |
-| `cursor` malformed, tampered with, for another search, or sent while the store is disabled | 400 | `INVALID_CURSOR`, no `errors` entries and no cursor content |
+| `cursor` malformed, tampered with, of version 1, for another search or another filter, or sent while the store is disabled | 400 | `INVALID_CURSOR`, no `errors` entries and no cursor content |
 | `cursor` of a result set that expired, was deleted or is not ready | 410 | `RESULT_SET_EXPIRED` |
 | Search interrupted while waiting, or the store failed while reading a Page for a `cursor` | 503 | `SEARCH_UNAVAILABLE`, no `providers` member |
 | Unexpected exception in the use case | 500 | `INTERNAL_ERROR` (the query string and cause are logged) |
 | Method other than `GET` or `HEAD` | 405 | Spring default |
 
-Every invalid parameter is reported in one response, and the use case is not called. Each `errors` entry has `parameter`, `code` and `message`. Codes: `MISSING_PARAMETER`, `INVALID_AIRPORT_CODE`, `INVALID_DATE` and `SAME_AS_ORIGIN` (reported on `destination`, only when both airport codes are individually valid).
+Every invalid parameter is reported in one response, and the use case is not called. Each `errors` entry has `parameter`, `code` and `message`. Codes: `MISSING_PARAMETER`, `INVALID_AIRPORT_CODE`, `INVALID_DATE`, `INVALID_MAX_PRICE`, `INVALID_CARRIER` and `SAME_AS_ORIGIN` (reported on `destination`, only when both airport codes are individually valid).
 
 #### Examples
 
@@ -682,14 +717,14 @@ An invalid request, `origin=zz&destination=LIS&date=2026-02-30`, answers 400 wit
 
 #### Not yet available
 
-- Price and carrier filters: spec 014. The sort order is fixed.
+- Other filters (duration, departure time, stops) and other sort orders. The sort order is fixed and `maxPrice` and `carrier` are the only filters.
 - Rejections through the API: since spec 008 invalid itineraries are removed before the response (section 3.2), but the API does not report rule names or counts. They are only in the debug log.
 - Retries, a circuit breaker and metrics: decided against in [ADR 0008](docs/adr/0008-provider-resilience-policy.md) (section 5).
-- Showing the all-providers-failed state on the search page: spec 014. The page already shows its generic error for a non-2xx status.
+- A dedicated all-providers-failed state on the search page. The page shows its generic error for a 503, as for any other non-2xx status other than 400 and 410.
 
 ### 4.5 Frontend
 
-Delivered by spec 006 (minimal search page), updated by spec 014. The frontend has one page, the Search_Page, which replaces the placeholder of spec 000. It has a form with three labelled fields (origin, destination, date), a results area and the Health_Line from section 1.1 below the title. It shows the offers of section 4.4 exactly as the API returns them, with no grouping, sorting or arithmetic. Since spec 007 each offer is one itinerary at its final price, so the page shows that price as received and uses `itineraryId` as the row key. The response guard now also requires `itineraryId` to be a string. Columns, empty state and provider warning are unchanged.
+Delivered by spec 006 (minimal search page), updated by spec 014. The frontend has one page, the Search_Page, which replaces the placeholder of spec 000. It has a form with five labelled fields (origin, destination, date and, since spec 014, the optional Max price and Carriers), a results area and the Health_Line from section 1.1 below the title. It shows the offers of section 4.4 exactly as the API returns them, with no grouping, sorting or arithmetic. Since spec 007 each offer is one itinerary at its final price, so the page shows that price as received and uses `itineraryId` as the row key. The response guard now also requires `itineraryId` to be a string. Columns, empty state and provider warning are unchanged.
 
 #### States
 
@@ -706,9 +741,30 @@ The page holds one state, `idle | loading | success | failure`, so an error and 
 - A 400 lists the messages from the API's `errors`. Any other status, a network failure or an unexpected body gives a generic message. Response bodies and exception text are never shown.
 - Starting a search aborts the previous request, and unmounting aborts the current one, so an older and slower answer never replaces a newer one.
 
+#### Filters and paging (spec 014)
+
+Delivered by spec 014, on top of the API of section 4.4. There is no new page and no new dependency.
+
+- Filters. The form has a labelled `Max price` field and a labelled `Carriers` field with the hint "Comma or space separated, for example AA, BA". `parseCarriers` (`SearchForm.tsx`) splits the carriers text on commas and whitespace and drops empty parts. The page does no other validation of either field: it trims the price and sends it as typed, and the backend normalises and validates both, so its messages (`INVALID_MAX_PRICE`, `INVALID_CARRIER`) are shown like any other 400. Empty filters are not sent. Carriers are sent as repeated `carrier` parameters.
+- Submitted query. `SearchPage` keeps the query of the last search apart from the form values. Editing the form after a search does not change what Next and Previous request. A paging request is the submitted query plus the cursor, so the filters of the page on screen always travel with its cursor. Submitting the form replaces the submitted query, which discards the cursors of the earlier search.
+- Pager. `Pager.tsx` shows `Previous` and `Next` buttons in a `nav` labelled "Pages". A button is enabled only when its cursor (`page.previousCursor`, `page.nextCursor`) is not `null` and no request is running. There is no page number and no total, because the API returns none (A-50, A-55).
+- Count. The results show "N offers on this page", with N the number of offers received, not a total.
+
+States added to the table above:
+
+| State | What the user sees |
+|---|---|
+| Loading (search or paging) | "Searching…" in the live region. The form and the pager are disabled. While paging, the current page stays visible. For a new search the earlier results are cleared. |
+| Empty | `No results` when a page has no offers and every provider answered `SUCCESS`. A filter that matches nothing lands here. The pager is still shown, with both buttons disabled. |
+| Expired (410) | The message "The results expired. Please search again." in the alert region and no offers, because the stored set behind the cursor is gone (section 8.4). The form keeps its values, so the user searches again from the first Page. |
+| Partial notice | The warning of the provider statuses (see below) is shown on every page, first or later, because a cursor answer carries the stored provider statuses of its set. |
+| Failed paging request | A message in the alert region, while the page on screen and its pager stay usable. A 410 is the exception: that page is stale and is removed. |
+
+The response guard now also requires `page` (`size` a number, both cursors a string or `null`). The component tests cover the filter inputs and the request they build, carrier parsing, the pager states, paging after the form was edited, cursors discarded by a new search, the 410 message, the empty state, 400 and malformed bodies, the partial notice on later pages and a stale answer being ignored.
+
 #### API call and provider warning
 
-The page calls `fetch` with the relative URL `/api/itineraries?origin=...&destination=...&date=...`. Values are URL-encoded and sent as typed, with no case change. The relative path means the page works on any host, with no configured backend address.
+The page calls `fetch` with the relative URL `/api/itineraries?origin=...&destination=...&date=...`. Values are URL-encoded and sent as typed, with no case change, and `maxPrice`, `carrier` and `cursor` are added only when present. The relative path means the page works on any host, with no configured backend address.
 
 Each response carries a status per provider. If any provider is not `SUCCESS`, the page shows a warning that names it and its status, for example `Some providers did not answer: ALPHA (timed out), BETA (failed).` The table is still shown when offers exist. When there are no offers and a provider failed, only the warning is shown, not `No results`.
 
@@ -829,7 +885,7 @@ erDiagram
 |---|---|---|
 | `result_set` | One aggregation: the search key (`search_date`, `origin`, `destination`), `status` (`building` or `ready`), `partial`, `offer_count`, `created_at` and `expires_at`. | Primary key `id`. `result_set_lookup_idx` on (`search_date`, `origin`, `destination`, `created_at desc`) for ready sets only. `result_set_expiry_idx` on `expires_at`. |
 | `offer` | One itinerary of the set after deduplication, validation and markup. | Primary key (`result_set_id`, `id`), where `id` is the itinerary id. Keyset index `offer_keyset_idx` on (`result_set_id`, `final_price`, `id`). |
-| `offer_carrier` | One row per distinct carrier code of an offer. | Primary key (`result_set_id`, `offer_id`, `carrier_code`). No carrier index yet: spec 014 adds it. |
+| `offer_carrier` | One row per distinct carrier code of an offer. | Primary key (`result_set_id`, `offer_id`, `carrier_code`). Since spec 014 (migration V2) also `final_price`, a copy of the offer's final price, and the carrier index `offer_carrier_keyset_idx` on (`result_set_id`, `carrier_code`, `final_price`, `offer_id`). See section 4.4, "Filters". |
 | `provider_status` | The outcome of each provider in the aggregation: status and elapsed milliseconds. | Primary key (`result_set_id`, `provider`). |
 
 Every child table references its parent with `on delete cascade`, so deleting a result set deletes its offers, carriers and statuses.
@@ -956,7 +1012,7 @@ A cached answer can be up to one TTL old. The stored price is final: the markup 
 ### 7.5 Not yet available
 
 - Stampede protection, so concurrent misses for one key run one aggregation, and stale serving: spec 016. Until then concurrent misses each aggregate and each save a set.
-- Filters on the stored set: spec 014. The carrier table is shaped for them. Pagination by cursor is delivered by spec 013 (section 8).
+- Pagination by cursor is delivered by spec 013 (section 8) and filters on the stored set by spec 014 (section 4.4, "Filters").
 
 ## 8. Pagination
 
@@ -981,11 +1037,11 @@ The first Page has no comparison. The query asks for `page size + 1` rows. The e
 
 ### 8.3 Cursor
 
-The cursor is `base64url(payload) + "." + base64url(HMAC-SHA256(secret, payload))`. The payload is JSON with a version, the direction, the set id, the Search_Key, the final price and the itinerary id. The encoding, signing and checking are in `CursorCodec`, outside the domain and outside the Postgres adapter.
+The cursor is `base64url(payload) + "." + base64url(HMAC-SHA256(secret, payload))`. The payload is JSON with a version (2 since spec 014), the direction, the set id, the Search_Key, the final price, the itinerary id, the Max_Price (or `null`) and the sorted carrier codes. Version 1 cursors and any payload with another field set are rejected. The encoding, signing and checking are in `CursorCodec`, outside the domain and outside the Postgres adapter.
 
 - The signature is checked in constant time before the payload is parsed. A malformed, modified or unsigned cursor answers 400 `INVALID_CURSOR` without reading the store.
 - The cursor is tamper-evident, not secret. The payload is encoded, not encrypted, and holds nothing confidential. Clients must treat it as opaque, and its content is not part of the API contract.
-- The cursor is bound to the Search_Key. A cursor sent with a different `origin`, `destination` or `date` answers 400 `INVALID_CURSOR`, again without reading the store.
+- The cursor is bound to the Search_Key and, since spec 014, to the filter. A cursor sent with a different `origin`, `destination` or `date`, or with a different `maxPrice` or `carrier` set (compared by value), answers 400 `INVALID_CURSOR`, again without reading the store.
 - With the store disabled there is nothing to page, so a cursor answers 400 `INVALID_CURSOR`, and a search returns the full live result with both cursors `null`.
 - The problem detail never includes the cursor, the signature, exception messages or stack traces.
 - The secret is `result-store.cursor-secret`. The default is a development value that works in the Compose stack and must be replaced in production. Changing the secret invalidates open cursors, which is acceptable because sets live only for the TTL.
@@ -998,7 +1054,7 @@ A cursor of a set that expired, was deleted or is not `ready` is answered with 4
 
 ### 8.5 No total count
 
-The API returns no total. Counting the offers of a set scans all its rows, which is the cost keyset avoids, and spec 014 adds filters, so a total would need a count per filter combination. A Page reports only the number of offers it holds and whether a next and a previous Page exist. Adding a total later is a deliberate contract change.
+The API returns no total. Counting the offers of a set scans all its rows, which is the cost keyset avoids, and spec 014 adds filters, so a total would need a count per filter combination (spec 014 adds none). A Page reports only the number of offers it holds and whether a next and a previous Page exist. Adding a total later is a deliberate contract change.
 
 ### 8.6 Why keyset
 
@@ -1049,7 +1105,7 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-22 | All prices are in euros (the Euro_Assumption). The API does not convert, default or validate currencies, and the mocks only emit `EUR`. Currency conversion is out of scope. | The OTA operates in euros only. | The `currency` field is copied unchanged from the provider offer. A provider that sent another currency would be shown as is, and offers in different currencies would not be comparable. | 004 |
 | A-23 | The API response includes one status per provider (`SUCCESS`, `FAILED`, `TIMED_OUT`) before spec 010 defines the failure policy. | Without it, a search where every provider failed looks the same as a route with no flights. | The contract exposes provider names and statuses to clients. Resolved by spec 010: a total failure now answers 503 with the same statuses (A-L20). | 004, 010 |
 | A-24 | A search with the same origin and destination (compared after case normalisation) is rejected with 400 `SAME_AS_ORIGIN`. | A flight from an airport to itself is not a meaningful search. | The provider is never called for such a search, and the client gets an error and not an empty result. | 004 |
-| A-25 | The search endpoint has no pagination, sorting or filters. | They are owned by specs 013 and 014. | The whole result is returned in one response, which does not scale to large result sets. Resolved in part by spec 013: with the store enabled the response is one Page and the order is fixed (A-49). Filters remain spec 014. | 004, 013 |
+| A-25 | The search endpoint has no pagination, sorting or filters. | They are owned by specs 013 and 014. | The whole result is returned in one response, which does not scale to large result sets. Resolved in part by spec 013: with the store enabled the response is one Page and the order is fixed (A-49). Filters are delivered by spec 014 (A-54 to A-58). | 004, 013, 014 |
 | A-26 | Request validation is hand-written and reports every invalid parameter in one response. Bean Validation is not used. | It avoids a dependency, and gives one error path and message format for missing values, bad airport codes and bad dates. | Validation rules are maintained by hand and do not use Bean Validation annotations. | 004 |
 | A-27 | The API path is not versioned (`/api/itineraries`, no `/v1`). The response is a JSON object, not a bare array. | Versioning prefixes are out of scope. The object shape lets later specs add fields without breaking clients. | A breaking change to the contract has no version to hide behind. It would need a new path or a negotiated change. | 004 |
 | A-28 | The volume setting accepts at most 1,000,000 itineraries per day. | The cap matches the upper bound of the assignment. Generation is linear in the count, so the cap is about capacity and not about generation time. | A request above the cap makes the mock fail at startup with a message naming the variable and the cap. A larger volume needs a change to the cap. | 005 |
@@ -1106,6 +1162,12 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-51 | The sort order is fixed: final price ascending, then `itineraryId` ascending. | One order is served by the existing keyset index with no sort step. | A user cannot sort by duration or departure. Another order needs its own index and a cursor bound to it (ADR 0011). | 013 |
 | A-52 | The cursor is signed with HMAC-SHA256 and a configured secret. It is tamper-evident, not secret, and its default secret is a development value. | A signature stops forged positions and set ids from reaching the store, and encryption is not needed for non-confidential content (section 8.3). | The default secret must be replaced in production. Changing the secret invalidates open cursors. A client can read the payload, so it must not rely on its format. | 013 |
 | A-53 | A page size is one server setting (`result-store.page-size`, default 25). The client cannot choose it. | Keeps the cursor contract and the load per request simple. | A client cannot ask for more or fewer offers per Page. | 013 |
+
+| A-54 | A carrier filter matches on any segment: an offer matches when at least one of its distinct carriers is requested ([ADR 0012](docs/adr/0012-search-filters.md)). | `offer_carrier` already holds one row per distinct carrier, the mock data has no marketing or operating carrier, and the reading is served by an ordered index scan. | An offer with one requested-carrier leg and other carriers on the rest still matches. "Only these airlines" cannot be asked for and would need another query shape. | 014 |
+| A-55 | No total count of matches, with or without filters. The UI shows "N offers on this page" and Previous and Next only. | A count of a filtered set is a scan of its matches, which is the cost keyset paging avoids (section 8.5). | A user cannot see how many offers match or how many pages exist. A total needs a contract change and a count strategy. | 014 |
+| A-56 | Cursors of spec 013 (version 1) are invalid after this spec is deployed and answer 400 `INVALID_CURSOR`. Version 2 cursors carry the filter. | The filter must be bound to the cursor, which changes the payload. Keeping a second format alive for at most one TTL was not worth it (ADR 0012). | A user holding an old cursor sees an error and repeats the search. The exposure is at most the TTL of a stored set, 5 minutes for a complete set. | 014 |
+| A-57 | `maxPrice` is inclusive and compares the final price, markup included. It accepts at most two decimals and `0`. The base price is not compared or exposed. | The final price is the only price the user sees, and "up to" reads as less than or equal. | An offer at exactly the value matches. A user cannot filter on the provider price. A value with more than two decimals is rejected, not rounded. | 014 |
+| A-58 | The carrier index denormalises the final price into `offer_carrier` and a request accepts at most 10 distinct carriers. | The price in the index gives the order without the `offer` table, and the cap bounds the rows read by the several-carrier query ([ADR 0012](docs/adr/0012-search-filters.md)). | Extra storage and write cost on every save, and a migration that rewrites existing rows. An eleventh carrier answers 400 `INVALID_CARRIER`. Write cost on 1M-offer sets is not measured yet. | 014 |
 
 Still to be measured or decided, and added to this register when delivered: multi-instance behaviour (spec 016) and measured limits (spec 018). The register is consolidated and reviewed in spec 019.
 

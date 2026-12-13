@@ -4,7 +4,7 @@ package com.ota.domain;
 public interface PagedFlightSearcher {
 
     /** The first page of the search, running the live search if no stored set answers it. */
-    SearchPage firstPage(FlightSearch search);
+    SearchPage firstPage(FlightSearch search, OfferFilter filter);
 
     /**
      * The page the anchor stands for. Never runs a live search.

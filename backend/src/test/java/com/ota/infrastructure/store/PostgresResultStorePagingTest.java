@@ -2,6 +2,7 @@ package com.ota.infrastructure.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ota.domain.OfferFilter;
 import com.ota.domain.Direction;
 import com.ota.domain.FlightSegment;
 import com.ota.domain.Markup;
@@ -133,7 +134,7 @@ class PostgresResultStorePagingTest {
         Optional<SortPosition> from = Optional.of(SortPosition.of(forwardPages.getLast().offers().getFirst()));
         boolean more = true;
         while (more) {
-            StoredPage page = store.readPage(set, Direction.BACKWARD, from, pageSize);
+            StoredPage page = store.readPage(set, OfferFilter.NONE, Direction.BACKWARD, from, pageSize);
             if (!page.offers().isEmpty()) {
                 backwardPages.add(page);
             }
@@ -171,8 +172,8 @@ class PostgresResultStorePagingTest {
 
         for (Direction direction : Direction.values()) {
             Optional<SortPosition> from = Optional.of(position);
-            StoredPage first = store.readPage(set, direction, from, pageSize);
-            StoredPage second = store.readPage(set, direction, from, pageSize);
+            StoredPage first = store.readPage(set, OfferFilter.NONE, direction, from, pageSize);
+            StoredPage second = store.readPage(set, OfferFilter.NONE, direction, from, pageSize);
             assertThat(second).as("%s from %s (seed %d)", direction, position, seed).isEqualTo(first);
         }
     }
@@ -196,13 +197,13 @@ class PostgresResultStorePagingTest {
         List<PricedItinerary> offers = randomOffers(new Random(2), 50);
         ReadySetRef set = saved(offers);
 
-        StoredPage first = store.readPage(set, Direction.FORWARD, Optional.empty(), 25);
-        StoredPage last = store.readPage(set, Direction.FORWARD, Optional.of(SortPosition.of(first.offers().getLast())), 25);
+        StoredPage first = store.readPage(set, OfferFilter.NONE, Direction.FORWARD, Optional.empty(), 25);
+        StoredPage last = store.readPage(set, OfferFilter.NONE, Direction.FORWARD, Optional.of(SortPosition.of(first.offers().getLast())), 25);
 
         assertThat(first.hasMore()).isTrue();
         assertThat(last.offers()).hasSize(25);
         assertThat(last.hasMore()).isFalse();
-        assertThat(store.readPage(set, Direction.FORWARD, Optional.of(SortPosition.of(last.offers().getLast())), 25))
+        assertThat(store.readPage(set, OfferFilter.NONE, Direction.FORWARD, Optional.of(SortPosition.of(last.offers().getLast())), 25))
                 .isEqualTo(new StoredPage(List.of(), false));
     }
 
@@ -210,9 +211,9 @@ class PostgresResultStorePagingTest {
     void anEmptySetHasAnEmptyPageWithNothingMore() {
         ReadySetRef set = saved(List.of());
 
-        assertThat(store.readPage(set, Direction.FORWARD, Optional.empty(), 25))
+        assertThat(store.readPage(set, OfferFilter.NONE, Direction.FORWARD, Optional.empty(), 25))
                 .isEqualTo(new StoredPage(List.of(), false));
-        assertThat(store.readPage(set, Direction.BACKWARD, Optional.of(new SortPosition(BigDecimal.TEN, "x")), 25))
+        assertThat(store.readPage(set, OfferFilter.NONE, Direction.BACKWARD, Optional.of(new SortPosition(BigDecimal.TEN, "x")), 25))
                 .isEqualTo(new StoredPage(List.of(), false));
     }
 
@@ -259,7 +260,7 @@ class PostgresResultStorePagingTest {
         Optional<SortPosition> from = Optional.empty();
         boolean more = true;
         while (more) {
-            StoredPage page = store.readPage(set, Direction.FORWARD, from, pageSize);
+            StoredPage page = store.readPage(set, OfferFilter.NONE, Direction.FORWARD, from, pageSize);
             pages.add(page);
             more = page.hasMore();
             from = page.offers().isEmpty() ? from : Optional.of(SortPosition.of(page.offers().getLast()));

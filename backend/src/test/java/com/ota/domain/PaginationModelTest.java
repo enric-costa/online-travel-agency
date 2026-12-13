@@ -47,13 +47,13 @@ class PaginationModelTest {
     @Test
     void pageAnchorRejectsNulls() {
         UUID id = UUID.randomUUID();
-        assertThatThrownBy(() -> new PageAnchor(null, KEY, Direction.FORWARD, POSITION))
+        assertThatThrownBy(() -> new PageAnchor(null, KEY, Direction.FORWARD, POSITION, OfferFilter.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PageAnchor(id, null, Direction.FORWARD, POSITION))
+        assertThatThrownBy(() -> new PageAnchor(id, null, Direction.FORWARD, POSITION, OfferFilter.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PageAnchor(id, KEY, null, POSITION))
+        assertThatThrownBy(() -> new PageAnchor(id, KEY, null, POSITION, OfferFilter.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PageAnchor(id, KEY, Direction.BACKWARD, null))
+        assertThatThrownBy(() -> new PageAnchor(id, KEY, Direction.BACKWARD, null, OfferFilter.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

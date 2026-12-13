@@ -41,7 +41,16 @@ class ResultStoreMigrationTest {
     void recordsTheMigrationAsApplied() throws SQLException {
         var versions = query("select version from flyway_schema_history where success");
 
-        assertThat(versions).containsExactly("1");
+        assertThat(versions).containsExactly("1", "2");
+    }
+
+    @Test
+    void carrierRowsHaveAPriceAndAKeysetIndex() throws SQLException {
+        assertThat(query("select column_name from information_schema.columns "
+                        + "where table_name = 'offer_carrier' and column_name = 'final_price' and is_nullable = 'NO'"))
+                .containsExactly("final_price");
+        assertThat(query("select indexname from pg_indexes where indexname = 'offer_carrier_keyset_idx'"))
+                .containsExactly("offer_carrier_keyset_idx");
     }
 
     @Test

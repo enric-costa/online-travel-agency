@@ -20,9 +20,9 @@ public final class UnpagedFlightSearch implements PagedFlightSearcher {
     }
 
     @Override
-    public SearchPage firstPage(FlightSearch search) {
+    public SearchPage firstPage(FlightSearch search, OfferFilter filter) {
         AggregatedResult result = live.search(search);
-        List<PricedItinerary> sorted = result.itineraries().stream().sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
+        List<PricedItinerary> sorted = result.itineraries().stream().filter(filter::matches).sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
         return new SearchPage(sorted, result.outcomes(), Optional.empty(), Optional.empty());
     }
 

@@ -1,10 +1,18 @@
 import type { ProblemResponse, SearchResponse } from './searchTypes'
 
-export type SearchQuery = { origin: string; destination: string; date: string }
+export type SearchQuery = {
+  origin: string
+  destination: string
+  date: string
+  maxPrice?: string
+  carriers?: string[]
+  cursor?: string
+}
 
 export type SearchResult =
   | { kind: 'success'; response: SearchResponse }
   | { kind: 'validation'; messages: string[] } // HTTP 400 with an errors array
+  | { kind: 'expired' } // HTTP 410: the result set behind the cursor is gone
   | { kind: 'server' } // any other non-2xx status
   | { kind: 'network' } // fetch rejected (not an abort)
   | { kind: 'invalid' } // 2xx with a body that is not a SearchResponse
@@ -41,6 +49,15 @@ const isOffer = (value: unknown): boolean =>
 const isProviderStatus = (value: unknown): boolean =>
   isRecord(value) && isString(value.provider) && isString(value.status) && PROVIDER_STATUSES.includes(value.status)
 
+const isCursor = (value: unknown): boolean => value === null || isString(value)
+
+const isPageInfo = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.size === 'number' &&
+  Number.isFinite(value.size) &&
+  isCursor(value.nextCursor) &&
+  isCursor(value.previousCursor)
+
 // Checks only the fields the page reads.
 function isSearchResponse(value: unknown): value is SearchResponse {
   return (
@@ -48,7 +65,8 @@ function isSearchResponse(value: unknown): value is SearchResponse {
     Array.isArray(value.offers) &&
     value.offers.every(isOffer) &&
     Array.isArray(value.providers) &&
-    value.providers.every(isProviderStatus)
+    value.providers.every(isProviderStatus) &&
+    isPageInfo(value.page)
   )
 }
 
@@ -74,6 +92,9 @@ export async function searchItineraries(query: SearchQuery, signal: AbortSignal)
     destination: query.destination,
     date: query.date,
   })
+  if (query.maxPrice) params.set('maxPrice', query.maxPrice)
+  query.carriers?.forEach((code) => params.append('carrier', code))
+  if (query.cursor) params.set('cursor', query.cursor)
 
   try {
     let response: Response
@@ -88,6 +109,7 @@ export async function searchItineraries(query: SearchQuery, signal: AbortSignal)
       if (signal.aborted) return { kind: 'aborted' }
       return messages ? { kind: 'validation', messages } : { kind: 'server' }
     }
+    if (response.status === 410) return { kind: 'expired' }
     if (response.status < 200 || response.status > 299) return { kind: 'server' }
 
     const body = await readJson(response)

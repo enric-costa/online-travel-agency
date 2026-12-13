@@ -64,6 +64,9 @@ class ArchitectureTest {
     static final ArchRule webPublicMethodsDoNotReturnDomainTypes =
             methods().that().arePublic()
                     .and().areDeclaredInClassesThat().resideInAPackage("com.ota.infrastructure.web..")
+                    // ParsedSearch is a package-private carrier between the parser and the controller.
+                    .and().areDeclaredInClassesThat().doNotHaveFullyQualifiedName(
+                            "com.ota.infrastructure.web.SearchRequestParser$ParsedSearch")
                     .should().notHaveRawReturnType(resideInAPackage("com.ota.domain.."));
 
     // Guards against the domain package being deleted or renamed. The package is

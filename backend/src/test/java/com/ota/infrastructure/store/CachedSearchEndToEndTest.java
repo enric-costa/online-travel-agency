@@ -3,6 +3,7 @@ package com.ota.infrastructure.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.ota.domain.OfferFilter;
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightProvider;
 import com.ota.domain.FlightSearch;
@@ -334,7 +335,7 @@ class CachedSearchEndToEndTest {
 
     /** The first Page as an aggregated result, so the assertions read the offers and statuses. */
     private AggregatedResult firstPage() {
-        var page = searcher.firstPage(SEARCH);
+        var page = searcher.firstPage(SEARCH, OfferFilter.NONE);
         return new AggregatedResult(page.offers(), page.outcomes());
     }
 

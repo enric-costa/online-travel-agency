@@ -27,7 +27,7 @@ class UnpagedFlightSearchTest {
                 new ProviderOutcome(ProviderId.BETA, ProviderOutcome.Status.FAILED, Duration.ofMillis(7))));
         UnpagedFlightSearch search = new UnpagedFlightSearch(s -> result);
 
-        SearchPage page = search.firstPage(SEARCH);
+        SearchPage page = search.firstPage(SEARCH, OfferFilter.NONE);
 
         assertThat(page.offers()).extracting(PricedItinerary::itineraryId).containsExactly("C", "A", "B", "D");
         assertThat(page.outcomes()).isEqualTo(result.outcomes());
@@ -41,7 +41,7 @@ class UnpagedFlightSearchTest {
         AggregatedResult result = new AggregatedResult(List.of(), List.of(
                 new ProviderOutcome(ProviderId.ALPHA, ProviderOutcome.Status.FAILED, Duration.ofMillis(5))));
 
-        SearchPage page = new UnpagedFlightSearch(s -> result).firstPage(SEARCH);
+        SearchPage page = new UnpagedFlightSearch(s -> result).firstPage(SEARCH, OfferFilter.NONE);
 
         assertThat(page.offers()).isEmpty();
         assertThat(page.isTotalFailure()).isTrue();
@@ -52,7 +52,7 @@ class UnpagedFlightSearchTest {
     void pageIsNotSupported() {
         UnpagedFlightSearch search = new UnpagedFlightSearch(s -> new AggregatedResult(List.of(), List.of()));
         PageAnchor anchor = new PageAnchor(UUID.randomUUID(), SearchKey.of(SEARCH), Direction.FORWARD,
-                new SortPosition(new BigDecimal("10.00"), "A"));
+                new SortPosition(new BigDecimal("10.00"), "A"), OfferFilter.NONE);
 
         assertThatThrownBy(() -> search.page(SEARCH, anchor)).isInstanceOf(CursorNotSupportedException.class);
     }

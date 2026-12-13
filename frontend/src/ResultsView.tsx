@@ -1,8 +1,11 @@
 import type { ProviderStatus, ProviderStatusValue, SearchResponse } from './api/searchTypes'
+import { Pager } from './Pager'
 import { ResultsTable } from './ResultsTable'
 
 type ResultsViewProps = {
   response: SearchResponse
+  loading: boolean
+  onPage: (cursor: string) => void
 }
 
 const STATUS_TEXT: Record<Exclude<ProviderStatusValue, 'SUCCESS'>, string> = {
@@ -15,30 +18,29 @@ function describe(provider: ProviderStatus): string {
   return `${provider.provider} (${text ?? provider.status})`
 }
 
-/** Renders a successful search: provider warning, offer count and table, or the empty message. */
-export function ResultsView({ response }: ResultsViewProps) {
-  const { offers, providers } = response
+/** Renders one page: partial notice, offer count and table or the empty state, and the pager. */
+export function ResultsView({ response, loading, onPage }: ResultsViewProps) {
+  const { offers, providers, page } = response
   const problems = providers.filter((provider) => provider.status !== 'SUCCESS')
-
-  const warning =
-    problems.length > 0 ? (
-      <p>{`Some providers did not answer: ${problems.map(describe).join(', ')}.`}</p>
-    ) : null
-
-  if (offers.length === 0) {
-    return (
-      <>
-        {warning}
-        {problems.length === 0 && <p role="status">No results</p>}
-      </>
-    )
-  }
 
   return (
     <>
-      {warning}
-      <p>{`${offers.length} offers`}</p>
-      <ResultsTable offers={offers} />
+      {problems.length > 0 && <p>{`Some providers did not answer: ${problems.map(describe).join(', ')}.`}</p>}
+      {offers.length > 0 ? (
+        <>
+          <p>{`${offers.length} offers on this page`}</p>
+          <ResultsTable offers={offers} />
+        </>
+      ) : (
+        problems.length === 0 && <p role="status">No results</p>
+      )}
+      <Pager
+        previousCursor={page.previousCursor}
+        nextCursor={page.nextCursor}
+        loading={loading}
+        onPrevious={onPage}
+        onNext={onPage}
+      />
     </>
   )
 }

@@ -4,6 +4,13 @@ export type SearchFormValues = {
   origin: string
   destination: string
   date: string
+  maxPrice: string
+  carriers: string
+}
+
+/** Splits free text on commas and whitespace and drops empty parts. Normalising and validating are the backend's job. */
+export function parseCarriers(text: string): string[] {
+  return text.split(/[\s,]+/).filter((part) => part.length > 0)
 }
 
 type SearchFormProps = {
@@ -21,6 +28,7 @@ export default function SearchForm({ values, onChange, onSubmit, disabled = fals
 
   return (
     <form noValidate onSubmit={handleSubmit}>
+      <fieldset disabled={disabled}>
       <div>
         <label htmlFor="search-origin">Origin</label>
         <input
@@ -51,9 +59,33 @@ export default function SearchForm({ values, onChange, onSubmit, disabled = fals
           onChange={(event) => onChange({ ...values, date: event.target.value })}
         />
       </div>
+      <div>
+        <label htmlFor="search-max-price">Max price</label>
+        <input
+          id="search-max-price"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={values.maxPrice}
+          onChange={(event) => onChange({ ...values, maxPrice: event.target.value })}
+        />
+      </div>
+      <div>
+        <label htmlFor="search-carriers">Carriers</label>
+        <input
+          id="search-carriers"
+          type="text"
+          autoComplete="off"
+          aria-describedby="search-carriers-hint"
+          value={values.carriers}
+          onChange={(event) => onChange({ ...values, carriers: event.target.value })}
+        />
+        <small id="search-carriers-hint">Comma or space separated, for example AA, BA</small>
+      </div>
       <button type="submit" disabled={disabled}>
         Search
       </button>
+      </fieldset>
     </form>
   )
 }
