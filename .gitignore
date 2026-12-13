@@ -45,3 +45,5 @@ Thumbs.db
 
 # Kiro local state (specs and steering stay tracked)
 .kiro/settings/
+
+perf/out/

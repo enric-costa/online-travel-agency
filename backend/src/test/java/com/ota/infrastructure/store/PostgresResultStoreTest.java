@@ -142,8 +142,16 @@ class PostgresResultStoreTest {
     @MethodSource("seeds")
     void storeRoundTrip(long seed) {
         Random random = new Random(seed);
-        List<PricedItinerary> offers = randomOffers(random, 1 + random.nextInt(60));
         List<ProviderOutcome> outcomes = outcomes(random);
+        // The live search only returns offers of Providers that answered, and the streamed write keeps
+        // only those (spec 016), so the generated offers must not come from a failed Provider.
+        Set<ProviderId> answered = outcomes.stream()
+                .filter(o -> o.status() == ProviderOutcome.Status.SUCCESS)
+                .map(ProviderOutcome::provider)
+                .collect(Collectors.toSet());
+        List<PricedItinerary> offers = randomOffers(random, 1 + random.nextInt(60)).stream()
+                .filter(o -> answered.contains(o.offer().provider()))
+                .toList();
         AggregatedResult live = new AggregatedResult(offers, outcomes);
         int bound = 1 + random.nextInt(40);
         AtomicInteger liveCalls = new AtomicInteger();
@@ -310,9 +318,11 @@ class PostgresResultStoreTest {
     void aFailedSaveLeavesNoReadySetAndNoRows() {
         Random random = new Random(13);
         List<PricedItinerary> offers = new ArrayList<>(randomOffers(random, 3));
-        offers.add(offers.getFirst()); // duplicate itinerary id: the primary key rejects the insert
+        List<ProviderOutcome> dup = new ArrayList<>(outcomes(random));
 
-        assertThatThrownBy(() -> store.save(new ResultSet(KEY, offers, outcomes(random), T0, T0.plusSeconds(60))))
+        dup.add(dup.getFirst()); // duplicate provider status: its primary key rejects the last step
+
+        assertThatThrownBy(() -> store.save(new ResultSet(KEY, offers, dup, T0, T0.plusSeconds(60))))
                 .isInstanceOf(RuntimeException.class);
 
         assertThat(store.findReady(KEY, T0)).isEmpty();

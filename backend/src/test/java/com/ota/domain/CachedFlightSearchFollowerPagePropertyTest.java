@@ -181,6 +181,11 @@ class CachedFlightSearchFollowerPagePropertyTest {
         }
 
         @Override
+        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
+            return new BufferingResultSetWriter(key, this::save);
+        }
+
+        @Override
         public synchronized UUID save(ResultSet set) {
             saved.add(set);
             UUID id = UUID.randomUUID();

@@ -90,7 +90,7 @@ The Cursor is **tamper-evident, not secret**. The payload is only encoded, not e
 
 ### Known limit: a set deleted between lookup and read
 
-A Page for a Cursor takes two steps: `findReadyById` checks that the set is ready and not expired, and `readPage` reads the Offers. If the cleanup job deletes the set between the two steps, the cascade delete removes its Offers and `readPage` returns an empty Page with no Cursors. A client treats an empty Page with no Cursors as the end of the results.
+A Page for a Cursor takes two steps: `findReadyById` checks that the set is ready and not expired, and `readPage` reads the Offers. If the cleanup job deletes the set between the two steps, the delete removes its Offers (a cascade in spec 013, the `before delete` trigger of V4 since spec 016, see [ADR 0009](0009-result-store.md)) and `readPage` returns an empty Page with no Cursors. A client treats an empty Page with no Cursors as the end of the results.
 
 This is a known and accepted limit. The window is milliseconds and needs a set to expire at that moment. Defending against it would need a transaction that holds the set, or a re-check after the read, for a rare case with a mild outcome, and the next request would answer 410. It is not defended against. It would be revisited if cleanup becomes more aggressive or the window is observed in practice.
 
@@ -120,3 +120,7 @@ This is a known and accepted limit. The window is milliseconds and needs a set t
 - Restarting the search silently on an expired Cursor: rejected. The new set may differ from the old one, so Pages would shift under the user, and a cheap-looking read would trigger Provider calls. 410 lets the client restart explicitly.
 - Returning a total count: rejected. It costs a scan of the set, and it cannot be kept cheap once spec 014 adds filters.
 - An unsigned or encrypted Cursor: an unsigned Cursor was rejected because a forged position or set id could reach the store. Encryption was rejected as not needed, because the content is not confidential and a signature is simpler.
+
+### Amendment (2026-12-13, spec 016)
+
+The window above is now the length of the delete of the set. Deleting an expired 1M-offer set took 3.0 s to 3.4 s, and the first Page of another set stayed at a p95 of 1.10 to 1.13 ms during it (`docs/performance/pool-and-cleanup.md`). The accepted limit is unchanged and the delete is not measured against a reader of the same set.

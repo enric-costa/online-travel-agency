@@ -41,7 +41,7 @@ class ResultStoreMigrationTest {
     void recordsTheMigrationAsApplied() throws SQLException {
         var versions = query("select version from flyway_schema_history where success");
 
-        assertThat(versions).containsExactly("1", "2");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
     }
 
     @Test
@@ -57,8 +57,18 @@ class ResultStoreMigrationTest {
     void definesThePrimaryKeys() throws SQLException {
         assertThat(primaryKey("result_set")).containsExactly("id");
         assertThat(primaryKey("offer")).containsExactly("result_set_id", "id");
-        assertThat(primaryKey("offer_carrier")).containsExactly("result_set_id", "offer_id", "carrier_code");
         assertThat(primaryKey("provider_status")).containsExactly("result_set_id", "provider");
+    }
+
+    @Test
+    void dropsTheCarrierPrimaryKeyNoQueryReads() throws SQLException {
+        // V5 (spec 016, task 8.4): offer_carrier keeps only the keyset index, which leads with result_set_id.
+        assertThat(primaryKey("offer_carrier")).isEmpty();
+        assertThat(query("select indexname from pg_indexes where tablename = 'offer_carrier'"))
+                .containsExactly("offer_carrier_keyset_idx");
+        assertThat(query("select indexname from pg_indexes where tablename in ('offer', 'result_set') order by 1"))
+                .containsExactly("offer_keyset_idx", "offer_pkey", "result_set_expiry_idx", "result_set_lookup_idx",
+                        "result_set_pkey");
     }
 
     @Test
@@ -91,13 +101,12 @@ class ResultStoreMigrationTest {
     }
 
     @Test
-    void cascadesDeletesFromAResultSetToItsRows() throws SQLException {
-        var cascading = query("""
-                select conrelid::regclass::text from pg_constraint
-                where contype = 'f' and confdeltype = 'c'
-                """);
-
-        assertThat(cascading).contains("offer", "offer_carrier", "provider_status");
+    void deletingAResultSetRemovesItsRowsWithoutPerRowForeignKeys() throws SQLException {
+        // V4 trades the per-row foreign keys of the bulk-written tables for one delete trigger (spec 016, task 8.3).
+        var foreignKeys = query("select conrelid::regclass::text from pg_constraint where contype = 'f'");
+        assertThat(foreignKeys).containsExactly("provider_status");
+        var triggers = query("select tgname from pg_trigger where tgrelid = 'result_set'::regclass and not tgisinternal");
+        assertThat(triggers).containsExactly("result_set_delete_rows");
     }
 
     private static List<String> primaryKey(String table) throws SQLException {

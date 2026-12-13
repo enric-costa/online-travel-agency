@@ -18,12 +18,14 @@ public record ResultStoreProperties(
         @DefaultValue("PT1M") Duration cleanupInterval,
         @DefaultValue("PT10M") Duration staleWindow,
         @DefaultValue("PT15S") Duration singleFlightWait,
+        @DefaultValue("1000") Integer chunkSize,
         @DefaultValue Database database) {
 
     /** Connection settings of the Postgres database. */
     public record Database(
             @DefaultValue("jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true") String url,
             @DefaultValue("ota") String username,
-            @DefaultValue("ota") String password) {
+            @DefaultValue("ota") String password,
+            @DefaultValue("10") Integer poolSize) {
     }
 }

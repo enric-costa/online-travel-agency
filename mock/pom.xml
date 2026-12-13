@@ -21,6 +21,10 @@
   <properties>
     <java.version>25</java.version>
     <archunit.version>1.5.1</archunit.version>
+    <!-- Slow tests (@Tag("slow")) are excluded from the default suite. Run them with -Pslow. -->
+    <test.excludedGroups>slow</test.excludedGroups>
+    <test.groups/>
+    <test.argLine/>
   </properties>
 
   <dependencies>
@@ -53,6 +57,26 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <groups>${test.groups}</groups>
+          <excludedGroups>${test.excludedGroups}</excludedGroups>
+          <argLine>${test.argLine}</argLine>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <!-- On-demand volume tests: mvn test -Pslow. The heap is the Mock heap of presets/volume-1m.env. -->
+      <id>slow</id>
+      <properties>
+        <test.groups>slow</test.groups>
+        <test.excludedGroups>none</test.excludedGroups>
+        <test.argLine>-Xmx2g</test.argLine>
+      </properties>
+    </profile>
+  </profiles>
 </project>

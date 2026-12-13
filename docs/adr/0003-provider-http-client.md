@@ -1,6 +1,6 @@
 # 0003. Provider HTTP client
 
-- Status: Accepted
+- Status: Accepted, amended by spec 016 (streaming read, see "Amendment")
 - Date: 2026-12-11
 - Spec: 002_provider_adapters
 
@@ -60,3 +60,15 @@ It gives the declarative style of Feign with the dependencies the Backend alread
 
 - Option B (hand-written `java.net.http.HttpClient`): rejected because it costs more code and tests for a single call, and gives nothing the `RestClient` does not.
 - Option C (Spring Cloud OpenFeign): rejected because it adds a dependency family and a release train for one endpoint, to obtain features that are deferred to later specs.
+
+## Amendment (2026-12-13, spec 016): streaming read, `ProviderHttpApi` removed
+
+The decision above read each response whole as a `String`. That does not hold for a Provider that returns up to 1,000,000 itineraries per day, so [ADR 0014](0014-large-volume-miss-path.md) streams the response. What changed:
+
+- `ProviderHttpApi` (the `@HttpExchange` interface) and the `HttpServiceProxyFactory` proxies were removed. A call that returns a `String` cannot hand the body to a parser before it is fully read.
+- `HttpFlightProvider` now calls `RestClient.exchange(...)` and passes the response `InputStream` to the parser. The parser (JSON, XML or CSV) emits each offer to a sink as it is read, so no whole body or whole list is held. Closing the stream on cancel releases the connection.
+- The status handling is the same: a non-2xx status or an I/O error before or during the body becomes `ProviderCommunicationException`, and a parse error becomes `ProviderParsingException`.
+- `ProvidersConfiguration` still builds one `RestClient` per Provider with its own base URL and the timeouts of ADR 0008. The part of the decision that stays: the client is Spring's `RestClient`, the HTTP code stays in `com.ota.infrastructure`, and the domain sees only the `FlightProvider` port. The part that no longer holds: the declarative interface and its generated proxy.
+- The consequence "Proxy errors surface at runtime" no longer applies. The cost is a few lines of explicit request code in `HttpFlightProvider`, covered by the integration tests against a stub server.
+
+Option A is therefore kept for the choice of `RestClient` and replaced for the call style. Options B and C stay rejected for the reasons above.

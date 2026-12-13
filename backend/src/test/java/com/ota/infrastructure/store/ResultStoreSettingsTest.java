@@ -36,7 +36,23 @@ class ResultStoreSettingsTest {
             assertThat(properties.pageSize()).isEqualTo(25);
             assertThat(properties.cursorSecret()).isEqualTo("dev-only-change-me-cursor-secret");
             assertThat(properties.cleanupInterval()).isEqualTo(Duration.ofMinutes(1));
+            assertThat(properties.chunkSize()).isEqualTo(1000);
+            assertThat(properties.database().poolSize()).isEqualTo(10);
         });
+    }
+
+    @Test
+    void invalidSizingSettingsFailNamingTheSetting() {
+        for (Integer value : new Integer[] {null, 0, -1}) {
+            assertThatThrownBy(() -> ResultStoreConfiguration.chunkSize(value))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("result-store.chunk-size");
+            assertThatThrownBy(() -> ResultStoreConfiguration.poolSize(value))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("result-store.database.pool-size");
+        }
+        assertThat(ResultStoreConfiguration.chunkSize(5)).isEqualTo(5);
+        assertThat(ResultStoreConfiguration.poolSize(3)).isEqualTo(3);
     }
 
     @Test

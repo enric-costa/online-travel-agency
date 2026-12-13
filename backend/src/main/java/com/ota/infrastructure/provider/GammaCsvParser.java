@@ -1,12 +1,18 @@
 package com.ota.infrastructure.provider;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 import com.ota.domain.FlightSegment;
 import com.ota.domain.Money;
@@ -33,25 +39,58 @@ public final class GammaCsvParser implements ProviderPayloadParser {
         return ProviderId.GAMMA;
     }
 
+    /** Reads one record at a time and emits each offer as soon as its record is complete. */
     @Override
-    public List<ProviderOffer> parse(String payload) {
-        List<CsvRecord> records = withoutTrailingBlankRecords(readRecords(payload));
-        if (records.isEmpty()) {
-            throw support.malformed(null, "empty payload, expected header " + String.join(",", HEADER), null);
+    public void parse(InputStream body, Consumer<ProviderOffer> sink) {
+        var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+        var state = new RecordState(sink);
+        try {
+            readRecords(reader, state::accept);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        CsvRecord header = records.getFirst();
-        if (!header.fields().equals(HEADER)) {
-            throw support.invalid(header.location(), "header", String.join(",", header.fields()), null);
-        }
-        return records.stream().skip(1).map(this::toOffer).toList();
+        state.finish();
     }
 
-    private static List<CsvRecord> withoutTrailingBlankRecords(List<CsvRecord> records) {
-        int end = records.size();
-        while (end > 0 && records.get(end - 1).fields().equals(List.of(""))) {
-            end--;
+    /**
+     * Receives records in order. Blank records are held back: trailing ones are ignored, and any that is
+     * followed by a real record is processed in its place so it is reported as before.
+     */
+    private final class RecordState {
+        private final Consumer<ProviderOffer> sink;
+        private final List<CsvRecord> pendingBlanks = new ArrayList<>();
+        private boolean headerSeen;
+
+        RecordState(Consumer<ProviderOffer> sink) {
+            this.sink = sink;
         }
-        return records.subList(0, end);
+
+        void accept(CsvRecord record) {
+            if (record.fields().equals(List.of(""))) {
+                pendingBlanks.add(record);
+                return;
+            }
+            pendingBlanks.forEach(this::handle);
+            pendingBlanks.clear();
+            handle(record);
+        }
+
+        void finish() {
+            if (!headerSeen) {
+                throw support.malformed(null, "empty payload, expected header " + String.join(",", HEADER), null);
+            }
+        }
+
+        private void handle(CsvRecord record) {
+            if (!headerSeen) {
+                if (!record.fields().equals(HEADER)) {
+                    throw support.invalid(record.location(), "header", String.join(",", record.fields()), null);
+                }
+                headerSeen = true;
+                return;
+            }
+            sink.accept(toOffer(record));
+        }
     }
 
     private ProviderOffer toOffer(CsvRecord record) {
@@ -132,8 +171,7 @@ public final class GammaCsvParser implements ProviderPayloadParser {
     }
 
     /** RFC 4180 reader: quoted fields, doubled quotes, line breaks inside quotes, {@code \n} or {@code \r\n}. */
-    private List<CsvRecord> readRecords(String payload) {
-        List<CsvRecord> records = new ArrayList<>();
+    private void readRecords(BufferedReader in, Consumer<CsvRecord> records) throws IOException {
         List<String> fields = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         int line = 1;
@@ -141,14 +179,13 @@ public final class GammaCsvParser implements ProviderPayloadParser {
         boolean quoted = false;      // currently inside a quoted section
         boolean wasQuoted = false;   // the current field started with a quote
         boolean hasContent = false;  // anything read for the current record
-        int n = payload.length();
-        for (int i = 0; i < n; i++) {
-            char c = payload.charAt(i);
+        int next;
+        while ((next = in.read()) >= 0) {
+            char c = (char) next;
             if (quoted) {
                 if (c == '"') {
-                    if (i + 1 < n && payload.charAt(i + 1) == '"') {
+                    if (consumeIf(in, '"')) {
                         field.append('"');
-                        i++;
                     } else {
                         quoted = false;
                     }
@@ -176,15 +213,15 @@ public final class GammaCsvParser implements ProviderPayloadParser {
                     hasContent = true;
                 }
                 case '\r', '\n' -> {
-                    if (c == '\r' && i + 1 < n && payload.charAt(i + 1) == '\n') {
-                        i++;
+                    if (c == '\r') {
+                        consumeIf(in, '\n');
                     }
                     if (hasContent || field.length() > 0) {
                         fields.add(field.toString());
-                        records.add(new CsvRecord(recordLine, fields));
+                        records.accept(new CsvRecord(recordLine, fields));
                     } else {
                         // A blank line is a record with a single empty field.
-                        records.add(new CsvRecord(recordLine, List.of("")));
+                        records.accept(new CsvRecord(recordLine, List.of("")));
                     }
                     fields = new ArrayList<>();
                     field.setLength(0);
@@ -207,8 +244,17 @@ public final class GammaCsvParser implements ProviderPayloadParser {
         }
         if (hasContent || field.length() > 0) {
             fields.add(field.toString());
-            records.add(new CsvRecord(recordLine, fields));
+            records.accept(new CsvRecord(recordLine, fields));
         }
-        return records;
+    }
+
+    /** Consumes the next character only when it is {@code expected}. */
+    private static boolean consumeIf(BufferedReader in, char expected) throws IOException {
+        in.mark(1);
+        if (in.read() == expected) {
+            return true;
+        }
+        in.reset();
+        return false;
     }
 }

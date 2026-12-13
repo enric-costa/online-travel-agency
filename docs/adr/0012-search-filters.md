@@ -129,7 +129,7 @@ The in-memory evaluation (`OfferFilter.matches`, used on a cache miss, a failed 
 
 - Users need "only these carriers" semantics, which needs a new query shape.
 - The cap of 10 carriers is too low, or measurements show the n-branch query is slower than another plan for many carriers.
-- The write cost of the extra rows matters for 1M-Offer sets (spec 016 measures it).
+- The write cost of the extra rows matters for 1M-Offer sets. Spec 016 measured it: `offer_carrier_keyset_idx` costs about 13 s of the insert of 1.67M offers, and the plans at 1M take 0.5 to 1.3 ms (`docs/performance/index-review.md`, `plans-1m.md`; [ADR 0014](0014-large-volume-miss-path.md)). Since V5 `offer_carrier` has no primary key and, since V4, no foreign key to `offer`.
 - A total count of matches becomes necessary.
 
 ## Rejected alternatives

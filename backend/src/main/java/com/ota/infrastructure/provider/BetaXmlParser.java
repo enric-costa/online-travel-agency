@@ -1,18 +1,21 @@
 package com.ota.infrastructure.provider;
 
-import java.io.StringReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.PushbackInputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -47,15 +50,15 @@ public final class BetaXmlParser implements ProviderPayloadParser {
         return ProviderId.BETA;
     }
 
+    /** Reads the StAX events over the stream and emits each offer at its closing {@code Result} element. */
     @Override
-    public List<ProviderOffer> parse(String payload) {
-        if (payload == null || payload.isBlank()) {
-            throw support.malformed(null, "empty payload", null);
-        }
+    public void parse(InputStream body, Consumer<ProviderOffer> sink) {
+        PushbackInputStream input = new PushbackInputStream(body);
+        skipBlank(input);
         XMLStreamReader reader = null;
         try {
-            reader = factory.createXMLStreamReader(new StringReader(payload));
-            return read(reader);
+            reader = factory.createXMLStreamReader(input);
+            read(reader, sink);
         } catch (XMLStreamException e) {
             throw support.malformed(null, "ill-formed XML", e);
         } finally {
@@ -63,8 +66,23 @@ public final class BetaXmlParser implements ProviderPayloadParser {
         }
     }
 
-    private List<ProviderOffer> read(XMLStreamReader reader) throws XMLStreamException {
-        List<ProviderOffer> offers = new ArrayList<>();
+    /** Leaves the stream at its first non-whitespace byte, or fails when there is none. */
+    private void skipBlank(PushbackInputStream input) {
+        try {
+            int b;
+            do {
+                b = input.read();
+            } while (b == ' ' || b == '\t' || b == '\r' || b == '\n');
+            if (b < 0) {
+                throw support.malformed(null, "empty payload", null);
+            }
+            input.unread(b);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void read(XMLStreamReader reader, Consumer<ProviderOffer> sink) throws XMLStreamException {
         Deque<String> path = new ArrayDeque<>();
         StringBuilder text = new StringBuilder();
         boolean rootSeen = false;
@@ -109,7 +127,7 @@ public final class BetaXmlParser implements ProviderPayloadParser {
                     String value = text.toString().trim();
                     switch (current) {
                         case RESULT_PATH -> {
-                            offers.add(result.toOffer(support));
+                            sink.accept(result.toOffer(support));
                             result = null;
                         }
                         case SLICE_PATH -> {
@@ -136,7 +154,6 @@ public final class BetaXmlParser implements ProviderPayloadParser {
         if (!resultsSeen) {
             throw support.missing(ROOT, "Results");
         }
-        return List.copyOf(offers);
     }
 
     private void readTotal(XMLStreamReader reader, ResultState result, String path) {

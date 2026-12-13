@@ -605,3 +605,42 @@ Only what is visible in the files is listed. The sub-agents' own reports were no
 - Frontend: `ResultsViewStale.test.tsx` and the extended `searchApi.test.ts`. I did not re-run the frontend tests for this entry.
 - For this entry I ran a subset of the backend tests (the single-flight, stale, wiring and architecture classes listed above) with `mvn -o test` in `backend/`. The Surefire reports of those classes show 0 failures and 0 errors. The console output was dominated by logged exceptions from negative-path tests, so I relied on the reports. I did not run the full suite.
 - Not verified: task 8.2, the stack by hand with `docker compose up --build` (search, stop the mocks, see the stale notice, then the 503 on a new route), so there is no recorded demo script yet. The page in a real browser. Several backend instances, since single flight is in process by design (ADR 0013). A long miss with many waiting Followers under real load, which is only reasoned about in the ADR.
+
+## Entry 016: performance_tuning_and_validation
+
+### Spec
+`.kiro/specs/016_performance_tuning_and_validation/`. Makes the cache-miss path work at up to 1,000,000 offers per Provider and validates it with measurements. The Mock volume is parametrised in `docker-compose.yml` with `presets/volume-100k.env` and `presets/volume-1m.env`, and a k6 harness (`perf/run.sh`) writes reports to `docs/performance/` with the Baseline_Run side by side. The Backend parses provider responses incrementally, runs one engine for in-memory and stored searches (`OfferIntake`, `ResultSetWriter`), and writes offers to Postgres in Chunks through `offer_staging` with set-based deduplication on `complete`. Tuning came from measurements (plans and statistics at 1M, bulk write, indexes, pool size, cleanup, timeouts of the large profiles). The decisions are in ADR 0014, and `SOLUTION.md` and the README were updated.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of the performance tuning and validation, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the result store, pagination, filter and stampede specs 012 to 015. It followed the measure, tune, re-measure loop of the roadmap and went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated "run all tasks" prompt on spec 016. Kiro ran in orchestrator mode and dispatched `spec-task-execution` sub-agents, several in parallel, following the dependency graph in `tasks.md`.
+- Corrective prompts during the run, each narrower than the first: task 8.1 was cancelled and redispatched with a narrower, time-bounded prompt, task 8.2 was sent back because it omitted the required slow test, and later prompts forbade `git stash` (see below).
+- Task 10.3 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing and ran independent tasks as parallel waves.
+- `.kiro/steering/architecture.md`: the intake and writer ports live in `com.ota.domain` with JDK types only. Staging, the SQL and the JDBC writer stay in `com.ota.infrastructure`, and `ArchitectureTest` keeps the boundary.
+- `.kiro/steering/engineering.md`: small reviewable increments (parsers, then engine, then Postgres writer), tuning only when the numbers gain, verification before reporting, seeded property tests with no new library.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`, and ADR numbering continued after 0013.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `016`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- Concurrent Maven builds in `backend/` clobbered `target/` and produced false failures. This is the same pattern as in entries 003 and 014, but here it was frequent because several agents ran in parallel. It was corrected by running the Maven-heavy tasks one at a time and doing the SQL-only analysis in a standalone Postgres container, which needs no build.
+- One agent ran `git stash` and `git stash apply` by mistake while other agents were editing the working tree. It was noticed from the unexpected state of the tree and corrected by forbidding `git stash` in the prompts that followed.
+- `PostgresResultStoreTest.storeRoundTrip` failed after the streaming change. The test generator produced offers from non-SUCCESS providers, which the streaming path correctly does not store. The test was fixed, not the production code.
+- The baseline harness at 1m stored only about 17.9k offers. The Mock returns only the itineraries of the searched route and date, so the run did not exercise 1M offers. It was corrected by adding slow tests with stub HTTP servers that stream 3 x 1M offers into the Backend, and the report states what the harness at 1m does and does not cover.
+- The first run of task 8.1 was too broad and was cancelled. It was redispatched with a narrower, time-bounded prompt.
+- A `work_mem` tuning hypothesis (task 8.3) gave no gain and was reverted. `EXPLAIN` showed that the foreign key triggers were the real cost of the write, which led to the V4 migration.
+- Task 8.2 first omitted the required slow test and was sent back to add it.
+- A timed-out Provider's staging rows were not deleted, because the interrupt flag broke the JDBC connect of the cleanup. The test of task 8.6 found it and it was fixed.
+- The planned migration name `V4__drop_unused_indexes` clashed with the V4 of task 8.3 and became V5.
+
+### How the output was verified
+- Full backend suite (about 13k tests) and full mock suite (about 5.8k tests), including `ArchitectureTest` and the domain boundary rules.
+- Seeded property tests (at least 100 seeds, no new library) for streaming equal to list parsing, a malformed payload leaving no offers, bounded Chunks, the Cheapest_Rule reference whatever the arrival order, a Provider that does not finish contributing nothing, and the sizing settings failing startup with their name.
+- Testcontainers tests against a real Postgres: migrations V3 to V5 on a database with data, no staging rows after ready, abort and `deleteExpired`, and the plan tests of specs 013 and 014 unchanged.
+- Slow tests (`-Pslow`): the Mock at 1,000,000 per day, the Backend with `-Xmx512m` against three stub servers streaming 3 x 1M offers, plans and timings on a 1M-offer set, the cleanup of a 1M set, and the `TIMED_OUT` Provider with its staging removed.
+- The compose smoke script renders `docker compose config` for the default and each preset, and the default equals the spec 015 values.
+- The k6 harness ran at 100k and 1m. The reports in `docs/performance/` give each Target with its verdict next to the Baseline_Run, with the plans and the environment.
+- Not verified: sizes beyond the measured profiles, other hardware than the one in the reports, several Backend instances, and any claim about real provider traffic, since all providers are mocks.

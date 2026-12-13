@@ -40,7 +40,15 @@ public class SearchConfiguration {
                 .sorted(Comparator.comparing(FlightProvider::id))
                 .toList();
         return new SearchFlights(ordered, providerCallExecutor, timeout, markup(pricing.markupPercent()),
-                ItineraryValidator.standard(layoverPolicy(validation.minLayover(), validation.maxLayover())));
+                ItineraryValidator.standard(layoverPolicy(validation.minLayover(), validation.maxLayover())),
+                maxInMemoryOffers(properties.maxInMemoryOffers()));
+    }
+
+    static long maxInMemoryOffers(long value) {
+        if (value < 1) {
+            throw new IllegalStateException("search.max-in-memory-offers must be positive but was '" + value + "'");
+        }
+        return value;
     }
 
     static LayoverPolicy layoverPolicy(Duration min, Duration max) {

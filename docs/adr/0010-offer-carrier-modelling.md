@@ -1,6 +1,6 @@
 # 0010. Offer carrier modelling
 
-- Status: Accepted
+- Status: Accepted, amended by spec 016 (foreign key and primary key removed, see "Amendment")
 - Date: 2026-12-13
 - Spec: 012_cached_search_results
 
@@ -72,3 +72,12 @@ Spec 012 creates only the table, its primary key and its foreign key. The carrie
 
 - Option B, array column with GIN: rejected because the index has no price or id order, so a filtered keyset page needs a sort of all matches or a scan that skips non-matching offers, and one shared GIN index adds write and vacuum cost for every set.
 - Option C, carriers in the `segments` jsonb: rejected because it has the same ordering problem as Option B and turns the stored JSON layout into a query contract.
+
+## Amendment (2026-12-13, spec 016): no row foreign key and no primary key on `offer_carrier`
+
+The text above describes the schema of spec 012. Two parts changed, with the measurements in [ADR 0014](0014-large-volume-miss-path.md):
+
+- **V4 removed the foreign keys.** The foreign key of `offer_carrier` to `offer` with `on delete cascade` (and the one of `offer` to `result_set`) is gone. A `before delete` trigger on `result_set` now deletes the rows of the set from `offer_carrier`, `offer` and `offer_staging`, so deleting an expired set still removes its carrier rows. The reason was write time: at 3,000,000 staging rows the two foreign key triggers cost 15.6 s (`offer` to `result_set`) and 42.4 s (`offer_carrier` to `offer`) of an 88 s ready statement (`docs/performance/tuning-notes-bulk-write-2026-12-13.md`). The statements "has a primary key, a foreign key and ordinary statistics" and "removed with the set by the existing cascade" now read: ordinary statistics, and removed with the set by the trigger. `provider_status` keeps its cascading foreign key.
+- **V5 dropped `offer_carrier_pkey`** (`result_set_id`, `offer_id`, `carrier_code`). No query reads it: carrier pages scan `offer_carrier_keyset_idx` and join `offer` by its primary key, and the delete trigger reads by `result_set_id`, which the keyset index also leads with. Dropping it cut the isolated carrier insert from 19.7 s to 16.3 s (`docs/performance/index-review.md`). The writer inserts distinct carriers once per offer, so the database no longer needs to reject a duplicate carrier row, and it no longer does.
+
+The decision itself (a child table with one row per distinct carrier, ordered by the keyset index) is unchanged. The carrier index decided in spec 014 is `offer_carrier_keyset_idx` (`result_set_id`, `carrier_code`, `final_price`, `offer_id`). Its measured cost on 1.67M offers is about 13 s of the insert, and it is the only access path for the carrier filter, with page plans of 0.5 to 1.3 ms at 1M (`index-review.md`, `plans-1m.md`).

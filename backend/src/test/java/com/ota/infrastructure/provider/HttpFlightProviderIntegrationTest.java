@@ -26,7 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Exercises {@link HttpFlightProvider} through the real generated {@link ProviderHttpApi} proxy
+ * Exercises {@link HttpFlightProvider} through the real {@link org.springframework.web.client.RestClient}
  * against a JDK HTTP server stub, once per provider.
  */
 class HttpFlightProviderIntegrationTest {

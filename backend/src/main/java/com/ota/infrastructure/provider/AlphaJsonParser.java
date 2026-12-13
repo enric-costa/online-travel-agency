@@ -4,11 +4,16 @@ import com.ota.domain.FlightSegment;
 import com.ota.domain.Money;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOffer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Instant;
-import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
-import java.util.stream.StreamSupport;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -32,26 +37,33 @@ public final class AlphaJsonParser implements ProviderPayloadParser {
         return PROVIDER;
     }
 
+    /** Walks the root array token by token and builds one {@link JsonNode} per element only. */
     @Override
-    public List<ProviderOffer> parse(String payload) {
-        var root = readTree(payload);
-        if (!root.isArray()) {
-            throw support.malformed("$", "root must be a JSON array", null);
-        }
-        return IntStream.range(0, root.size())
-                .mapToObj(i -> parseOffer(root.get(i), "$[" + i + "]"))
-                .toList();
-    }
-
-    private JsonNode readTree(String payload) {
-        if (payload == null || payload.isBlank()) {
-            throw support.malformed(null, "empty payload", null);
-        }
-        try {
-            return mapper.readTree(payload);
+    public void parse(InputStream body, Consumer<ProviderOffer> sink) {
+        try (JsonParser parser = mapper.createParser(body)) {
+            if (parser.nextToken() == null) {
+                throw support.malformed(null, "empty payload", null);
+            }
+            if (parser.currentToken() != JsonToken.START_ARRAY) {
+                skipRoot(parser);
+                throw support.malformed("$", "root must be a JSON array", null);
+            }
+            int index = 0;
+            while (parser.nextToken() != JsonToken.END_ARRAY) {
+                JsonNode element = parser.readValueAsTree();
+                sink.accept(parseOffer(element, "$[" + index + "]"));
+                index++;
+            }
+        } catch (JacksonIOException e) {
+            throw new UncheckedIOException(e.getCause() instanceof IOException io ? io : new IOException(e));
         } catch (JacksonException e) {
             throw support.malformed(null, "not valid JSON", e);
         }
+    }
+
+    /** A root that is not an array is reported as such only when it is itself valid JSON. */
+    private void skipRoot(JsonParser parser) {
+        parser.skipChildren();
     }
 
     private ProviderOffer parseOffer(JsonNode node, String path) {

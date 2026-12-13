@@ -1,6 +1,7 @@
 package com.ota.domain;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Port to an external flight provider.
@@ -19,4 +20,12 @@ public interface FlightProvider {
      * @throws ProviderParsingException if the provider payload is malformed
      */
     List<ProviderOffer> search(FlightSearch search);
+
+    /**
+     * Feeds each offer to the sink as it is read. The default collects {@link #search}; implementations
+     * that can read incrementally override it. Failures are signalled as in {@link #search}.
+     */
+    default void stream(FlightSearch search, Consumer<ProviderOffer> sink) {
+        search(search).forEach(sink);
+    }
 }

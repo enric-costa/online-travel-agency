@@ -1,6 +1,7 @@
 services:
   backend:
     build: ./backend
+    mem_limit: ${BACKEND_MEM_LIMIT:-0}
     environment:
       PROVIDERS_ALPHA_BASE_URL: http://mock-alpha:8080
       PROVIDERS_BETA_BASE_URL: http://mock-beta:8080
@@ -10,7 +11,11 @@ services:
       RESULT_STORE_DB_USER: ota
       RESULT_STORE_DB_PASSWORD: ota
       RESULT_STORE_STALE_WINDOW: PT10M
-      RESULT_STORE_SINGLE_FLIGHT_WAIT: PT15S
+      RESULT_STORE_CHUNK_SIZE: ${RESULT_STORE_CHUNK_SIZE:-1000}
+      RESULT_STORE_POOL_SIZE: ${RESULT_STORE_POOL_SIZE:-10}
+      RESULT_STORE_SINGLE_FLIGHT_WAIT: ${RESULT_STORE_SINGLE_FLIGHT_WAIT:-PT15S}
+      SEARCH_PROVIDER_TIMEOUT: ${SEARCH_PROVIDER_TIMEOUT:-PT6S}
+      JAVA_TOOL_OPTIONS: "${BACKEND_JAVA_OPTS:-}"
     ports:
       - "8080:8080"
     depends_on:
@@ -46,18 +51,20 @@ services:
 
   mock-alpha:
     build: ./mock
+    mem_limit: ${MOCK_MEM_LIMIT:-0}
     environment:
       MOCK_PROVIDER_ID: ALPHA
       MOCK_FORMAT: JSON
       MOCK_SEED: "42"
       MOCK_START_DATE: "2026-12-12"
       MOCK_DAYS: "1"
-      MOCK_MIN_ITINERARIES_PER_DAY: "1000000"
-      MOCK_MAX_ITINERARIES_PER_DAY: "1000000"
+      MOCK_MIN_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
+      MOCK_MAX_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
       MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
+      JAVA_TOOL_OPTIONS: "${MOCK_JAVA_OPTS:-}"
     ports:
       - "8081:8080"
     healthcheck:
@@ -69,18 +76,20 @@ services:
 
   mock-beta:
     build: ./mock
+    mem_limit: ${MOCK_MEM_LIMIT:-0}
     environment:
       MOCK_PROVIDER_ID: BETA
       MOCK_FORMAT: XML
       MOCK_SEED: "43"
       MOCK_START_DATE: "2026-12-12"
       MOCK_DAYS: "1"
-      MOCK_MIN_ITINERARIES_PER_DAY: "1000000"
-      MOCK_MAX_ITINERARIES_PER_DAY: "1000000"
+      MOCK_MIN_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
+      MOCK_MAX_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
       MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
+      JAVA_TOOL_OPTIONS: "${MOCK_JAVA_OPTS:-}"
     ports:
       - "8082:8080"
     healthcheck:
@@ -92,18 +101,20 @@ services:
 
   mock-gamma:
     build: ./mock
+    mem_limit: ${MOCK_MEM_LIMIT:-0}
     environment:
       MOCK_PROVIDER_ID: GAMMA
       MOCK_FORMAT: CSV
       MOCK_SEED: "44"
       MOCK_START_DATE: "2026-12-12"
       MOCK_DAYS: "1"
-      MOCK_MIN_ITINERARIES_PER_DAY: "1000000"
-      MOCK_MAX_ITINERARIES_PER_DAY: "1000000"
+      MOCK_MIN_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
+      MOCK_MAX_ITINERARIES_PER_DAY: "${MOCK_ITINERARIES_PER_DAY:-1}"
       MOCK_MIN_LATENCY_MS: "100"
       MOCK_MAX_LATENCY_MS: "5000"
       MOCK_FAILURE_PERCENT: "0"
       MOCK_FAULT_SEED: "42"
+      JAVA_TOOL_OPTIONS: "${MOCK_JAVA_OPTS:-}"
     ports:
       - "8083:8080"
     healthcheck:

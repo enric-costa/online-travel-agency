@@ -58,6 +58,45 @@ class CachedFlightSearchTest {
     }
 
     @Test
+    @DisplayName("one INFO line per search names the answer source: live when the set cannot start, store otherwise")
+    void logsTheAnswerSource() {
+        live.result = complete(offers(5));
+        store.failBegins = true;
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(CachedFlightSearch.class.getName());
+        List<java.util.logging.LogRecord> records = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.logging.Handler handler = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        java.util.logging.Level previous = logger.getLevel();
+        logger.setLevel(java.util.logging.Level.ALL);
+        logger.addHandler(handler);
+        try {
+            cached.firstPage(SEARCH, OfferFilter.NONE);
+            cached.firstPage(SEARCH, OfferFilter.NONE);
+        } finally {
+            logger.removeHandler(handler);
+            logger.setLevel(previous);
+        }
+
+        List<java.util.logging.LogRecord> infos = records.stream()
+                .filter(r -> r.getLevel() == java.util.logging.Level.INFO).toList();
+        assertThat(infos).hasSize(2);
+        assertThat(infos.get(0).getMessage()).contains("source=live");
+        assertThat(infos.get(1).getMessage()).contains("source=store");
+    }
+
+    @Test
     @DisplayName("a miss calls the live search once, saves the set and answers its first offers")
     void missCallsLiveOnceAndSaves() {
         live.result = complete(offers(5));
@@ -170,6 +209,7 @@ class CachedFlightSearchTest {
     @DisplayName("a failing save is logged and the first live offers answer")
     void failingSaveStillAnswers() {
         live.result = complete(offers(5));
+        store.failBegins = true;
         store.failSaves = true;
 
         SearchPage answer = cached.firstPage(SEARCH, OfferFilter.NONE);
@@ -183,9 +223,44 @@ class CachedFlightSearchTest {
     @DisplayName("a live search failure is not swallowed")
     void liveFailureIsRethrown() {
         live.failure = new IllegalStateException("boom");
+        store.failBegins = true;
 
         assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE)).isSameAs(live.failure);
         assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a failure after the set started aborts it and answers PageUnavailableException")
+    void failureAfterBeginAbortsAndIsUnavailable() {
+        live.failure = new IllegalStateException("boom");
+
+        assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE))
+                .isInstanceOf(PageUnavailableException.class)
+                .hasCause(live.failure);
+        assertThat(store.lastWriter.aborted()).isTrue();
+        assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a failing completion aborts the set and answers PageUnavailableException")
+    void failingCompletionAbortsAndIsUnavailable() {
+        live.result = complete(offers(5));
+        store.failSaves = true;
+
+        assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE))
+                .isInstanceOf(PageUnavailableException.class);
+        assertThat(store.lastWriter.aborted()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a total failure aborts the set")
+    void totalFailureAbortsTheSet() {
+        live.result = new AggregatedResult(List.of(), List.of(
+                outcome(ProviderId.ALPHA, ProviderOutcome.Status.FAILED)));
+
+        cached.firstPage(SEARCH, OfferFilter.NONE);
+
+        assertThat(store.lastWriter.aborted()).isTrue();
     }
 
     @Test
@@ -217,6 +292,7 @@ class CachedFlightSearchTest {
     @DisplayName("a failed save leaves the first page without a next cursor")
     void failedSaveHasNoNextCursor() {
         live.result = complete(offers(5));
+        store.failBegins = true;
         store.failSaves = true;
 
         assertThat(cached.firstPage(SEARCH, OfferFilter.NONE).next()).isEmpty();
@@ -523,6 +599,8 @@ class CachedFlightSearchTest {
         boolean failReads;
         boolean failPages;
         boolean failSaves;
+        boolean failBegins;
+        BufferingResultSetWriter lastWriter;
 
         @Override
         public Optional<ReadySetRef> findReady(SearchKey key, Instant now) {
@@ -585,6 +663,15 @@ class CachedFlightSearchTest {
         private static int compare(PricedItinerary offer, SortPosition position) {
             int byPrice = offer.finalPrice().amount().compareTo(position.price());
             return byPrice != 0 ? byPrice : offer.itineraryId().compareTo(position.itineraryId());
+        }
+
+        @Override
+        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
+            if (failBegins) {
+                throw new IllegalStateException("begin failed");
+            }
+            lastWriter = new BufferingResultSetWriter(key, this::save);
+            return lastWriter;
         }
 
         @Override

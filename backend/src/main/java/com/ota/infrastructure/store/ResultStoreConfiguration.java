@@ -39,13 +39,15 @@ public class ResultStoreConfiguration {
         config.setJdbcUrl(database.url());
         config.setUsername(database.username());
         config.setPassword(database.password());
+        config.setMaximumPoolSize(poolSize(database.poolSize()));
         return new HikariDataSource(config);
     }
 
     @Bean
-    PostgresResultStore postgresResultStore(DataSource resultStoreDataSource) {
+    PostgresResultStore postgresResultStore(DataSource resultStoreDataSource, ResultStoreProperties properties) {
+        int chunkSize = chunkSize(properties.chunkSize());
         Flyway.configure().dataSource(resultStoreDataSource).load().migrate();
-        return new PostgresResultStore(resultStoreDataSource);
+        return new PostgresResultStore(resultStoreDataSource, chunkSize);
     }
 
     @Bean
@@ -94,7 +96,18 @@ public class ResultStoreConfiguration {
     }
 
     static int pageSize(Integer value) {
-        String setting = "result-store.page-size";
+        return positiveInt("result-store.page-size", value);
+    }
+
+    static int chunkSize(Integer value) {
+        return positiveInt("result-store.chunk-size", value);
+    }
+
+    static int poolSize(Integer value) {
+        return positiveInt("result-store.database.pool-size", value);
+    }
+
+    private static int positiveInt(String setting, Integer value) {
         if (value == null) {
             throw new IllegalStateException(setting + " must be set to a positive number but was missing");
         }

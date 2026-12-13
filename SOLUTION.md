@@ -358,19 +358,17 @@ flowchart LR
   end
   subgraph infra[com.ota.infrastructure.provider]
     H[HttpFlightProvider]
-    API["ProviderHttpApi (@HttpExchange)"]
     PP[ProviderPayloadParser]
     AJ[AlphaJsonParser]
     BX[BetaXmlParser]
     GC[GammaCsvParser]
   end
   H -. implements .-> FP
-  H --> API
   H --> PP
   AJ -. implements .-> PP
   BX -. implements .-> PP
   GC -. implements .-> PP
-  API -->|"GET /itineraries"| M[(mock-alpha / beta / gamma)]
+  H -->|"GET /itineraries, body streamed"| M[(mock-alpha / beta / gamma)]
 ```
 
 #### Common model and port (`com.ota.domain`)
@@ -390,9 +388,9 @@ The model is minimal on purpose. Itinerary identity, cheapest selection and mark
 
 The three providers differ only in payload format, so there is one adapter class and three parsers instead of three copies of the transport code.
 
-- `HttpFlightProvider` implements `FlightProvider`. It calls `ProviderHttpApi`, passes the body to a `ProviderPayloadParser` and translates HTTP failures (see the error contract). The "Alpha, Beta and Gamma adapters" are this class built with the matching parser. An empty body is passed to the parser as an empty string and is rejected there.
-- `ProviderHttpApi` is a declarative `@HttpExchange` interface with one method, `@GetExchange("/itineraries")`, taking `origin`, `destination` and `date` (ISO-8601 text, for example `2026-01-03`) and returning the raw body as a `String`. There is no hand-written HTTP code: Spring's `HttpServiceProxyFactory`, backed by a `RestClient`, generates one proxy per provider with its own base URL. It is part of `spring-web`, so it adds no dependency.
-- `ProviderPayloadParser` turns a payload `String` into `List<ProviderOffer>`, or throws. Each parser is a pure function that can be tested on a fixture string.
+- `HttpFlightProvider` implements `FlightProvider`. It calls the provider with `RestClient.exchange`, passes the response `InputStream` to a `ProviderPayloadParser` and translates HTTP failures (see the error contract). The "Alpha, Beta and Gamma adapters" are this class built with the matching parser. An empty body is passed to the parser as an empty string and is rejected there.
+- There is no declarative HTTP interface any more. Spec 016 removed `ProviderHttpApi` (`@HttpExchange`): it returned the whole body as a `String`, which cannot be streamed. `HttpFlightProvider` now builds the `GET /itineraries` request (`origin`, `destination` and `date` as ISO-8601 text) on a `RestClient` per provider with its own base URL, and reads the body as a stream inside `exchange`. It adds no dependency. The change is recorded in [ADR 0003](docs/adr/0003-provider-http-client.md) and [ADR 0014](docs/adr/0014-large-volume-miss-path.md).
+- `ProviderPayloadParser` turns a payload into `ProviderOffer` values, or throws. `parse(InputStream, Consumer<ProviderOffer>)` emits each offer as soon as it is read, and `parse(String)` is a collecting wrapper over it. Each parser is a pure function that can be tested on a fixture string.
 
 | Parser | Format | How it reads the payload |
 |---|---|---|
@@ -428,7 +426,7 @@ A failure is never reported as an empty list. `HttpFlightProvider` lets `Provide
 | `providers.gamma-base-url` | `PROVIDERS_GAMMA_BASE_URL` | `http://localhost:8083` | `http://mock-gamma:8080` |
 
 - Defaults in `application.yml` match the mock host ports, so a backend run on the host works against `docker compose` mocks. Inside Compose the URLs use the service name and the container port, not the host ports.
-- `ProvidersProperties` binds the three values. `ProvidersConfiguration` validates each one (absolute, scheme `http` or `https`, host present), then builds one `RestClient`, one `ProviderHttpApi` proxy and one `HttpFlightProvider` per provider, and exposes three `FlightProvider` beans.
+- `ProvidersProperties` binds the three values. `ProvidersConfiguration` validates each one (absolute, scheme `http` or `https`, host present), then builds one `RestClient` and one `HttpFlightProvider` per provider, and exposes three `FlightProvider` beans.
 - A missing or invalid URL stops startup with a message that names the setting, for example `providers.alpha-base-url must be an absolute http(s) URL but was 'localhost:8081'`.
 - In `docker-compose.yml` the `backend` service now depends on the three mocks with `condition: service_healthy`.
 
@@ -438,7 +436,7 @@ The adapters are deliberately plain. These are not implemented here:
 
 - Per-provider timeout policy. The `RestClient` is built on a `JdkClientHttpRequestFactory` whose connect and read timeouts both equal `search.provider-timeout` (see `ProvidersConfiguration`), so a hanging provider ends its own call instead of blocking the thread indefinitely. There is one value for everything: no separate connect and read settings, and no per-provider values. Spec 010 decides whether to tune them and adds partial results.
 - Retries and circuit breaking. There is no retry: one failed call is one `ProviderCommunicationException`. Spec 010 decides the policy.
-- Streaming. The whole body is read into a `String` and parsed in memory. This is fine at the current catalogue size and will not hold for the large profiles of spec 016, which needs incremental parsing.
+- Streaming. Delivered by spec 016: the body is parsed incrementally and offers go to the store as they are read (section 9.2). A-15 records the change.
 
 ### 4.3 Real-time aggregation flow
 
@@ -824,7 +822,7 @@ The HTTP connect and read timeouts of the provider adapters are the search timeo
 
 ## 6. Persistence
 
-Delivered by spec 012. Postgres is the single result store. The stored result set is also the cache (section 7). Query and write tuning is added by spec 016.
+Delivered by spec 012. Postgres is the single result store. The stored result set is also the cache (section 7). Query and write tuning was added by spec 016 and is in section 9.
 
 ### 6.1 Decision
 
@@ -886,10 +884,10 @@ erDiagram
 |---|---|---|
 | `result_set` | One aggregation: the search key (`search_date`, `origin`, `destination`), `status` (`building` or `ready`), `partial`, `offer_count`, `created_at` and `expires_at`. | Primary key `id`. `result_set_lookup_idx` on (`search_date`, `origin`, `destination`, `created_at desc`) for ready sets only. `result_set_expiry_idx` on `expires_at`. |
 | `offer` | One itinerary of the set after deduplication, validation and markup. | Primary key (`result_set_id`, `id`), where `id` is the itinerary id. Keyset index `offer_keyset_idx` on (`result_set_id`, `final_price`, `id`). |
-| `offer_carrier` | One row per distinct carrier code of an offer. | Primary key (`result_set_id`, `offer_id`, `carrier_code`). Since spec 014 (migration V2) also `final_price`, a copy of the offer's final price, and the carrier index `offer_carrier_keyset_idx` on (`result_set_id`, `carrier_code`, `final_price`, `offer_id`). See section 4.4, "Filters". |
+| `offer_carrier` | One row per distinct carrier code of an offer. | No primary key since V5 (it had no reader and cost write time). Since spec 014 (migration V2) also `final_price`, a copy of the offer's final price, and the carrier index `offer_carrier_keyset_idx` on (`result_set_id`, `carrier_code`, `final_price`, `offer_id`). See section 4.4, "Filters". |
 | `provider_status` | The outcome of each provider in the aggregation: status and elapsed milliseconds. | Primary key (`result_set_id`, `provider`). |
 
-Every child table references its parent with `on delete cascade`, so deleting a result set deletes its offers, carriers and statuses.
+Since spec 016 only `provider_status` references its parent with `on delete cascade`. The per-row foreign keys of `offer`, `offer_carrier` and `offer_staging` were dropped in V4 because they cost more than half of the bulk write (section 9.2), and a `before delete` trigger on `result_set` deletes the rows of the set from those three tables, so deleting a result set still deletes its offers, carriers, staging rows and statuses. `offer_staging` (V3, unlogged since V4) holds rows during a miss only. The `offer_carrier` primary key was dropped in V5 because no query reads it. In the diagram above the keys and relations of `offer` and `offer_carrier` are logical, not enforced by the database.
 
 Design choices:
 
@@ -1005,7 +1003,7 @@ The key is the `SearchKey`: the date, the origin and the destination, with origi
 - When a set is saved, `expires_at` is its creation time plus the complete TTL, or plus the partial TTL when the set is partial. The partial TTL is shorter so a set missing a provider is retried sooner (the trade-off is in section 10).
 - Expiry is decided by the application clock. `CachedFlightSearch` reads an injected `Clock` and passes `now` to the store, so the database `now()` is never used and TTL tests control time.
 - A set is ready to serve only when its status is `ready` and `expires_at` is later than `now`. A `building` set and an expired set count as a miss. After an expiry the providers are called again and a new set is saved for the same key. If more than one ready set exists for a key, the one with the latest `created_at` is served.
-- `ExpiredResultSetCleanup` runs with a fixed delay of `cleanup-interval`. It deletes every set whose `expires_at` plus the stale window is not later than now (`deleteExpired(now - stale window)`), so a set is kept for its TTL plus the window, and the cascade removes its offers, carriers and statuses. It never calls a provider. A failed run is logged and retried at the next interval. Expiry is correct without it: an expired set is never served, the job only keeps the database from growing.
+- `ExpiredResultSetCleanup` runs with a fixed delay of `cleanup-interval`. It deletes every set whose `expires_at` plus the stale window is not later than now (`deleteExpired(now - stale window)`), so a set is kept for its TTL plus the window, and the delete (the V4 trigger and the `provider_status` cascade) removes its offers, carriers, staging rows and statuses. It never calls a provider. A failed run is logged and retried at the next interval. Expiry is correct without it: an expired set is never served, the job only keeps the database from growing.
 - A missing, zero or negative TTL, page size, cleanup interval or single-flight wait, or a negative stale window, stops startup with a message that names the setting and its value, for example `result-store.complete-ttl must be a positive duration but was 'PT0S'`. A blank `cursor-secret` stops startup with a message that names the setting.
 
 ### 7.4 Staleness
@@ -1128,11 +1126,11 @@ The cost is that users can go to the next or previous Page, not jump to Page N. 
 
 ### 8.7 Known limit
 
-A cursor request takes two steps: `findReadyById`, then `readPage`. If the cleanup job deletes the set between them, the cascade removes the offers and the Page comes back empty with no cursors, which a client reads as the end of the results. The window is milliseconds, the next request answers 410, and it is not defended against (ADR 0011).
+A cursor request takes two steps: `findReadyById`, then `readPage`. If the cleanup job deletes the set between them, the delete trigger removes the offers and the Page comes back empty with no cursors, which a client reads as the end of the results. The window is milliseconds, the next request answers 410, and it is not defended against (ADR 0011).
 
 ## 9. Performance and scalability
 
-Pending: spec 016 (large volume handling, indexing, query plans, tuning results and performance validation).
+Delivered by spec 016 (sections 9.2 to 9.8) on top of the scaling strategy of section 9.1. Every number below comes from the reports in [docs/performance/](docs/performance/), and nothing is claimed beyond the profiles measured there.
 
 ### 9.1 Scaling strategy: scale out behind a load balancer
 
@@ -1149,7 +1147,100 @@ What it does not give, and what to watch:
 - **Postgres is the shared limit.** Scaling the Backend moves the bottleneck to the database: connection pool size across all instances, read load on the offer table, and cleanup. Options are read replicas for page reads and a connection pooler. Neither is built.
 - **Provider calls grow with instances.** The factor is N per key (section 7.6). A database lock becomes worth its cost when provider rate limits or cost make N calls per key a problem.
 - **Distinct keys are not coalesced.** Many different routes at once each cost a full aggregation. Provider rate limits and per-instance thread pools set the ceiling.
-- **Not measured.** The Compose_Stack runs one Backend and no load balancer, and there is no load test yet. This section is the intended strategy, not a measured result. Spec 016 is where it gets validated.
+- **Not measured.** The Compose_Stack runs one Backend and no load balancer. Spec 016 measured one Backend instance only (sections 9.2 to 9.8). This section is the intended strategy for several instances, not a measured result.
+
+### 9.2 Large-volume handling
+
+Delivered by spec 016. A cold search with three Providers of 1,000,000 offers each used to build the whole response as an in-memory list. The miss path now streams, and the decision with its rejected alternatives is in [ADR 0014](docs/adr/0014-large-volume-miss-path.md).
+
+- **Incremental parsing.** `HttpFlightProvider` reads the response with `RestClient.exchange` and hands the `InputStream` to the parser, which emits one `ProviderOffer` at a time (Jackson token stream for Alpha, StAX for Beta, line by line for Gamma). A malformed payload still fails that Provider as a whole and its offers are discarded (A-14, A-15).
+- **Engine and intakes.** `SearchFlights` validates each offer and passes it to an `OfferIntake`. Without the store it is an in-memory intake, capped by `search.max-in-memory-offers`. With the store it is a `ResultSetWriter` that buffers `result-store.chunk-size` rows (1,000 by default) and writes them in one transaction per Chunk to `offer_staging`. A Provider that finishes is committed. One that fails, times out or is interrupted is discarded with its staging rows.
+- **Set-based deduplication.** `complete` applies the Cheapest_Rule in one statement over the staging rows (`distinct on` in the Cheapest_Rule order), inserts `offer` and `offer_carrier`, writes the provider statuses, marks the set `ready` and deletes the staging rows, all in one transaction. An aborted miss deletes its building set. The first Page after a miss is read from the store, as on a hit.
+- **Failure.** A Total_Failure leaves no set and no staging rows and takes the stale path of spec 015. A failure after the first Chunk aborts the set and answers `PageUnavailableException`. If `begin` fails the search falls back to the in-memory path.
+
+### 9.3 Indexing and query plans
+
+Every index has a reader or was removed (`docs/performance/index-review.md`):
+
+| Index | Read by | Decision |
+|---|---|---|
+| `result_set_lookup_idx`, `result_set_expiry_idx`, `result_set_pkey` | Key lookup, `deleteExpired`, lookups by id | Kept |
+| `offer_pkey` (`result_set_id`, `id`) | The join of the carrier path | Kept |
+| `offer_keyset_idx` | First Page, keyset forward and backward, max price | Kept |
+| `offer_carrier_keyset_idx` | Every carrier shape, as an ordered index only scan | Kept |
+| `offer_carrier_pkey` | Nothing | Dropped in V5 |
+
+Plans were checked on a stored set of 1,000,000 offers and 1,901,452 carrier rows with the same writer, in `PostgresResultStorePlansAtOneMillionSlowTest` and SQL-only runs ([plans-1m.md](docs/performance/plans-1m.md)). Every page query uses `offer_keyset_idx` (or `offer_carrier_keyset_idx` plus `offer_pkey` for carrier shapes), with no Seq Scan on `offer` and no sort over the set. The only Sort allowed is over the bounded union of a several-carrier shape (at most carriers x row limit rows). The plans are the same on the first read after `complete`, before any `ANALYZE`, and after it, and with custom and generic plans. Database execution time was 0.1 to 1.5 ms for the shapes in the slow test and at worst 5.2 ms in the SQL-only run (rare carrier with a tight price bound). `complete` does not run `ANALYZE`: it costs about 0.5 s per 1M-offer miss and gains under 1 ms per read.
+
+### 9.4 Write tuning
+
+Measured with three Providers of 1,000,000 offers each (1,666,666 offers stored after deduplication) in `MemoryBoundSlowTest`, Backend in `-Xmx512m` ([tuning-notes-bulk-write-2026-12-13.md](docs/performance/tuning-notes-bulk-write-2026-12-13.md), [index-review.md](docs/performance/index-review.md)). Each change was kept only when the numbers gained.
+
+| Step | Miss | Fetch and staging | Dedup and ready |
+|---|---|---|---|
+| After streaming (starting point) | 93.9 s | 33.1 s | 60.7 s |
+| V4: no per-row foreign keys, delete trigger | 49.1 s | 20.0 s | 28.9 s |
+| V4 and unlogged staging | 45.7 s and 45.8 s | 19.6 s and 19.3 s | 26.1 s and 26.5 s |
+| V5: `offer_carrier_pkey` dropped (rerun of the final code, `final-report-1m-2026-12-13.md`) | 42.1 s | 19.4 s | 22.6 s |
+
+The foreign key triggers were 58 s of an 88 s `complete` statement. Not kept, because they did not gain: a larger `work_mem` for the ready transaction, `chunk-size` 5,000 and 20,000 (indicative only, see the notes), and a staging index (not tried). Cost of V4 and V5: the database no longer enforces the references of `offer`, `offer_carrier` and `offer_staging` or the uniqueness of a carrier within an offer. Only `PostgresResultSetWriter` writes those tables.
+
+### 9.5 Pool and cleanup
+
+- **Pool.** `result-store.database.pool-size` stays at 10 ([pool-and-cleanup.md](docs/performance/pool-and-cleanup.md)). With 8 concurrent distinct cold searches of 300,000 offers each, pools of 4, 6 and 8 finished the writes in 44 to 56 s but starved readers of another stored set (a read waited up to 19 to 44 s in one of two runs each). Pools of 10 and 20 kept the worst read at 59 to 161 ms, and 20 was not faster. Rule: the pool must exceed the number of concurrent distinct cold searches plus a few connections for reads.
+- **Cleanup.** `deleteExpired` of an expired set of 1,000,000 offers (1,881,807 carrier rows) took 3.0 to 3.4 s in two runs, and the first Page p95 of another 1M set was 1.1 ms while it ran, against 1.05 to 1.08 ms with the delete idle.
+- **Partitioning is not adopted.** The rule was a delete above 30 s or a read p95 above 200 ms while it runs. Neither was met. The vacuum after a delete and a cold-cache delete were not measured.
+
+### 9.6 Timeouts at volume
+
+Presets set `SEARCH_PROVIDER_TIMEOUT` and `RESULT_STORE_SINGLE_FLIGHT_WAIT` ([timeouts-at-volume.md](docs/performance/timeouts-at-volume.md)):
+
+| Profile | Provider_Timeout | Single_Flight_Wait | Measured miss |
+|---|---|---|---|
+| default | `PT6S` | `PT15S` | n/a |
+| 100k | `PT20S` | `PT40S` | 4.39 s (harness, small stored set) |
+| 1m | `PT60S` | `PT150S` | 5.79 s (harness, small stored set), about 45.8 s with 3 x 1M offers |
+
+The Provider_Timeout covers the fetch, parse and staging of each Provider (about 20 to 23 s at 3 x 1M), through the shared deadline. It does not cover the deduplication and ready statement (about 22.5 s) or the first Page read. A Leader can therefore take up to the timeout plus those phases (about 83 s at 1m), and only the Follower's Single_Flight_Wait bounds what other callers wait. The wait is kept above the Provider_Timeout so a Follower never gives up while the Leader is inside its deadline. A Follower whose wait elapses is answered as in spec 015.
+
+### 9.7 Results and environment
+
+Targets: first Page p95 200 ms, filtered keyset Page p95 300 ms, Backend heap at most 512 MB with no `OutOfMemoryError`. Full reports: [final-report-100k-2026-12-13.md](docs/performance/final-report-100k-2026-12-13.md) and [final-report-1m-2026-12-13.md](docs/performance/final-report-1m-2026-12-13.md), each with the Baseline_Run side by side.
+
+The harness stored set is small. The Mock returns only the itineraries of the searched route and date, so `100k` and `1m` set the size of the Mock catalogue and not of the response. The harness stored 1,782 offers at 100k and 17,893 at 1m (one Provider delivered them all). The harness verdicts say only that the run did not exceed the Targets on those sets.
+
+| Measure | Baseline_Run | Final run | Source |
+|---|---|---|---|
+| First Page p95, 100k harness (1,782 offers) | 2.0 ms | 2.0 ms | harness |
+| Filtered keyset Page p95, 100k harness | 2.1 ms | 2.2 ms | harness |
+| First Page p95, 1m harness (17,893 offers) | 2.1 ms | 2.1 ms | harness |
+| Filtered keyset Page p95, 1m harness | 2.2 ms | 2.3 ms | harness |
+| Peak Backend container memory, 100k and 1m harness | 383 and 500 MiB | 401 and 454 MiB | harness |
+| Cold miss, client side, 100k and 1m harness | 4,297.8 and 5,506.1 ms | 4,294.9 and 5,170.9 ms | harness |
+
+The baseline and the final run differ by less than the run-to-run noise on the small sets. The streaming change shows at 3 x 1M offers, which only the slow tests exercise:
+
+| Evidence at 1M offers | Number | Source |
+|---|---|---|
+| Heap at 3 x 1M offers, `-Xmx512m` | No `OutOfMemoryError`. Sampled peak used heap 225 MiB (158 to 166 MiB in an earlier run), 1,666,666 offers stored | `MemoryBoundSlowTest` |
+| Miss time at 3 x 1M offers | 42.1 s in the final rerun (93.9 s before the write tuning) | `MemoryBoundSlowTest` |
+| First Page and keyset Page on a stored 1M set | Database execution 0.1 to 1.5 ms, worst 5.2 ms. Database part only | `PostgresResultStorePlansAtOneMillionSlowTest`, SQL-only run |
+| Cleanup of an expired 1M set | 3.0 to 3.4 s | `PoolSizeAndCleanupSlowTest` |
+
+The HTTP p95 of a first Page and of a filtered keyset Page on a stored 1M-offer set was not measured. The 1M evidence is from the slow tests, which run Postgres in Testcontainers and the Backend inside the test JVM with generated offers, not through the compose stack. No Target is recorded as not met, and none is claimed as met through HTTP at 1M.
+
+Environment of every run: one laptop (Apple M1 Pro, 10 cores, 32 GiB), Docker with 10 CPUs and 7.7 GiB, one Backend instance, one `postgres:17-alpine` with default settings, `grafana/k6:1.0.0`, Backend `-Xmx512m` and a 1 GB container limit, Mock `-Xmx512m` (100k) or `-Xmx2g` (1m).
+
+### 9.8 Limits of the measurements
+
+- One machine and one Backend instance. Nothing says how this behaves on other hardware, with several Backend instances or behind a load balancer.
+- Only the profiles `small`, `100k` and `1m` on this stack were measured. No capacity claim is made beyond them.
+- Data shape: the harness set is small (above), and the 3 x 1M data is generated with a seeded price and carrier distribution, not real Provider data. The duplicate collisions (1,666,666 stored of 3,000,000) come from that generator.
+- The cold miss and the stampede in the harness are one sample and 20 clients on one key. k6 reads use fixed routes against a warm cache. Container memory is not the JVM heap.
+- Mock latency and payload are those of the compose stack, not of real Providers.
+- The Baseline_Run was taken on the small stored set, so it cannot show how the old miss path failed at 3 x 1M.
+- Pool and cleanup runs are one or two runs each, with wall times varying by about 10 %. Cleanup was measured on freshly loaded sets.
+- The final harness runs were taken with uncommitted files, so the commit in the reports is the base commit.
 
 ## 10. Assumptions and trade-offs
 
@@ -1171,9 +1262,9 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-10 | The mock runtime is Spring Boot, in a separate `mock/` module that does not depend on `backend/` ([ADR 0002](docs/adr/0002-mock-provider-runtime.md)). | Reuses the backend toolchain, build and boundary tests. | Three Spring Boot containers use more memory and start more slowly than a Node or plain JDK server. The `pom.xml` parent is duplicated, so version bumps are made twice. | 001 |
 | A-11 | The common offer model is deliberately minimal (`ProviderOffer`, `FlightSegment`, `Money`, `FlightSearch`). | Identity, deduplication, markup and validation are decided later, in specs 007 and 008. | The model had no itinerary identity key and no base and final price. Spec 007 added them (`ItineraryKey`, `Markup`, `PricedItinerary`, A-38 to A-45). Spec 008 added validation (`RuleName`, `ValidationRule`, `ValidationRules`, `LayoverPolicy`, `ItineraryValidator`, A-L1 to A-L14) without changing the model records. | 002, 007 |
 | A-12 | `Money` is a `BigDecimal` of scale 2, and an amount with more than two decimals is rejected, never rounded. The currency is three upper-case letters and is not checked against a list. | Prevents silent loss of precision from a provider. | A provider that sends three decimals fails its whole payload (see A-14). A non-existent currency code is accepted. | 002 |
-| A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over an `@HttpExchange` interface on `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md)). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | The proxy is generated at runtime, so annotation mistakes show up at startup or call time. Per-provider transport differences need a change to the shared class. | 002 |
+| A-13 | One `HttpFlightProvider` class serves all providers, built with one of three payload parsers (JSON, XML, CSV), over `RestClient` ([ADR 0003](docs/adr/0003-provider-http-client.md); the `@HttpExchange` interface was removed by spec 016 to stream the body). | One copy of the transport code, and each format testable on a fixture string, with no new dependency. | Per-provider transport differences need a change to the shared class. | 002 |
 | A-14 | A parser returns every offer or fails with `ProviderParsingException`. One bad offer fails the whole provider payload. A completely empty body is also a parsing error. | A partial or silently wrong list is worse than an error. | A single malformed offer hides all valid offers from that provider, which is then reported `FAILED`. | 002 |
-| A-15 | The whole provider response is read into a `String` and parsed in memory. | Fine at the current catalogue size, and simplest to test. | Does not hold for the large profiles of spec 016, which needs incremental parsing. | 002 |
+| A-15 | The provider response is parsed incrementally from the HTTP stream and each valid offer goes to the store as it is read. A response is never held as a whole `String` or list on the miss path. Replaces the original assumption that the whole body was read into a `String`. | One search can hold 3 x 1M offers, which does not fit a 512 MB heap as a list ([ADR 0014](docs/adr/0014-large-volume-miss-path.md)). | A provider payload that fails parsing or runs past the deadline has already written rows to staging, so they are discarded with that provider. `parse(String)` remains for tests and holds the whole payload. The in-memory path (store disabled) still holds offers, capped by `search.max-in-memory-offers` (500,000 by default). | 002, replaced by 016 |
 | A-16 | The Gamma CSV format has no carrier code field, so the carrier code is taken as the first two characters of the flight number. | The Gamma payload carries only the flight number. | A carrier with a code that is not two characters would be misread. The mock only uses two-letter codes. | 002 |
 | A-17 | Adapters do not retry. One failed call is one `ProviderCommunicationException`. A failure is never reported as an empty list. | Retry policy is a resilience decision. | A transient provider error loses that provider's offers for the search. Spec 010 decided against retries and a circuit breaker (A-L21, A-L22). | 002 |
 | A-18 | Provider calls run on a virtual thread per call ([ADR 0004](docs/adr/0004-concurrency-model.md)). Structured concurrency is not used because it is a preview API on Java 25. | The calls are blocking I/O. There is no pool to size, and a cancelled call releases its thread. The decision rests on a spike with fake providers and fixed sleeps, with no real network. | **Concurrency is unbounded.** N concurrent searches create 3N concurrent provider calls with no limiter, which can overload providers or exhaust sockets. Spec 010 or the load tests of spec 016 decide whether to add a limiter or bulkhead. | 003 |
@@ -1252,7 +1343,7 @@ Columns: ID, assumption or trade-off, reason, consequence, introduced by (spec).
 | A-62 | A long miss holds its Followers. A Follower waits at most `result-store.single-flight-wait` (default 15 seconds) and then gets 503 `SEARCH_UNAVAILABLE`, without starting its own aggregation. The Leader still finishes and saves. | An own aggregation after the bound would recreate the stampede exactly when the providers are slow. | A miss longer than the bound is worse for Followers than for the Leader, and a retry a few seconds later is served from the store. Parked Followers occupy request threads. The bound must stay above the provider timeout (6 s) plus the save time, and large sets (spec 016) may need a larger value. | 015 |
 | A-63 | Failures are shared by the flight but neither stored nor remembered. | A temporary outage does not stick after the providers recover. Retry policy belongs to [ADR 0008](docs/adr/0008-provider-resilience-policy.md). | During a long outage every search after a flight ends starts a new flight, one per key at a time. The partial-set expiry herd is handled by the flight, with no jitter. | 015 |
 
-Still to be measured or decided, and added to this register when delivered: measured limits (spec 016). The register is consolidated and reviewed in spec 017.
+Measured limits of spec 016 are in section 9.8. The register is consolidated and reviewed in spec 017.
 
 ## 11. AI tools and workflows
 

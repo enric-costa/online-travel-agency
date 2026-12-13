@@ -3,7 +3,6 @@ package com.ota.infrastructure.provider;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 
@@ -11,17 +10,14 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.support.RestClientAdapter;
-import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
 import com.ota.domain.FlightProvider;
 import com.ota.infrastructure.search.SearchProperties;
 
 /**
  * Wires one {@link FlightProvider} per provider: a {@link RestClient} on the configured base URL,
- * a generated {@link ProviderHttpApi} proxy and the provider's payload parser.
+ * and the provider's payload parser.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ProvidersProperties.class, SearchProperties.class})
@@ -53,25 +49,19 @@ public class ProvidersConfiguration {
     }
 
     /**
-     * The mocks (and real providers) may send content types without a charset, which Spring would
-     * decode as ISO-8859-1. The payloads are UTF-8, so the String converter defaults to it.
+     * The parsers read the response bytes as UTF-8 themselves, so no message converter is involved.
      * Connect and read timeouts are the search timeout plus {@link #HTTP_TIMEOUT_MARGIN}, so an
      * abandoned call still ends by itself.
      */
-    static ProviderHttpApi api(String baseUrl, Duration timeout) {
+    static RestClient api(String baseUrl, Duration timeout) {
         Duration httpTimeout = timeout.plus(HTTP_TIMEOUT_MARGIN);
         JdkClientHttpRequestFactory requestFactory =
                 new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(httpTimeout).build());
         requestFactory.setReadTimeout(httpTimeout);
-        RestClient client = RestClient.builder()
+        return RestClient.builder()
                 .requestFactory(requestFactory)
                 .baseUrl(baseUrl)
-                .configureMessageConverters(converters ->
-                        converters.withStringConverter(new StringHttpMessageConverter(StandardCharsets.UTF_8)))
                 .build();
-        return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client))
-                .build()
-                .createClient(ProviderHttpApi.class);
     }
 
     static String validated(String setting, String value) {

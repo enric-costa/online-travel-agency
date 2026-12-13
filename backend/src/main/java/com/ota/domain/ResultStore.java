@@ -31,4 +31,10 @@ public interface ResultStore {
 
     /** Stores the set and returns its id. It becomes readable only when every offer is saved. */
     UUID save(ResultSet set);
+
+    /**
+     * Starts the streaming write of a set for the key, as a building set that expires from {@code now}
+     * and is not readable until {@link ResultSetWriter#complete} succeeds.
+     */
+    ResultSetWriter begin(SearchKey key, Instant now);
 }

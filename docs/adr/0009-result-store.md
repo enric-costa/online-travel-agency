@@ -1,6 +1,6 @@
 # 0009. Result store
 
-- Status: Accepted
+- Status: Accepted, amended by spec 016 (schema changes and measured numbers, see "Amendment")
 - Date: 2026-12-13
 - Spec: 012_cached_search_results
 
@@ -39,7 +39,7 @@ Reads dominate writes by the hit ratio. Writes are bursts of many rows for one k
 ### Option A: Postgres
 
 - Description: Result_Sets and offers in relational tables. The offer table has the primary key (`result_set_id`, `id`) and a keyset index on (`result_set_id`, `final_price`, `id`). Expiry is a column checked on read and a cleanup job deletes expired rows.
-- Benefits: Keyset pagination, sort by price then id and range filters are what a B-tree index does. Data lives on disk, so size is limited by disk and not by RAM, which suits 1M rows per set. Transactions let a set be written as `building` and become `ready` in one step. Foreign keys with cascade delete remove a set with its offers. Migrations give a reviewable schema. SQL gives flexible filters for spec 014 without a new query language.
+- Benefits: Keyset pagination, sort by price then id and range filters are what a B-tree index does. Data lives on disk, so size is limited by disk and not by RAM, which suits 1M rows per set. Transactions let a set be written as `building` and become `ready` in one step. Foreign keys with cascade delete remove a set with its offers (as designed in spec 012; since V4 a `before delete` trigger does this, see "Amendment"). Migrations give a reviewable schema. SQL gives flexible filters for spec 014 without a new query language.
 - Costs: A new service in the Compose_Stack. Expiry is not built in, so a cleanup job is needed. Reads from disk and buffer cache are slower than from RAM. Bulk writes of 1M rows need batching.
 
 ### Option B: Redis with the Redis Query Engine
@@ -72,7 +72,7 @@ Postgres, behind a domain port, is the Result_Store.
 
 1. **Access patterns fit the relational index.** Patterns 2, 3 and 4 are one ordered index scan over (`result_set_id`, `final_price`, `id`). A page of any depth starts from a key and reads a bounded range. Carrier filters are a join on a child table whose index is designed in spec 014. The ordering is a total order that is the same in memory and in SQL by using byte order for the id.
 2. **The volume is bounded by disk, not RAM.** Up to 1M offers per set and many sets would put the whole data set and its indexes into memory in Redis. With Postgres the working set is the hot part in the buffer cache and the rest stays on disk.
-3. **A set becomes visible only when complete.** The `building` to `ready` step in a transaction gives the all-or-nothing visibility that pattern 5 needs, with no custom protocol. A cascade delete gives pattern 6 as one operation per set.
+3. **A set becomes visible only when complete.** The `building` to `ready` step in a transaction gives the all-or-nothing visibility that pattern 5 needs, with no custom protocol. Deleting the `result_set` row gives pattern 6 as one operation per set (a cascade in spec 012, a `before delete` trigger since V4).
 4. **The cost is acceptable.** One more service in the Compose_Stack is a small price for reviewers, and a cleanup job for expiry is a short scheduled delete. Redis would also add a service, and the second technology of Option C would add two.
 5. **Simplicity.** A single storage technology and plain SQL keep the system easy to read and operate. A second layer needs evidence that this project does not yet have.
 
@@ -124,3 +124,40 @@ The Result_Store_Port is a domain interface in domain terms: find a ready set by
 - Option C (Postgres plus Redis): rejected for now. Two stores, two failure modes and invalidation between them, with no measurement that shows the need. It stays the first step if the need appears.
 - Option D (embedded database): rejected. The store would be private to one Backend instance, would not be shared or kept across instances, and does not show a deployable model.
 - Option E (in-process cache): rejected. The heap cannot hold sets of up to 1M offers, the data is lost on restart and not shared, and sorted, filtered keyset pagination would have to be written by hand.
+
+## Amendment (2026-12-13, spec 016): schema changes and measured numbers
+
+Spec 016 measured the Postgres store at 1M offers. The decision stands: no measurement met a condition for Redis, and the Result_Store_Port was not touched. The schema changed in three migrations, decided in [ADR 0014](0014-large-volume-miss-path.md):
+
+- **V3** adds `offer_staging`, an unindexed table where the streaming writer puts priced offers until the set is completed.
+- **V4** drops the row foreign keys of `offer`, `offer_carrier` and `offer_staging` to their parents (`result_set` and `offer`) and adds a `before delete` trigger on `result_set` that deletes the rows of the set from those three tables. It also makes `offer_staging` unlogged. `provider_status` still has its cascading foreign key. The cascade described in Option A and in decision 3 is now this trigger. The database no longer enforces referential integrity on the three tables, because only the writer writes them.
+- **V5** drops `offer_carrier_pkey`. `offer_carrier` has no primary key afterwards. The primary key (`result_set_id`, `id`) of `offer` and the indexes `offer_keyset_idx` and `offer_carrier_keyset_idx` stay.
+
+### Measured numbers
+
+One laptop (Apple M1 Pro, 10 cores, 32 GiB, Docker 10 CPUs and 7.7 GiB), `postgres:17-alpine` with default settings, one Backend with `-Xmx512m`. Offers are generated with a seeded distribution (prices `60 + 1400 * u^2.2`, markup 10 %, 1 to 3 segments, 12 carriers). Single runs unless stated.
+
+| Measure | Number | Source |
+|---|---|---|
+| Plans at 1M offers (1,000,000 offers, about 1.9M carrier rows), database execution, first read after ready without `ANALYZE` | First Page 0.31 ms, keyset 0.36 to 0.39 ms, max price 0.10 to 0.23 ms, one carrier 1.0 to 1.21 ms, two carriers 0.73 to 1.16 ms. All use `offer_keyset_idx` or `offer_carrier_keyset_idx`, no Sort over the set, no Seq Scan on `offer` | `plans-1m.md` |
+| Same after `ANALYZE` | First Page 0.11 ms, one carrier 0.49 to 0.53 ms, two carriers 0.50 to 0.78 ms | `plans-1m.md` |
+| Worst observed page query at 1M | 5.2 ms (rare carrier, tight price bound, SQL-only run) | `plans-1m.md` |
+| Cold buffer cache, first run | First Page 1.0 ms, one carrier 4.8 ms | `plans-1m.md` |
+| `ANALYZE` of the three tables of a 1M set | about 0.55 s, not run after ready | `plans-1m.md` |
+| HTTP p95 on the harness stored set (17,893 offers, not 1M) | First Page 2.1 ms, filtered keyset 2.3 ms | `final-report-1m-2026-12-13.md` |
+| Miss with 3 x 1M offers (1,666,666 stored), client side | 93.9 s at the starting point, 49.1 s after V4, 45.7 s with unlogged staging, 42.1 s in the final run (fetch and staging 19.4 s, dedup and ready 22.6 s, first Page 5 ms) | `tuning-notes-bulk-write-2026-12-13.md`, `final-report-1m-2026-12-13.md` |
+| Backend heap at 3 x 1M | Completed with no `OutOfMemoryError`. Sampled peak 225 MiB (final run), 158 to 166 MiB (earlier run) | `final-report-1m-2026-12-13.md`, `tuning-notes-bulk-write-2026-12-13.md` |
+| Cost of the row foreign keys in the ready statement (3M staging rows) | 58 s of 88 s | `tuning-notes-bulk-write-2026-12-13.md` |
+| Carrier insert, 3.2M rows, with and without `offer_carrier_pkey` | 19.7 s and 16.3 s | `index-review.md` |
+| Index write cost on 1.67M offers | `offer_pkey` about 1.7 s, `offer_keyset_idx` about 5 s, `offer_carrier_keyset_idx` about 13 s | `index-review.md` |
+| Delete of an expired 1M set (1,881,807 carrier rows) | 3.0 to 3.4 s (two runs) | `pool-and-cleanup.md` |
+| First Page p95 of another 1M set while that delete runs | 1.10 to 1.13 ms (1.05 to 1.08 ms idle) | `pool-and-cleanup.md` |
+| Pool size under 8 concurrent cold searches of 300k offers | Pool 10 kept the maximum read wait at 102 to 161 ms. Pools 4, 6 and 8 had waits of 19.0 s to 44.1 s in one of two runs each | `pool-and-cleanup.md` |
+
+What this does not show: the HTTP p95 of a first Page on a stored 1M set was not measured (the Mock returns only the searched route and date), the vacuum after a delete was not measured, and nothing was measured with several Backend instances or on other hardware.
+
+### Effect on the revisit conditions
+
+- The first Page and the key lookup from Postgres are far below the Targets (database part 0.1 to 5 ms against 200 ms and 300 ms), so the Redis condition on latency is not met.
+- Bulk writes of 1M offers per Provider meet their goals on Postgres. The miss at 3 x 1M is 42.1 s on the final code, and the heap target holds.
+- Cleanup of an expired 1M set is 3.0 to 3.4 s with no effect on reads, so the cleanup cost condition is not met. Partitioning was considered and not adopted (ADR 0014).
