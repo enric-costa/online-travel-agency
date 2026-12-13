@@ -32,7 +32,7 @@ import com.ota.domain.SearchFlights;
  * fake providers, so cheapest selection and pricing are visible in the JSON.
  */
 @WebMvcTest(ItinerariesController.class)
-@Import(ItinerariesPricingApiTest.Config.class)
+@Import({ItinerariesPricingApiTest.Config.class, PagingConfiguration.class})
 class ItinerariesPricingApiTest {
 
     private static final String SOLD_DATE = "2026-06-01";

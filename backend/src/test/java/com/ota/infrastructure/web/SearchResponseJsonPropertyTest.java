@@ -47,7 +47,7 @@ class SearchResponseJsonPropertyTest {
                 .mapToObj(i -> offer(random, i))
                 .toList();
 
-        String json = jsonMapper.writeValueAsString(new SearchResponse(offers, List.of()));
+        String json = jsonMapper.writeValueAsString(new SearchResponse(offers, List.of(), new SearchResponse.PageInfo(offers.size(), null, null)));
         JsonNode root = jsonMapper.readTree(json);
 
         List<String> amountTexts = new ArrayList<>();

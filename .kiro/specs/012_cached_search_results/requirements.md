@@ -6,7 +6,7 @@ Today every search aggregates live: the Backend queries the three Providers, ded
 
 The stored Result_Set is the cache. It only avoids provider calls and never replaces the aggregation logic. The decision to use Postgres instead of Redis is recorded in an ADR, written first and without a spike.
 
-Until spec 013 adds cursor pagination, the Search_API returns only the first N offers of a Result_Set, ordered by price then id. Max price and carrier filters (spec 014), stampede protection and stale serving (spec 017), streaming and large-volume work (spec 016) and index tuning (spec 018) are out of scope. No second storage technology is added.
+Until spec 013 adds cursor pagination, the Search_API returns only the first N offers of a Result_Set, ordered by price then id. Max price and carrier filters (spec 014), stampede protection and stale serving (spec 016), streaming and large-volume work (spec 015) and index tuning (spec 017) are out of scope. No second storage technology is added.
 
 The Search_API parameters (`origin`, `destination` and `date`, all mandatory), the Providers, the mocks, deduplication, pricing and validation do not change. The frontend does not change.
 

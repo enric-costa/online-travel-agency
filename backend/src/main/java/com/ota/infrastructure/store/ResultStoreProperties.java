@@ -13,7 +13,8 @@ public record ResultStoreProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("PT5M") Duration completeTtl,
         @DefaultValue("PT30S") Duration partialTtl,
-        @DefaultValue("25") Integer responseBound,
+        @DefaultValue("25") Integer pageSize,
+        @DefaultValue("dev-only-change-me-cursor-secret") String cursorSecret,
         @DefaultValue("PT1M") Duration cleanupInterval,
         @DefaultValue Database database) {
 

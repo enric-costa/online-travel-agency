@@ -3,6 +3,7 @@ package com.ota.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ota.domain.CachedFlightSearch;
+import com.ota.domain.PagedFlightSearcher;
 import com.ota.domain.SearchFlights;
 import com.ota.infrastructure.store.PostgresResultStore;
 import javax.sql.DataSource;
@@ -39,9 +40,12 @@ class ResultStoreWiringTest {
     private ApplicationContext context;
 
     @Test
-    void controllerReceivesTheCachedFlightSearch() {
+    void thePagedSearcherIsTheCachedFlightSearchAndTheControllerUsesIt() {
+        assertThat(context.getBeansOfType(PagedFlightSearcher.class).values())
+                .singleElement().isInstanceOf(CachedFlightSearch.class);
         assertThat(ReflectionTestUtils.getField(controller, "flightSearcher"))
-                .isInstanceOf(CachedFlightSearch.class);
+                .isSameAs(context.getBean(PagedFlightSearcher.class));
+        assertThat(context.getBeansOfType(com.ota.domain.FlightSearcher.class)).hasSize(1);
     }
 
     @Test

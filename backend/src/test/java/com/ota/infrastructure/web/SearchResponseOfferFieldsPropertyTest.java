@@ -57,7 +57,7 @@ class SearchResponseOfferFieldsPropertyTest {
                 .toList();
 
         JsonNode root = jsonMapper.readTree(jsonMapper.writeValueAsString(
-                SearchResponse.from(new AggregatedResult(itineraries, List.of()))));
+                SearchResponse.from(new com.ota.domain.SearchPage(itineraries, List.of(), java.util.Optional.empty(), java.util.Optional.empty()), new CursorCodec("test-secret"))));
 
         JsonNode offers = root.get("offers");
         assertThat(offers.size()).as("offer count, seed %d", seed).isEqualTo(itineraries.size());

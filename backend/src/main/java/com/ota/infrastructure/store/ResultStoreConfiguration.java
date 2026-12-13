@@ -1,7 +1,7 @@
 package com.ota.infrastructure.store;
 
 import com.ota.domain.CachedFlightSearch;
-import com.ota.domain.FlightSearcher;
+import com.ota.domain.PagedFlightSearcher;
 import com.ota.domain.ResultTtl;
 import com.ota.domain.SearchFlights;
 import com.zaxxer.hikari.HikariConfig;
@@ -14,7 +14,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -57,11 +56,10 @@ public class ResultStoreConfiguration {
     }
 
     @Bean
-    @Primary
-    FlightSearcher cachedFlightSearch(
+    PagedFlightSearcher cachedFlightSearch(
             SearchFlights live, PostgresResultStore store, ResultTtl ttl, Clock clock,
             ResultStoreProperties properties) {
-        return new CachedFlightSearch(live, store, ttl, responseBound(properties.responseBound()), clock);
+        return new CachedFlightSearch(live, store, ttl, pageSize(properties.pageSize()), clock);
     }
 
     @Bean
@@ -81,8 +79,8 @@ public class ResultStoreConfiguration {
         return value;
     }
 
-    static int responseBound(Integer value) {
-        String setting = "result-store.response-bound";
+    static int pageSize(Integer value) {
+        String setting = "result-store.page-size";
         if (value == null) {
             throw new IllegalStateException(setting + " must be set to a positive number but was missing");
         }

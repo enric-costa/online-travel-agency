@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Examples for {@link CachedFlightSearch} over a fake store, a counting fake live search and a controllable clock.
- * Also checks the bound and order of Property 5 at decorator level.
+ * Also checks the pageSize and order of Property 5 at decorator level.
  */
 class CachedFlightSearchTest {
 
@@ -35,24 +35,24 @@ class CachedFlightSearchTest {
     private static final Duration PARTIAL_TTL = Duration.ofSeconds(30);
     private static final ResultTtl TTL = new ResultTtl(COMPLETE_TTL, PARTIAL_TTL);
     private static final FlightSearch SEARCH = new FlightSearch("mad", "bcn", LocalDate.of(2030, 2, 1));
-    private static final int BOUND = 3;
+    private static final int PAGE_SIZE = 3;
 
     private final MutableClock clock = new MutableClock(START);
     private final FakeStore store = new FakeStore();
     private final FakeLive live = new FakeLive();
-    private final CachedFlightSearch cached = new CachedFlightSearch(live, store, TTL, BOUND, clock);
+    private final CachedFlightSearch cached = new CachedFlightSearch(live, store, TTL, PAGE_SIZE, clock);
 
     @Test
     @DisplayName("a hit answers from the store and calls no live search")
     void hitCallsNoProvider() {
         live.result = complete(offers(5));
-        AggregatedResult first = cached.search(SEARCH);
+        SearchPage first = cached.firstPage(SEARCH);
 
         clock.advance(Duration.ofMinutes(1));
-        AggregatedResult second = cached.search(SEARCH);
+        SearchPage second = cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(1);
-        assertThat(second).isEqualTo(first);
+        assertThat(second.offers()).isEqualTo(first.offers());
         assertThat(second.outcomes()).isEqualTo(live.result.outcomes());
         assertThat(store.saved).hasSize(1);
     }
@@ -62,7 +62,7 @@ class CachedFlightSearchTest {
     void missCallsLiveOnceAndSaves() {
         live.result = complete(offers(5));
 
-        AggregatedResult answer = cached.search(SEARCH);
+        SearchPage answer = cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(1);
         assertThat(store.saved).hasSize(1);
@@ -71,7 +71,7 @@ class CachedFlightSearchTest {
         assertThat(saved.createdAt()).isEqualTo(START);
         assertThat(saved.expiresAt()).isEqualTo(START.plus(COMPLETE_TTL));
         assertThat(saved.offers()).isEqualTo(live.result.itineraries());
-        assertThat(answer.itineraries()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), BOUND));
+        assertThat(answer.offers()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), PAGE_SIZE));
         assertThat(answer.outcomes()).isEqualTo(live.result.outcomes());
     }
 
@@ -82,10 +82,10 @@ class CachedFlightSearchTest {
                 outcome(ProviderId.ALPHA, ProviderOutcome.Status.SUCCESS),
                 outcome(ProviderId.BETA, ProviderOutcome.Status.TIMED_OUT)));
 
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
 
         assertThat(store.saved.getFirst().expiresAt()).isEqualTo(START.plus(PARTIAL_TTL));
-        assertThat(cached.search(SEARCH).outcomes()).isEqualTo(live.result.outcomes());
+        assertThat(cached.firstPage(SEARCH).outcomes()).isEqualTo(live.result.outcomes());
         assertThat(live.calls).isEqualTo(1);
     }
 
@@ -93,14 +93,14 @@ class CachedFlightSearchTest {
     @DisplayName("an expired set is a miss followed by a new save")
     void expiredSetIsAMissAndIsSavedAgain() {
         live.result = complete(offers(2));
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
 
         clock.advance(COMPLETE_TTL.minusMillis(1));
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
         assertThat(live.calls).as("still valid one millisecond before expiry").isEqualTo(1);
 
         clock.advance(Duration.ofMillis(1));
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(2);
         assertThat(store.saved).hasSize(2);
@@ -114,10 +114,10 @@ class CachedFlightSearchTest {
         live.result = new AggregatedResult(offers(2), List.of(
                 outcome(ProviderId.ALPHA, ProviderOutcome.Status.SUCCESS),
                 outcome(ProviderId.GAMMA, ProviderOutcome.Status.FAILED)));
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
 
         clock.advance(PARTIAL_TTL);
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(2);
         assertThat(store.saved).hasSize(2);
@@ -130,11 +130,14 @@ class CachedFlightSearchTest {
                 outcome(ProviderId.ALPHA, ProviderOutcome.Status.FAILED),
                 outcome(ProviderId.BETA, ProviderOutcome.Status.TIMED_OUT)));
 
-        AggregatedResult answer = cached.search(SEARCH);
+        SearchPage answer = cached.firstPage(SEARCH);
 
-        assertThat(answer).isSameAs(live.result);
+        assertThat(answer.offers()).isEmpty();
+        assertThat(answer.outcomes()).isEqualTo(live.result.outcomes());
+        assertThat(answer.next()).isEmpty();
+        assertThat(answer.previous()).isEmpty();
         assertThat(store.saved).isEmpty();
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
         assertThat(live.calls).as("nothing was cached").isEqualTo(2);
     }
 
@@ -144,10 +147,10 @@ class CachedFlightSearchTest {
         live.result = complete(offers(5));
         store.failReads = true;
 
-        AggregatedResult answer = cached.search(SEARCH);
+        SearchPage answer = cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(1);
-        assertThat(answer.itineraries()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), BOUND));
+        assertThat(answer.offers()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), PAGE_SIZE));
         assertThat(store.saved).as("the answer is still saved").hasSize(1);
     }
 
@@ -155,13 +158,13 @@ class CachedFlightSearchTest {
     @DisplayName("a failing page read after a hit falls back to the live search")
     void failingPageReadStillAnswers() {
         live.result = complete(offers(5));
-        cached.search(SEARCH);
+        cached.firstPage(SEARCH);
         store.failPages = true;
 
-        AggregatedResult answer = cached.search(SEARCH);
+        SearchPage answer = cached.firstPage(SEARCH);
 
         assertThat(live.calls).isEqualTo(2);
-        assertThat(answer.itineraries()).hasSize(BOUND);
+        assertThat(answer.offers()).hasSize(PAGE_SIZE);
     }
 
     @Test
@@ -170,9 +173,9 @@ class CachedFlightSearchTest {
         live.result = complete(offers(5));
         store.failSaves = true;
 
-        AggregatedResult answer = cached.search(SEARCH);
+        SearchPage answer = cached.firstPage(SEARCH);
 
-        assertThat(answer.itineraries()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), BOUND));
+        assertThat(answer.offers()).isEqualTo(OfferOrder.firstOf(live.result.itineraries(), PAGE_SIZE));
         assertThat(answer.outcomes()).isEqualTo(live.result.outcomes());
         assertThat(store.saved).isEmpty();
     }
@@ -182,8 +185,106 @@ class CachedFlightSearchTest {
     void liveFailureIsRethrown() {
         live.failure = new IllegalStateException("boom");
 
-        assertThatThrownBy(() -> cached.search(SEARCH)).isSameAs(live.failure);
+        assertThatThrownBy(() -> cached.firstPage(SEARCH)).isSameAs(live.failure);
         assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a miss with more offers than a page returns a next anchor on the saved set and no previous")
+    void missBuildsNextAnchorFromTheSavedId() {
+        live.result = complete(offers(5));
+
+        SearchPage page = cached.firstPage(SEARCH);
+
+        List<PricedItinerary> sorted = OfferOrder.firstOf(live.result.itineraries(), 5);
+        assertThat(page.previous()).isEmpty();
+        assertThat(page.next()).contains(new PageAnchor(store.ids.getFirst(), SearchKey.of(SEARCH),
+                Direction.FORWARD, SortPosition.of(sorted.get(PAGE_SIZE - 1))));
+    }
+
+    @Test
+    @DisplayName("a miss that fits one page has no cursors")
+    void missWithOnePageHasNoCursors() {
+        live.result = complete(offers(PAGE_SIZE));
+
+        SearchPage page = cached.firstPage(SEARCH);
+
+        assertThat(page.offers()).hasSize(PAGE_SIZE);
+        assertThat(page.next()).isEmpty();
+        assertThat(page.previous()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a failed save leaves the first page without a next cursor")
+    void failedSaveHasNoNextCursor() {
+        live.result = complete(offers(5));
+        store.failSaves = true;
+
+        assertThat(cached.firstPage(SEARCH).next()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a hit has a next anchor when more offers exist and never a previous one")
+    void hitBuildsNextAnchor() {
+        live.result = complete(offers(5));
+        cached.firstPage(SEARCH);
+
+        SearchPage page = cached.firstPage(SEARCH);
+
+        assertThat(page.previous()).isEmpty();
+        assertThat(page.next()).isPresent();
+        assertThat(page.next().get().resultSetId()).isEqualTo(store.ids.getFirst());
+    }
+
+    @Test
+    @DisplayName("following next and previous anchors walks the set both ways without calling live")
+    void pagesWalkBothWays() {
+        live.result = complete(offers(8));
+        List<PricedItinerary> sorted = OfferOrder.firstOf(live.result.itineraries(), 8);
+        SearchPage first = cached.firstPage(SEARCH);
+
+        SearchPage second = cached.page(SEARCH, first.next().orElseThrow());
+        SearchPage third = cached.page(SEARCH, second.next().orElseThrow());
+        SearchPage back = cached.page(SEARCH, third.previous().orElseThrow());
+
+        assertThat(second.offers()).isEqualTo(sorted.subList(3, 6));
+        assertThat(third.offers()).isEqualTo(sorted.subList(6, 8));
+        assertThat(third.next()).isEmpty();
+        assertThat(back.offers()).isEqualTo(second.offers());
+        assertThat(back.next()).isEqualTo(second.next());
+        assertThat(back.previous()).isEqualTo(second.previous());
+        SearchPage start = cached.page(SEARCH, back.previous().orElseThrow());
+        assertThat(start.offers()).isEqualTo(first.offers());
+        assertThat(start.previous()).as("no more pages before the first").isEmpty();
+        assertThat(start.next()).isPresent();
+        assertThat(live.calls).isEqualTo(1);
+        assertThat(second.outcomes()).isEqualTo(live.result.outcomes());
+    }
+
+    @Test
+    @DisplayName("an absent or expired set is ResultSetExpiredException")
+    void expiredSetIsGone() {
+        live.result = complete(offers(5));
+        PageAnchor next = cached.firstPage(SEARCH).next().orElseThrow();
+        PageAnchor unknown = new PageAnchor(UUID.randomUUID(), next.key(), next.direction(), next.position());
+
+        assertThatThrownBy(() -> cached.page(SEARCH, unknown)).isInstanceOf(ResultSetExpiredException.class);
+        clock.advance(COMPLETE_TTL);
+        assertThatThrownBy(() -> cached.page(SEARCH, next)).isInstanceOf(ResultSetExpiredException.class);
+        assertThat(live.calls).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a store failure on a page is PageUnavailableException with the cause")
+    void storeFailureOnPageIsUnavailable() {
+        live.result = complete(offers(5));
+        PageAnchor next = cached.firstPage(SEARCH).next().orElseThrow();
+        store.failPages = true;
+
+        assertThatThrownBy(() -> cached.page(SEARCH, next))
+                .isInstanceOf(PageUnavailableException.class)
+                .hasCauseInstanceOf(IllegalStateException.class);
+        assertThat(live.calls).isEqualTo(1);
     }
 
     /** <b>Validates: Requirements 6.1, 6.2, 6.3</b> at decorator level, on both the miss and the hit path. */
@@ -194,7 +295,7 @@ class CachedFlightSearchTest {
     void missAndHitReturnTheBoundedPriceThenIdPrefix(long seed) {
         Random random = new Random(seed);
         int count = 1 + random.nextInt(40);
-        int bound = 1 + random.nextInt(50);
+        int pageSize = 1 + random.nextInt(50);
         List<PricedItinerary> offers = new ArrayList<>(IntStream.range(0, count)
                 .mapToObj(i -> itinerary(
                         (char) ('A' + random.nextInt(4)) + "-" + i, BigDecimal.valueOf(random.nextInt(8) * 10 + 5, 2)))
@@ -203,23 +304,144 @@ class CachedFlightSearchTest {
         FakeLive fakeLive = new FakeLive();
         fakeLive.result = complete(offers);
         FakeStore fakeStore = new FakeStore();
-        CachedFlightSearch search = new CachedFlightSearch(fakeLive, fakeStore, TTL, bound, clock);
+        CachedFlightSearch search = new CachedFlightSearch(fakeLive, fakeStore, TTL, pageSize, clock);
 
         List<PricedItinerary> expected = offers.stream()
                 .sorted((a, b) -> {
                     int byPrice = a.finalPrice().amount().compareTo(b.finalPrice().amount());
                     return byPrice != 0 ? byPrice : a.itineraryId().compareTo(b.itineraryId());
                 })
-                .limit(bound)
+                .limit(pageSize)
                 .toList();
 
-        List<PricedItinerary> onMiss = search.search(SEARCH).itineraries();
-        List<PricedItinerary> onHit = search.search(SEARCH).itineraries();
+        List<PricedItinerary> onMiss = search.firstPage(SEARCH).offers();
+        List<PricedItinerary> onHit = search.firstPage(SEARCH).offers();
 
         assertThat(fakeLive.calls).isEqualTo(1);
-        assertThat(onMiss).as("miss, %d offers, bound %d (seed %d)", count, bound, seed).isEqualTo(expected);
-        assertThat(onHit).as("hit, %d offers, bound %d (seed %d)", count, bound, seed).isEqualTo(expected);
-        assertThat(onMiss).hasSizeLessThanOrEqualTo(bound);
+        assertThat(onMiss).as("miss, %d offers, pageSize %d (seed %d)", count, pageSize, seed).isEqualTo(expected);
+        assertThat(onHit).as("hit, %d offers, pageSize %d (seed %d)", count, pageSize, seed).isEqualTo(expected);
+        assertThat(onMiss).hasSizeLessThanOrEqualTo(pageSize);
+    }
+
+    @Test
+    @DisplayName("an empty set has no cursors, on the miss and on the hit")
+    void emptySetHasNoCursors() {
+        live.result = complete(List.of());
+
+        SearchPage miss = cached.firstPage(SEARCH);
+        SearchPage hit = cached.firstPage(SEARCH);
+
+        assertThat(live.calls).isEqualTo(1);
+        for (SearchPage page : List.of(miss, hit)) {
+            assertThat(page.offers()).isEmpty();
+            assertThat(page.next()).isEmpty();
+            assertThat(page.previous()).isEmpty();
+            assertThat(page.outcomes()).isEqualTo(live.result.outcomes());
+        }
+    }
+
+    @Test
+    @DisplayName("a set that is an exact multiple of the page size ends without a next cursor")
+    void exactMultipleEndsWithoutNext() {
+        live.result = complete(offers(2 * PAGE_SIZE));
+        SearchPage first = cached.firstPage(SEARCH);
+
+        SearchPage last = cached.page(SEARCH, first.next().orElseThrow());
+
+        assertThat(last.offers()).hasSize(PAGE_SIZE);
+        assertThat(last.next()).isEmpty();
+        assertThat(last.previous()).isPresent();
+    }
+
+    @Test
+    @DisplayName("a page does not run the live search even when the set is gone")
+    void pageNeverCallsLive() {
+        live.result = complete(offers(5));
+        PageAnchor next = cached.firstPage(SEARCH).next().orElseThrow();
+        clock.advance(COMPLETE_TTL);
+
+        assertThatThrownBy(() -> cached.page(SEARCH, next)).isInstanceOf(ResultSetExpiredException.class);
+        assertThat(live.calls).isEqualTo(1);
+    }
+
+    /**
+     * <b>Validates: Requirements 3.1, 4.2, 5.1</b>. The first Page on a miss plus the Pages reached through the
+     * Next anchors are the whole sorted result, each offer once.
+     */
+    @DisplayName("Feature: 013_keyset_pagination, Property 4: First Page is consistent with the stored pages")
+    @ParameterizedTest(name = "Feature: 013_keyset_pagination, Property 4: First Page is consistent with the "
+            + "stored pages [seed={0}]")
+    @MethodSource("seeds")
+    void firstPageAndNextPagesAreTheWholeSortedResult(long seed) {
+        Random random = new Random(seed);
+        int count = random.nextInt(60);
+        int pageSize = 1 + random.nextInt(25);
+        List<PricedItinerary> offers = new ArrayList<>(IntStream.range(0, count)
+                .mapToObj(i -> itinerary("I-" + i, BigDecimal.valueOf(random.nextInt(6) * 10 + 5, 2)))
+                .toList());
+        Collections.shuffle(offers, random);
+        FakeLive fakeLive = new FakeLive();
+        fakeLive.result = complete(offers);
+        CachedFlightSearch search = new CachedFlightSearch(fakeLive, new FakeStore(), TTL, pageSize, clock);
+
+        List<PricedItinerary> collected = new ArrayList<>();
+        SearchPage page = search.firstPage(SEARCH);
+        assertThat(page.previous()).isEmpty();
+        collected.addAll(page.offers());
+        int pages = 1;
+        while (page.next().isPresent()) {
+            assertThat(page.offers()).as("only the last page may be short (seed %d)", seed).hasSize(pageSize);
+            page = search.page(SEARCH, page.next().get());
+            collected.addAll(page.offers());
+            pages++;
+        }
+
+        List<PricedItinerary> expected = OfferOrder.firstOf(offers, Integer.MAX_VALUE);
+        assertThat(collected).as("%d offers, pageSize %d (seed %d)", count, pageSize, seed).isEqualTo(expected);
+        assertThat(collected).doesNotHaveDuplicates();
+        assertThat(pages).isEqualTo(Math.max(1, (count + pageSize - 1) / pageSize));
+        assertThat(fakeLive.calls).isEqualTo(1);
+    }
+
+    /**
+     * <b>Validates: Requirements 7.1, 7.2, 7.5</b>. An anchor is served iff the set is ready and the instant is
+     * before its expiry; otherwise ResultSetExpiredException and no provider call.
+     */
+    @DisplayName("Feature: 013_keyset_pagination, Property 7: Expiry follows the clock for cursors")
+    @ParameterizedTest(name = "Feature: 013_keyset_pagination, Property 7: Expiry follows the clock for cursors "
+            + "[seed={0}]")
+    @MethodSource("seeds")
+    void anchorIsServedIffTheSetIsReadyAndNotExpired(long seed) {
+        Random random = new Random(seed);
+        boolean partial = random.nextBoolean();
+        Duration ttl = partial ? PARTIAL_TTL : COMPLETE_TTL;
+        MutableClock localClock = new MutableClock(START);
+        FakeLive fakeLive = new FakeLive();
+        List<PricedItinerary> offers = offers(PAGE_SIZE + 1 + random.nextInt(10));
+        fakeLive.result = partial
+                ? new AggregatedResult(offers, List.of(
+                        outcome(ProviderId.ALPHA, ProviderOutcome.Status.SUCCESS),
+                        outcome(ProviderId.BETA, ProviderOutcome.Status.TIMED_OUT)))
+                : complete(offers);
+        CachedFlightSearch search = new CachedFlightSearch(fakeLive, new FakeStore(), TTL, PAGE_SIZE, localClock);
+        PageAnchor anchor = search.firstPage(SEARCH).next().orElseThrow();
+        boolean unknownSet = random.nextInt(5) == 0;
+        PageAnchor used = unknownSet
+                ? new PageAnchor(UUID.randomUUID(), anchor.key(), anchor.direction(), anchor.position())
+                : anchor;
+        // Offsets cover before, exactly at and after the expiry instant.
+        long offsetMillis = ttl.toMillis() + random.nextInt(2001) - 1000;
+        localClock.advance(Duration.ofMillis(offsetMillis));
+        boolean expected = !unknownSet && offsetMillis < ttl.toMillis();
+
+        if (expected) {
+            assertThat(search.page(SEARCH, used).offers()).as("seed %d", seed).isNotEmpty();
+        } else {
+            assertThatThrownBy(() -> search.page(SEARCH, used))
+                    .as("offset %d ms, ttl %s, unknown set %s (seed %d)", offsetMillis, ttl, unknownSet, seed)
+                    .isInstanceOf(ResultSetExpiredException.class);
+        }
+        assertThat(fakeLive.calls).as("no provider call (seed %d)", seed).isEqualTo(1);
     }
 
     static LongStream seeds() {
@@ -319,20 +541,49 @@ class CachedFlightSearchTest {
         }
 
         @Override
-        public List<PricedItinerary> firstPage(ReadySetRef set, int limit) {
-            if (failPages) {
-                throw new IllegalStateException("page read failed");
+        public Optional<ReadySetRef> findReadyById(UUID id, Instant now) {
+            int i = ids.indexOf(id);
+            if (i < 0 || !now.isBefore(saved.get(i).expiresAt())) {
+                return Optional.empty();
             }
-            return OfferOrder.firstOf(saved.get(ids.indexOf(set.id())).offers(), limit);
+            ResultSet set = saved.get(i);
+            return Optional.of(new ReadySetRef(id, set.outcomes(), set.offers().size(), set.expiresAt()));
         }
 
         @Override
-        public void save(ResultSet set) {
+        public StoredPage readPage(ReadySetRef set, Direction direction, Optional<SortPosition> from, int limit) {
+            if (failPages) {
+                throw new IllegalStateException("page read failed");
+            }
+            List<PricedItinerary> sorted = OfferOrder.firstOf(saved.get(ids.indexOf(set.id())).offers(),
+                    Integer.MAX_VALUE);
+            boolean forward = direction == Direction.FORWARD;
+            List<PricedItinerary> candidates = sorted.stream()
+                    .filter(o -> from.isEmpty() || (forward
+                            ? compare(o, from.get()) > 0
+                            : compare(o, from.get()) < 0))
+                    .toList();
+            List<PricedItinerary> page = forward
+                    ? candidates.subList(0, Math.min(limit, candidates.size()))
+                    : candidates.subList(Math.max(0, candidates.size() - limit), candidates.size());
+            return new StoredPage(page, candidates.size() > limit);
+        }
+
+        /** Prices are compared with compareTo: positions are not scale-normalised. */
+        private static int compare(PricedItinerary offer, SortPosition position) {
+            int byPrice = offer.finalPrice().amount().compareTo(position.price());
+            return byPrice != 0 ? byPrice : offer.itineraryId().compareTo(position.itineraryId());
+        }
+
+        @Override
+        public UUID save(ResultSet set) {
             if (failSaves) {
                 throw new IllegalStateException("save failed");
             }
             saved.add(set);
-            ids.add(UUID.randomUUID());
+            UUID id = UUID.randomUUID();
+            ids.add(id);
+            return id;
         }
     }
 }

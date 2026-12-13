@@ -81,7 +81,7 @@ Add `MOCK_MIN_ITINERARIES_PER_DAY` and `MOCK_MAX_ITINERARIES_PER_DAY` to the moc
     - Explain that each container generates its own catalogue and that identical settings give identical catalogues
     - _Requirements: 7.1, 7.2, 4.4_
   - [x] 6.2 Add the spec 005 rows to the Assumptions and trade-offs section of `SOLUTION.md`
-    - Rows: the 1,000,000 cap matching the assignment; the heap and fewer days needed from 100,000 upwards, with the measured figure; coverage only from 10 itineraries per day; the legacy path kept when unset, with two generation paths until spec 019; connections built from a direct flight in the sized path
+    - Rows: the 1,000,000 cap matching the assignment; the heap and fewer days needed from 100,000 upwards, with the measured figure; coverage only from 10 itineraries per day; the legacy path kept when unset, with two generation paths until spec 015; connections built from a direct flight in the sized path
     - _Requirements: 7.3_
   - [x] 6.3 Update `ROADMAP.md`
     - Insert `005_configurable_mock_volume`, shift the later specs by one number in the table, the stage overview, the diagram, the detailed sections and the traceability table, and add a change-log row

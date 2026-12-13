@@ -6,7 +6,7 @@
 
 ## Context
 
-Every search aggregates live today. The Backend queries the three Providers, then deduplicates, validates and prices the offers. A repeated search repeats all the provider calls. Spec 012 adds a store for the outcome of an aggregation, so that a repeated search is answered without calling the Providers until a TTL expires. Later specs build on it: cursor pagination (013), max price and carrier filters (014), streaming and large volumes (016), stale serving and stampede protection (017) and index tuning (018). The choice of technology is hard to change once those specs depend on it, so it is recorded first. No spike was done: the decision rests on the access patterns below and on documented behaviour of the options, not on measurements.
+Every search aggregates live today. The Backend queries the three Providers, then deduplicates, validates and prices the offers. A repeated search repeats all the provider calls. Spec 012 adds a store for the outcome of an aggregation, so that a repeated search is answered without calling the Providers until a TTL expires. Later specs build on it: cursor pagination (013), max price and carrier filters (014), streaming and large volumes (015), stale serving and stampede protection (016) and index tuning (017). The choice of technology is hard to change once those specs depend on it, so it is recorded first. No spike was done: the decision rests on the access patterns below and on documented behaviour of the options, not on measurements.
 
 ### What is stored
 
@@ -23,7 +23,7 @@ Nothing else is stored. There is no user data, no booking and no data that must 
 2. Filters by max price and by carrier on the offers of one Result_Set (spec 014). A filter on any carrier of an itinerary is needed.
 3. Sort by final price, then by itinerary id, as a total order.
 4. Keyset pagination over that order (spec 013), so a page costs the same at any depth and the page boundary survives equal prices.
-5. Bulk write of up to 1M offers per Result_Set (spec 016), made visible only when complete.
+5. Bulk write of up to 1M offers per Result_Set (spec 015), made visible only when complete.
 6. TTL expiry: a Result_Set stops being served at `expires_at`, and expired sets and their offers are deleted.
 
 Reads dominate writes by the hit ratio. Writes are bursts of many rows for one key. The data is relational in shape: a set has many offers, an offer has several carriers and a set has a status per Provider.
@@ -86,7 +86,7 @@ There is no separate cache layer. The stored Result_Set is the cache. It only av
 
 ### When Redis would be the better choice
 
-- Measured latency of key lookup or first page from Postgres misses a target that users notice, even after index tuning (spec 018), and memory-speed reads would fix it.
+- Measured latency of key lookup or first page from Postgres misses a target that users notice, even after index tuning (spec 017), and memory-speed reads would fix it.
 - Result_Sets are small and short-lived enough that the whole working set fits comfortably in RAM, so the memory cost is not an issue.
 - Hit rates are so high and reads so frequent that the load on Postgres, and not the aggregation, is the bottleneck.
 - Many Backend instances need a shared hot cache with built-in per-key expiry, and the data is not required to be sorted and paged in a range.
@@ -116,7 +116,7 @@ The Result_Store_Port is a domain interface in domain terms: find a ready set by
 - Measurements of the first page or the key lookup, after index tuning, miss the target (see the Redis conditions above).
 - The volume per set or the number of stored sets grows until the Postgres storage or the cleanup cost becomes a problem.
 - The Backend runs in several instances and the database becomes the shared bottleneck.
-- Spec 016 or 018 shows that bulk writes or pagination cannot meet their goals on Postgres.
+- Spec 015 or 017 shows that bulk writes or pagination cannot meet their goals on Postgres.
 
 ## Rejected alternatives
 

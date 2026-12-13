@@ -21,6 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,6 +52,7 @@ import com.ota.domain.SearchInterruptedException;
  * provider is called over HTTP.
  */
 @WebMvcTest(ItinerariesController.class)
+@Import(PagingConfiguration.class)
 class ItinerariesControllerTest {
 
     private static final String PATH = "/api/itineraries";
@@ -61,6 +63,9 @@ class ItinerariesControllerTest {
 
     @MockitoBean
     private SearchFlights searchFlights;
+
+    @Autowired
+    private CursorCodec codec;
 
     private final List<LogRecord> logRecords = new CopyOnWriteArrayList<>();
     private Logger handlerLogger;
@@ -100,7 +105,7 @@ class ItinerariesControllerTest {
         when(searchFlights.search(any())).thenReturn(new AggregatedResult(
                 List.of(
                         offer(ProviderId.ALPHA, "A-1001", new BigDecimal("120.50")),
-                        offer(ProviderId.BETA, "B-2002", new BigDecimal("99.00"))),
+                        offer(ProviderId.BETA, "B-2002", new BigDecimal("130.00"))),
                 List.of(
                         outcome(ProviderId.ALPHA, Status.SUCCESS, 143),
                         outcome(ProviderId.BETA, Status.SUCCESS, 87),
@@ -132,7 +137,7 @@ class ItinerariesControllerTest {
 
         assertThat(body)
                 .contains("\"amount\":132.55")
-                .contains("\"amount\":108.90")
+                .contains("\"amount\":143.00")
                 .contains("\"departure\":\"2026-06-01T08:00:00Z\"")
                 .contains("\"arrival\":\"2026-06-01T09:15:00Z\"");
         assertThat(body.indexOf("A-1001")).isLessThan(body.indexOf("B-2002"));
@@ -247,6 +252,31 @@ class ItinerariesControllerTest {
                 .contains("destination=BCN")
                 .contains("date=2026-06-01");
         assertThat(entry.getThrown()).isSameAs(cause);
+    }
+
+    @Test
+    void cursorWithTheStoreDisabledAnswers400AndSearchesNothing() throws Exception {
+        com.ota.domain.PageAnchor anchor = new com.ota.domain.PageAnchor(java.util.UUID.randomUUID(),
+                new com.ota.domain.SearchKey(LocalDate.of(2026, 6, 1), "MAD", "BCN"),
+                com.ota.domain.Direction.FORWARD,
+                new com.ota.domain.SortPosition(new BigDecimal("10.00"), "X"));
+
+        mockMvc.perform(search("MAD", "BCN").param("cursor", codec.encode(anchor)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
+
+        verify(searchFlights, never()).search(any());
+    }
+
+    @Test
+    void firstPageWithTheStoreDisabledHasNullCursors() throws Exception {
+        when(searchFlights.search(any())).thenReturn(emptyResult());
+
+        mockMvc.perform(search("MAD", "BCN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(0))
+                .andExpect(jsonPath("$.page.nextCursor").value((Object) null))
+                .andExpect(jsonPath("$.page.previousCursor").value((Object) null));
     }
 
     @Test

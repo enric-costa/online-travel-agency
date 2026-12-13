@@ -12,14 +12,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Settings of the result store: defaults and the validation of TTLs, cleanup interval and response bound.
+ * Settings of the result store: defaults and the validation of TTLs, cleanup interval, page size and cursor secret.
  * Property 7: invalid settings fail with their name and value (requirements 4.5 to 4.7, 6.4, 6.5, 9.1).
  */
 class ResultStoreSettingsTest {
 
     private static final int CASES = 200;
     private static final String TTL = "result-store.complete-ttl";
-    private static final String BOUND = "result-store.response-bound";
+    private static final String BOUND = "result-store.page-size";
 
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(ResultStoreProperties.class)
@@ -33,7 +33,8 @@ class ResultStoreSettingsTest {
             assertThat(properties.enabled()).isTrue();
             assertThat(properties.completeTtl()).isEqualTo(Duration.ofMinutes(5));
             assertThat(properties.partialTtl()).isEqualTo(Duration.ofSeconds(30));
-            assertThat(properties.responseBound()).isEqualTo(25);
+            assertThat(properties.pageSize()).isEqualTo(25);
+            assertThat(properties.cursorSecret()).isEqualTo("dev-only-change-me-cursor-secret");
             assertThat(properties.cleanupInterval()).isEqualTo(Duration.ofMinutes(1));
         });
     }
@@ -42,12 +43,13 @@ class ResultStoreSettingsTest {
     void configuredValuesAreBound() {
         new ApplicationContextRunner().withUserConfiguration(PropertiesOnly.class)
                 .withPropertyValues("result-store.complete-ttl=PT10M", "result-store.partial-ttl=PT5S",
-                        "result-store.response-bound=7")
+                        "result-store.page-size=7", "result-store.cursor-secret=s3cret")
                 .run(context -> {
                     ResultStoreProperties properties = context.getBean(ResultStoreProperties.class);
                     assertThat(properties.completeTtl()).isEqualTo(Duration.ofMinutes(10));
                     assertThat(properties.partialTtl()).isEqualTo(Duration.ofSeconds(5));
-                    assertThat(properties.responseBound()).isEqualTo(7);
+                    assertThat(properties.pageSize()).isEqualTo(7);
+                    assertThat(properties.cursorSecret()).isEqualTo("s3cret");
                 });
     }
 
@@ -80,14 +82,14 @@ class ResultStoreSettingsTest {
     void positiveBoundsAreAcceptedUnchanged() {
         Random random = new Random(13);
         IntStream.range(0, CASES).map(i -> 1 + random.nextInt(100_000))
-                .forEach(value -> assertThat(ResultStoreConfiguration.responseBound(value)).isEqualTo(value));
+                .forEach(value -> assertThat(ResultStoreConfiguration.pageSize(value)).isEqualTo(value));
     }
 
     @Test
     void zeroOrNegativeBoundsFailNamingTheSettingAndTheValue() {
         Random random = new Random(17);
         IntStream.range(0, CASES).map(i -> -random.nextInt(100_000))
-                .forEach(value -> assertThatThrownBy(() -> ResultStoreConfiguration.responseBound(value))
+                .forEach(value -> assertThatThrownBy(() -> ResultStoreConfiguration.pageSize(value))
                         .isInstanceOf(IllegalStateException.class)
                         .hasMessageContaining(BOUND)
                         .hasMessageContaining("'" + value + "'"));
@@ -95,7 +97,7 @@ class ResultStoreSettingsTest {
 
     @Test
     void missingBoundFailsNamingTheSetting() {
-        assertThatThrownBy(() -> ResultStoreConfiguration.responseBound(null))
+        assertThatThrownBy(() -> ResultStoreConfiguration.pageSize(null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(BOUND)
                 .hasMessageContaining("missing");

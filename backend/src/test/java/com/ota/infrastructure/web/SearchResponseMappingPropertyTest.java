@@ -42,7 +42,7 @@ class SearchResponseMappingPropertyTest {
         Random random = new Random(seed);
         AggregatedResult result = randomResult(random);
 
-        SearchResponse response = SearchResponse.from(result);
+        SearchResponse response = SearchResponse.from(new com.ota.domain.SearchPage(result.itineraries(), result.outcomes(), java.util.Optional.empty(), java.util.Optional.empty()), new CursorCodec("test-secret"));
 
         assertThat(response.offers()).as("offer count, seed %d", seed).hasSameSizeAs(result.itineraries());
         IntStream.range(0, result.itineraries().size()).forEach(i -> {

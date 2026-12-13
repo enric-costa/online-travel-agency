@@ -18,7 +18,8 @@ result-store:
   enabled: ${RESULT_STORE_ENABLED:true}
   complete-ttl: ${RESULT_STORE_COMPLETE_TTL:PT5M}
   partial-ttl: ${RESULT_STORE_PARTIAL_TTL:PT30S}
-  response-bound: ${RESULT_STORE_RESPONSE_BOUND:25}
+  page-size: ${RESULT_STORE_PAGE_SIZE:25}
+  cursor-secret: ${RESULT_STORE_CURSOR_SECRET:dev-only-change-me-cursor-secret}
   cleanup-interval: ${RESULT_STORE_CLEANUP_INTERVAL:PT1M}
   database:
     url: ${RESULT_STORE_DB_URL:jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true}

@@ -17,6 +17,7 @@ import com.ota.domain.ProviderOffer;
 import com.ota.domain.ProviderOutcome;
 import com.ota.domain.ReadySetRef;
 import com.ota.domain.ResultSet;
+import com.ota.domain.SearchPage;
 import com.ota.domain.ResultTtl;
 import com.ota.domain.SearchKey;
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -152,13 +154,13 @@ class PostgresResultStoreTest {
         CachedFlightSearch cached = new CachedFlightSearch(liveSearch, store, TTL, bound, clock);
         FlightSearch request = new FlightSearch("MAD", "BCN", LocalDate.of(2030, 1, 1));
 
-        AggregatedResult first = cached.search(request);
-        AggregatedResult second = cached.search(request);
+        SearchPage first = cached.firstPage(request);
+        SearchPage second = cached.firstPage(request);
 
         assertThat(liveCalls).as("second answer comes from the store (seed %d)", seed).hasValue(1);
-        assertThat(second.itineraries())
+        assertThat(second.offers())
                 .as("same first %d offers in the same order (seed %d)", bound, seed)
-                .isEqualTo(first.itineraries())
+                .isEqualTo(first.offers())
                 .isEqualTo(OfferOrder.firstOf(offers, bound));
         assertThat(second.outcomes()).as("provider statuses (seed %d)", seed).isEqualTo(first.outcomes());
 
@@ -199,7 +201,7 @@ class PostgresResultStoreTest {
         ReadySetRef ref = store.findReady(KEY, T0.plusSeconds(10)).orElseThrow();
 
         assertThat(ref.offerCount()).isEqualTo(2);
-        assertThat(store.firstPage(ref, 10)).containsExactlyElementsOf(OfferOrder.firstOf(newer, 10));
+        assertThat(store.readPage(ref, com.ota.domain.Direction.FORWARD, Optional.empty(), 10).offers()).containsExactlyElementsOf(OfferOrder.firstOf(newer, 10));
     }
 
     @Test

@@ -8,7 +8,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.ota.domain.CursorNotSupportedException;
 import com.ota.domain.FlightSearch;
+import com.ota.domain.PageUnavailableException;
+import com.ota.domain.ResultSetExpiredException;
 import com.ota.domain.SearchInterruptedException;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,6 +59,25 @@ class ItinerariesExceptionHandler {
         LOG.log(System.Logger.Level.WARNING, "Search interrupted before completing", e);
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Search unavailable",
                 "The search could not be completed. Please try again.", "SEARCH_UNAVAILABLE");
+    }
+
+    @ExceptionHandler({InvalidCursorException.class, CursorNotSupportedException.class})
+    ProblemDetail invalidCursor(RuntimeException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid cursor",
+                "The cursor is not valid for this search.", "INVALID_CURSOR");
+    }
+
+    @ExceptionHandler(ResultSetExpiredException.class)
+    ProblemDetail resultSetExpired(ResultSetExpiredException e) {
+        return problem(HttpStatus.GONE, "Results expired",
+                "The results of this search are no longer available. Please search again.", "RESULT_SET_EXPIRED");
+    }
+
+    @ExceptionHandler(PageUnavailableException.class)
+    ProblemDetail pageUnavailable(PageUnavailableException e) {
+        LOG.log(System.Logger.Level.WARNING, "Page could not be read for a cursor", e);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Search unavailable",
+                "The page could not be read. Please try again.", "SEARCH_UNAVAILABLE");
     }
 
     @ExceptionHandler(RuntimeException.class)

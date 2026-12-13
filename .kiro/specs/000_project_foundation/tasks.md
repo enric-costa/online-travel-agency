@@ -17,7 +17,7 @@ Two reviewable parts: documentation (tasks 1 and 2) and technical setup (tasks 3
 
 - [x] 2. Create the vision, report skeleton and AI log format
   - [x] 2.1 Write `PROPOSED_SOLUTION.md` from `docs/INITIAL_PROMPT.md`, `ROADMAP.md` and the steering files
-    - Include fixed decisions, real-time aggregation with no scheduled ingestion, the search-scoped result set model, deferred persistence and cache decisions (specs 011 and 016), delivery philosophy and the three stages with milestones
+    - Include fixed decisions, real-time aggregation with no scheduled ingestion, the search-scoped result set model, deferred persistence and cache decisions (spec 012), delivery philosophy and the three stages with milestones
     - Name no persistence or cache technology as chosen
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 11.4_
   - [x] 2.2 Create `SOLUTION.md` with a heading for every required topic and a "Pending: spec NNN" marker on sections not yet implemented

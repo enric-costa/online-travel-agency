@@ -12,7 +12,7 @@ Three gaps remain:
 
 The change to the response contract is a delivery concern. The Aggregation_Service keeps returning an AggregatedResult and keeps not throwing when providers fail, so the use case tests of spec 003 stay valid. The decision to answer 503 is taken in the web adapter.
 
-Out of scope: any rewrite of the timeout or partial-result logic; retries, circuit breaking and metrics code (decided in the ADR only); caching of failures; stale fallback (spec 018); distributed resilience tooling; showing the all-providers-failed state on the search page (spec 015); changes to the mocks.
+Out of scope: any rewrite of the timeout or partial-result logic; retries, circuit breaking and metrics code (decided in the ADR only); caching of failures; stale fallback (spec 016); distributed resilience tooling; showing the all-providers-failed state on the search page (spec 015); changes to the mocks.
 
 ## Glossary
 

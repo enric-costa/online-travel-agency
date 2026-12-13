@@ -6,7 +6,7 @@ This spec delivers the Mock Provider Service: one Java 25 + Spring Boot service 
 
 The service lives in its own Maven module (`mock/`), separate from the Backend. The Flight Catalogue covers a configured Catalogue Window of consecutive days. Each day has its own dated flights; the catalogue is not a schedule that repeats daily. In this spec the catalogue is small: about 5 to 10 airports and between 200 and 999 flights per day. It includes connecting itineraries, different prices per provider, itineraries shared between providers, and a few intentionally invalid itineraries for later validation specs. The search filters `origin`, `destination` and `date` are all optional.
 
-Out of scope: latency and failure simulation (spec 009), the 100k to 1M flights per day volume and streaming responses (spec 019), and any Backend integration (spec 002). The environment variables for latency and failure rate are added in spec 009.
+Out of scope: latency and failure simulation (spec 009), the 100k to 1M flights per day volume and streaming responses (spec 015), and any Backend integration (spec 002). The environment variables for latency and failure rate are added in spec 009.
 
 ## Glossary
 

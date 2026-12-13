@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ota.domain.CachedFlightSearch;
 import com.ota.domain.SearchFlights;
+import com.ota.domain.UnpagedFlightSearch;
 import com.ota.infrastructure.store.PostgresResultStore;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,10 @@ class ResultStoreDisabledWiringTest {
     private ApplicationContext context;
 
     @Test
-    void controllerReceivesTheLiveSearch() {
-        assertThat(ReflectionTestUtils.getField(controller, "flightSearcher")).isSameAs(searchFlights);
+    void controllerReceivesTheUnpagedAdapterOverTheLiveSearch() {
+        Object searcher = ReflectionTestUtils.getField(controller, "flightSearcher");
+        assertThat(searcher).isInstanceOf(UnpagedFlightSearch.class);
+        assertThat(ReflectionTestUtils.getField(searcher, "live")).isSameAs(searchFlights);
     }
 
     @Test

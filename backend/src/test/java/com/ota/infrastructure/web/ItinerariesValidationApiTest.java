@@ -39,7 +39,7 @@ import com.ota.domain.SearchFlights;
  * response shape, the error format and the provider statuses stay as before spec 008.
  */
 @WebMvcTest(ItinerariesController.class)
-@Import(ItinerariesValidationApiTest.Config.class)
+@Import({ItinerariesValidationApiTest.Config.class, PagingConfiguration.class})
 class ItinerariesValidationApiTest {
 
     private static final String PATH = "/api/itineraries";

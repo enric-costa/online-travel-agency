@@ -1,22 +1,30 @@
 package com.ota.domain;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
- * Port of the store of search results. It finds a ready set by key, reads its first offers in
- * {@link OfferOrder#BY_PRICE_THEN_ID} order, and saves a new set. Implementations may fail with a runtime
- * exception; the caller decides how to degrade.
+ * Port of the store of search results. It finds a ready set by key or by id, reads a page of its offers
+ * in {@link OfferOrder#BY_PRICE_THEN_ID} order, and saves a new set. Implementations may fail with a
+ * runtime exception; the caller decides how to degrade.
  */
 public interface ResultStore {
 
     /** The newest ready set for the key that has not expired at {@code now}. */
     Optional<ReadySetRef> findReady(SearchKey key, Instant now);
 
-    /** The first {@code limit} offers of the set, by final price then itinerary id. */
-    List<PricedItinerary> firstPage(ReadySetRef set, int limit);
+    /** The set with this id if it is ready and has not expired at {@code now}. */
+    Optional<ReadySetRef> findReadyById(UUID id, Instant now);
 
-    /** Stores the set. It becomes readable only when every offer is saved. */
-    void save(ResultSet set);
+    /**
+     * Reads at most {@code limit} offers of the set, always returned in ascending order. {@code FORWARD}
+     * without a position reads from the start; with a position it reads the offers strictly after it.
+     * {@code BACKWARD} requires a position and reads the offers strictly before it. {@code hasMore} tells
+     * whether at least one more offer exists in the direction read. The {@code limit} is positive.
+     */
+    StoredPage readPage(ReadySetRef set, Direction direction, Optional<SortPosition> from, int limit);
+
+    /** Stores the set and returns its id. It becomes readable only when every offer is saved. */
+    UUID save(ResultSet set);
 }

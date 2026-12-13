@@ -107,7 +107,7 @@ Build the `mock/` module bottom-up: skeleton and architecture test, the domain (
 
 ### Amendment: optional filters and a dated catalogue
 
-Tasks 11 to 16 replace the daily schedule with a dated Catalogue Window (200 to 999 flights per day) and make every Search Filter optional. The 100k to 1M flights per day volume stays in spec 019.
+Tasks 11 to 16 replace the daily schedule with a dated Catalogue Window (200 to 999 flights per day) and make every Search Filter optional. The 100k to 1M flights per day volume stays in spec 015.
 
 - [x] 11. Replace the daily schedule with a dated catalogue
   - [x] 11.1 Add `CatalogueWindow(startDate, days)` with `contains` and `dates`. Change `CatalogueItinerary` to hold dated `Segment`s and expose `departureDate()`. Add the window to `FlightCatalogue`, replace `flightCount()` with `flightCountOn(date)`, and remove `ScheduledSegment`

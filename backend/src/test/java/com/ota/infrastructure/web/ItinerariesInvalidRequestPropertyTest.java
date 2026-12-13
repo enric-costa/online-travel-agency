@@ -42,7 +42,7 @@ class ItinerariesInvalidRequestPropertyTest {
         Random random = new Random(seed);
         Request request = randomInvalidRequest(random);
         SearchFlights searchFlights = mock(SearchFlights.class);
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ItinerariesController(searchFlights))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ItinerariesController(new com.ota.domain.UnpagedFlightSearch(searchFlights), new CursorCodec("test-secret")))
                 .setControllerAdvice(new ItinerariesExceptionHandler())
                 .build();
 

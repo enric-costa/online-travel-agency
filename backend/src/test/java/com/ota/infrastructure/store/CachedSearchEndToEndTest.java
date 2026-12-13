@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.ota.domain.AggregatedResult;
 import com.ota.domain.FlightProvider;
 import com.ota.domain.FlightSearch;
-import com.ota.domain.FlightSearcher;
+import com.ota.domain.PagedFlightSearcher;
 import com.ota.domain.ItineraryKey;
 import com.ota.domain.ItineraryValidator;
 import com.ota.domain.LayoverPolicy;
@@ -51,6 +51,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -72,11 +75,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * <b>Validates: Requirements 3.1, 3.2, 3.6, 4.2, 4.3, 5.1, 5.3, 6.3, 11.5, 11.6, 11.7</b>
  */
 @Testcontainers
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "result-store.enabled=true",
         "result-store.complete-ttl=PT5M",
         "result-store.partial-ttl=PT30S",
-        "result-store.response-bound=25",
+        "result-store.page-size=25",
         "result-store.cleanup-interval=PT1H",
         "pricing.markup-percent=5"})
 class CachedSearchEndToEndTest {
@@ -121,8 +124,12 @@ class CachedSearchEndToEndTest {
 
     static final MutableClock CLOCK = new MutableClock(T0);
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @LocalServerPort
+    int port;
     @Autowired
-    FlightSearcher searcher;
+    PagedFlightSearcher searcher;
     @Autowired
     List<FlightProvider> providers;
     @Autowired
@@ -175,11 +182,11 @@ class CachedSearchEndToEndTest {
 
     @Test
     void repeatWithinTtlMakesNoProviderCallAndReturnsTheSameAnswer() {
-        AggregatedResult first = searcher.search(SEARCH);
+        AggregatedResult first = firstPage();
         assertThat(providerCalls()).isEqualTo(3);
 
         CLOCK.set(T0.plus(Duration.ofMinutes(4)));
-        AggregatedResult second = searcher.search(SEARCH);
+        AggregatedResult second = firstPage();
 
         assertThat(providerCalls()).as("no new provider call").isEqualTo(3);
         assertThat(second.itineraries()).isEqualTo(first.itineraries());
@@ -189,10 +196,10 @@ class CachedSearchEndToEndTest {
 
     @Test
     void searchAfterExpiryCallsTheProvidersAgainAndStoresANewSet() {
-        searcher.search(SEARCH);
+        firstPage();
         CLOCK.set(T0.plus(Duration.ofMinutes(5)));
 
-        searcher.search(SEARCH);
+        firstPage();
 
         assertThat(providerCalls()).isEqualTo(6);
         assertThat(jdbc.sql("select count(*) from result_set where status = 'ready'").query(Integer.class).single())
@@ -202,7 +209,7 @@ class CachedSearchEndToEndTest {
     @Test
     void partialResultIsStoredWithTheShortTtlAndReturnsItsStatuses() {
         PROXIES.get(2).failing(true);
-        AggregatedResult first = searcher.search(SEARCH);
+        AggregatedResult first = firstPage();
         assertThat(statuses(first)).containsExactly(
                 ProviderOutcome.Status.SUCCESS, ProviderOutcome.Status.SUCCESS, ProviderOutcome.Status.FAILED);
 
@@ -214,7 +221,7 @@ class CachedSearchEndToEndTest {
                 .isEqualTo(Duration.ofSeconds(30));
 
         CLOCK.set(T0.plusSeconds(29));
-        AggregatedResult cached = searcher.search(SEARCH);
+        AggregatedResult cached = firstPage();
         assertThat(providerCalls()).as("served from the store").isEqualTo(3);
         assertThat(cached.outcomes()).extracting(ProviderOutcome::provider, ProviderOutcome::status)
                 .containsExactlyElementsOf(first.outcomes().stream()
@@ -222,14 +229,14 @@ class CachedSearchEndToEndTest {
         assertThat(cached.itineraries()).isEqualTo(first.itineraries());
 
         CLOCK.set(T0.plusSeconds(30));
-        searcher.search(SEARCH);
+        firstPage();
         assertThat(providerCalls()).as("partial set expired after 30 seconds").isEqualTo(6);
     }
 
     @Test
     void resultAboveTheBoundReturnsOnlyTheFirstOffersByPriceThenId() {
-        AggregatedResult first = searcher.search(SEARCH);
-        AggregatedResult cached = searcher.search(SEARCH);
+        AggregatedResult first = firstPage();
+        AggregatedResult cached = firstPage();
 
         List<String> expected = storedOffers().stream()
                 .sorted(Comparator.comparing(StoredOffer::finalPrice).thenComparing(StoredOffer::id))
@@ -241,7 +248,7 @@ class CachedSearchEndToEndTest {
 
     @Test
     void storedRowsAreTheValidatedDeduplicatedPricedAggregation() {
-        searcher.search(SEARCH);
+        firstPage();
         PROXIES.forEach(CountingProxy::reset);
 
         ItineraryValidator validator = ItineraryValidator.standard(
@@ -267,6 +274,68 @@ class CachedSearchEndToEndTest {
             assertThat(offer.finalPrice()).isEqualByComparingTo(
                     markup.applyTo(new Money(offer.basePrice(), offer.currency())).amount());
         });
+    }
+
+    /**
+     * Spec 013, through the HTTP API: follow every nextCursor, no provider call after the first search,
+     * all offers once in order, then 410 after the TTL with no provider call, and a new search calls again.
+     *
+     * <b>Validates: Requirements 4.10, 4.11, 7.2, 7.3, 11.4, 11.5</b>
+     */
+    @Test
+    void cursorsWalkTheWholeResultWithoutProviderCallsThenExpireWith410() throws Exception {
+        JsonNode first = get(searchUri(null), 200);
+        assertThat(providerCalls()).isEqualTo(3);
+
+        List<String> ids = new ArrayList<>(offerIds(first));
+        String firstCursor = first.get("page").get("nextCursor").asString();
+        assertThat(first.get("page").get("previousCursor").isNull()).isTrue();
+        JsonNode page = first;
+        int pages = 1;
+        while (!page.get("page").get("nextCursor").isNull()) {
+            page = get(searchUri(page.get("page").get("nextCursor").asString()), 200);
+            ids.addAll(offerIds(page));
+            pages++;
+        }
+
+        List<String> expected = storedOffers().stream()
+                .sorted(Comparator.comparing(StoredOffer::finalPrice).thenComparing(StoredOffer::id))
+                .map(StoredOffer::id).toList();
+        assertThat(pages).as("several Pages were followed").isGreaterThan(2);
+        assertThat(expected).hasSizeGreaterThan(BOUND);
+        assertThat(ids).as("every offer once, in order").isEqualTo(expected);
+        assertThat(providerCalls()).as("no provider call after the first search").isEqualTo(3);
+
+        CLOCK.set(T0.plus(Duration.ofMinutes(5)));
+        JsonNode gone = get(searchUri(firstCursor), 410);
+        assertThat(gone.get("code").asString()).isEqualTo("RESULT_SET_EXPIRED");
+        assertThat(providerCalls()).as("no provider call for the expired set").isEqualTo(3);
+
+        get(searchUri(null), 200);
+        assertThat(providerCalls()).as("a search without cursor calls the providers again").isEqualTo(6);
+    }
+
+    private URI searchUri(String cursor) {
+        return URI.create("http://localhost:" + port + "/api/itineraries?origin=" + SEARCH.origin()
+                + "&destination=" + SEARCH.destination() + "&date=" + SEARCH.date()
+                + (cursor == null ? "" : "&cursor=" + cursor));
+    }
+
+    private static JsonNode get(URI uri, int expectedStatus) throws Exception {
+        HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(uri).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
+        return JSON.readTree(response.body());
+    }
+
+    private static List<String> offerIds(JsonNode body) {
+        return body.get("offers").valueStream().map(o -> o.get("itineraryId").asString()).toList();
+    }
+
+    /** The first Page as an aggregated result, so the assertions read the offers and statuses. */
+    private AggregatedResult firstPage() {
+        var page = searcher.firstPage(SEARCH);
+        return new AggregatedResult(page.offers(), page.outcomes());
     }
 
     private int providerCalls() {

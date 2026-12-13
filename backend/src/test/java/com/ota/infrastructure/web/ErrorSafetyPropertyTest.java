@@ -48,7 +48,7 @@ class ErrorSafetyPropertyTest {
         RuntimeException cause = new IllegalStateException(causeMessage);
 
         SearchFlights searchFlights = mock(SearchFlights.class);
-        MockMvc mockMvc = standaloneSetup(new ItinerariesController(searchFlights))
+        MockMvc mockMvc = standaloneSetup(new ItinerariesController(new com.ota.domain.UnpagedFlightSearch(searchFlights), new CursorCodec("test-secret")))
                 .setControllerAdvice(new ItinerariesExceptionHandler())
                 .build();
 

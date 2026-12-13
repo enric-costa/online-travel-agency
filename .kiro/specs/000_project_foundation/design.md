@@ -99,7 +99,7 @@ Because the domain package has no classes yet, the rule must be configured so it
 
 ### Documents
 
-- `PROPOSED_SOLUTION.md`: sections for vision, fixed decisions, real-time strategy, search-scoped result set model, deferred technology decisions (specs 011 and 016), delivery philosophy and the three stages with milestones. It is derived from `docs/INITIAL_PROMPT.md`, `ROADMAP.md` and the steering files and does not restate the roadmap specs in detail; it links to them (Requirement 1).
+- `PROPOSED_SOLUTION.md`: sections for vision, fixed decisions, real-time strategy, search-scoped result set model, deferred technology decisions (spec 012), delivery philosophy and the three stages with milestones. It is derived from `docs/INITIAL_PROMPT.md`, `ROADMAP.md` and the steering files and does not restate the roadmap specs in detail; it links to them (Requirement 1).
 - `docs/adr/0000-template.md`, `docs/adr/0001-backend-framework.md`, `docs/adr/README.md` (index table with number, title, status) (Requirement 2).
 - `docs/AI_WORKFLOW.md`: entry format section and entry 000. Entry 000 is written when the spec is done, from the actual prompts and corrections of this spec (Requirement 3).
 - `SOLUTION.md`: all required headings, each either filled or marked "Pending: spec NNN". The architecture and module section is filled for this spec (Requirement 4).

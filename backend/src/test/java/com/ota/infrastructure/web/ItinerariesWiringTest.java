@@ -10,8 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.ota.domain.FlightSearcher;
-import com.ota.domain.SearchFlights;
+import com.ota.domain.PagedFlightSearcher;
 
 @SpringBootTest
 class ItinerariesWiringTest {
@@ -20,7 +19,7 @@ class ItinerariesWiringTest {
     private ItinerariesController controller;
 
     @Autowired
-    private SearchFlights searchFlights;
+    private PagedFlightSearcher flightSearcher;
 
     @Autowired
     private org.springframework.context.ApplicationContext context;
@@ -32,13 +31,13 @@ class ItinerariesWiringTest {
     }
 
     @Test
-    void controllerUsesTheSearchFlightsBean() {
-        assertThat(ReflectionTestUtils.getField(controller, "flightSearcher")).isSameAs(searchFlights);
+    void controllerUsesThePagedSearcherBean() {
+        assertThat(ReflectionTestUtils.getField(controller, "flightSearcher")).isSameAs(flightSearcher);
     }
 
     @Test
     void controllerDependsOnTheDomainUseCaseType() throws NoSuchFieldException {
         Field field = ItinerariesController.class.getDeclaredField("flightSearcher");
-        assertThat(field.getType()).isEqualTo(FlightSearcher.class);
+        assertThat(field.getType()).isEqualTo(PagedFlightSearcher.class);
     }
 }

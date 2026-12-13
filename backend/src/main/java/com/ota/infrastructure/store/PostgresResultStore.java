@@ -1,5 +1,6 @@
 package com.ota.infrastructure.store;
 
+import com.ota.domain.Direction;
 import com.ota.domain.PricedItinerary;
 import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOutcome;
@@ -7,10 +8,14 @@ import com.ota.domain.ReadySetRef;
 import com.ota.domain.ResultSet;
 import com.ota.domain.ResultStore;
 import com.ota.domain.SearchKey;
+import com.ota.domain.SortPosition;
+import com.ota.domain.StoredPage;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -70,17 +75,58 @@ public class PostgresResultStore implements ResultStore {
     }
 
     @Override
-    public List<PricedItinerary> firstPage(ReadySetRef set, int limit) {
-        return jdbc.sql("select " + OfferRowMapper.SELECT_COLUMNS
-                        + " from offer where result_set_id = ? order by final_price, id limit ?")
-                .param(set.id())
-                .param(limit)
-                .query((rs, n) -> rows.fromRow(rs))
-                .list();
+    public Optional<ReadySetRef> findReadyById(UUID id, Instant now) {
+        return jdbc.sql("""
+                        select id, offer_count, expires_at from result_set
+                        where id = ? and status = 'ready' and expires_at > ?""")
+                .param(id)
+                .param(utc(now))
+                .query((rs, n) -> new ReadySetRef(
+                        rs.getObject("id", UUID.class),
+                        List.of(),
+                        rs.getInt("offer_count"),
+                        rs.getObject("expires_at", OffsetDateTime.class).toInstant()))
+                .optional()
+                .map(ref -> new ReadySetRef(ref.id(), outcomesOf(ref.id()), ref.offerCount(), ref.expiresAt()));
     }
 
     @Override
-    public void save(ResultSet set) {
+    public StoredPage readPage(ReadySetRef set, Direction direction, Optional<SortPosition> from, int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive but was " + limit);
+        }
+        boolean forward = direction == Direction.FORWARD;
+        if (!forward && from.isEmpty()) {
+            throw new IllegalArgumentException("a backward read requires a position");
+        }
+        JdbcClient.StatementSpec statement = jdbc.sql(pageSql(forward, from.isPresent()));
+        statement = statement.param(set.id());
+        if (from.isPresent()) {
+            statement = statement.param(from.get().price()).param(from.get().itineraryId());
+        }
+        List<PricedItinerary> read = statement.param(limit + 1).query((rs, n) -> rows.fromRow(rs)).list();
+        boolean hasMore = read.size() > limit;
+        List<PricedItinerary> page = new ArrayList<>(read.subList(0, Math.min(read.size(), limit)));
+        if (!forward) {
+            Collections.reverse(page);
+        }
+        return new StoredPage(page, hasMore);
+    }
+
+    /**
+     * The page query. Parameters, in order: the set id, then (when {@code positioned}) the price and
+     * the itinerary id of the position, then the row limit. Package-private so the plan test explains
+     * exactly this text.
+     */
+    static String pageSql(boolean forward, boolean positioned) {
+        String condition = positioned ? " and (final_price, id) " + (forward ? ">" : "<") + " (?, ?)" : "";
+        String order = forward ? "final_price, id" : "final_price desc, id desc";
+        return "select " + OfferRowMapper.SELECT_COLUMNS
+                + " from offer where result_set_id = ?" + condition + " order by " + order + " limit ?";
+    }
+
+    @Override
+    public UUID save(ResultSet set) {
         UUID id = UUID.randomUUID();
         try {
             insertBuilding(id, set);
@@ -92,6 +138,7 @@ public class PostgresResultStore implements ResultStore {
                 insertOutcomes(id, set.outcomes());
                 markReady(id, offers.size());
             });
+            return id;
         } catch (RuntimeException e) {
             deleteQuietly(id, e);
             throw e;

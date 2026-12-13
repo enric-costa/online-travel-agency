@@ -504,3 +504,38 @@ What was reused: the `ItineraryKey` idea and some identity tests, adapted throug
 - End-to-end tests with real Postgres and the mock fleet: a repeated search makes no provider call, a search after expiry calls the providers again, a partial result is stored with the shorter TTL, the bound returns the first offers by price then id, and the stored rows have unique itinerary ids, no rejected offer and `final_price` equal to the markup applied to `base_price`.
 - Checkpoints 3, 5 and 7 ran the backend tests. The final checkpoint (task 9) is `docker compose up --build` with two searches, and is recorded with its own result.
 - Not verified here: the cache under concurrent identical searches (no single-flight, so each may miss and save), the behaviour with a large production volume (the RAM estimate in ADR 0009 is not measured), and staleness beyond the TTL.
+
+## Entry 013: keyset_pagination
+
+### Spec
+`.kiro/specs/013_keyset_pagination/`. Replaces the response bound of spec 012 with keyset pagination over the stored result set. `GET /api/itineraries` returns the first page, and a signed `cursor` parameter returns the next or previous page from the same stored set in `(final_price, id)` order, with no total count. A new `PagedFlightSearcher` port is implemented by `CachedFlightSearch`, `ResultStore` gets `findReadyById` and `readPage`, and an expired set answers 410. The `response-bound` setting became `page-size` and `cursor-secret`. The depth argument (keyset against offset) is recorded in ADR 0011 as reasoning backed by an `EXPLAIN` test. `SOLUTION.md` and `ROADMAP.md` were updated.
+
+### Prompts used
+- Spec creation: a prompt asking for the spec of keyset pagination, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the result store from spec 012. It was written requirements-first and went through requirements, design and tasks, which were reviewed before execution.
+- Execution: an orchestrated run of the tasks of spec 013. A Kiro orchestrator dispatched `spec-task-execution` sub-agents task by task, following the dependency graph in `tasks.md`.
+- Mid-run decision: the user decided to drop the planned offset-against-keyset benchmark on 1,000,000 offers. Requirements 1.9, 11.7 and 11.8 were removed and the related tasks were adjusted.
+- Task 6.4 was cancelled by the user twice and then resumed with a new prompt.
+- Task 8.2 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the paged search is a port in the domain, the Postgres keyset query and the cursor handling are infrastructure, and `ArchitectureTest` keeps the boundary.
+- `.kiro/steering/engineering.md`: small increments, verification before reporting, stream preference, no new property-testing library.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`, and ADR numbering continued after 0010.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `013`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+- The spec planned a benchmark of offset against keyset on 1,000,000 offers. The user decided it was not worth its cost and dropped it during the run. Requirements 1.9, 11.7 and 11.8 were removed. The ADR now states the depth argument as reasoning, backed by the `EXPLAIN` test that checks the keyset query uses the index. The speed difference at depth was not measured.
+- A temporary `@Primary` `FlightSearcher` bridge bean kept the build green from tasks 2.3 to 6.3, while the port and the decorator changed before the controller was moved to `PagedFlightSearcher`. It was a deliberate shortcut and not a final design. It was removed in task 6.4, and the wiring tests check that the paged searcher is the one used.
+- Task 6.4 was cancelled twice by the user mid-run, which left partial changes in the working tree. The resumed run did not start over. It reviewed the partial changes against the task and the design, found them correct and kept them, then finished the task.
+- Tie and collation tests were written because the `(final_price, id)` order could differ between Postgres and the Java comparison. They found no issue: the `id` column is `COLLATE "C"`, so byte order matches the in-memory order.
+- The docker compose manual check at first showed a single page. The mock route returns only 6 offers, which is less than the default page size, so there was no next cursor to follow. The check was rerun with `RESULT_STORE_PAGE_SIZE=2`, set through a temporary override file, so the route has more than one page.
+
+### How the output was verified
+- Domain tests: the property tests for the cursor, the page anchors and the order, with seeded generators, and the `CachedFlightSearch` tests with a fake store and a controllable clock for hit, miss, failed save, expired set and unavailable page.
+- Adapter tests against a real Postgres through Testcontainers: the keyset query in both directions, ties on `final_price`, the collation case above, and the `EXPLAIN` test that checks the index is used.
+- Web and wiring tests: the `cursor` parameter, the `page` field, the 400 and 410 problem details, defaults, and invalid `page-size` and `cursor-secret` failing with the setting name. ArchUnit rules for the domain boundary.
+- Manual check with `docker compose` and `RESULT_STORE_PAGE_SIZE=2`: the first Page had a `nextCursor` and no `previousCursor`, following that `nextCursor` returned the second Page with both cursors, and a tampered cursor answered 400 `INVALID_CURSOR`. No total appeared in the body. Backward paging was not checked by hand; it is covered by the adapter and API tests.
+- Checkpoints ran the backend tests. The final checkpoint (task 9) is recorded with its own result.
+- Not verified: the speed of keyset against offset on a large set, since the benchmark was dropped. The cursor under a change of `cursor-secret` while clients hold old cursors, which answers as an invalid cursor and was not exercised against a live client. The page in a real browser.

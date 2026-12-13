@@ -64,7 +64,7 @@ Redis with the Redis Query Engine was considered seriously. It would bring nativ
 - A relational schema, an ER diagram and `EXPLAIN` plans make the data modelling and the pagination up to 1M rows easy to justify.
 - One store means one technology. Running Postgres and Redis together adds a second system without a measured need.
 
-Redis would fit better with small result sets, expiry precise to the second at high request rates, or no RAM constraint. The decision is taken without a spike, so the Redis RAM figure is an estimate and the ADR says so. The Postgres numbers are measured as the store is built and scaled (specs 012, 016 and 018).
+Redis would fit better with small result sets, expiry precise to the second at high request rates, or no RAM constraint. The decision is taken without a spike, so the Redis RAM figure is an estimate and the ADR says so. The Postgres numbers are measured as the store is built and scaled (specs 012, 015 and 017).
 
 The store stays behind a domain port, so a later change of technology is contained.
 
@@ -86,13 +86,13 @@ The simplest implementation that delivers a demonstrable product: project founda
 
 **Milestone M1:** the complete application works end to end. A user searches for flights in the browser and sees aggregated results from all three mock providers.
 
-### Stage 2: Complete the business requirements (specs 007 to 015)
+### Stage 2: Complete the business requirements (specs 007 to 014)
 
 Deduplication, cheapest offer with the 5% markup, itinerary validation, mock latency and failure simulation, provider resilience with partial results, the route column, the result store decision and cached search results, keyset pagination, filters, and a complete minimal UI.
 
 **Milestone M2:** all functional requirements are implemented. Repeated searches are served from the result store, and the minimal UI exposes filters, pagination and partial-provider notices.
 
-### Stage 3: Scalability and optimisation (specs 016 to 020)
+### Stage 3: Scalability and optimisation (specs 015 to 019)
 
 Large-volume mocks on the cache-miss path, the cache stampede and stale-result policy, database optimisation, performance validation against the assignment's volumes, and the final report.
 

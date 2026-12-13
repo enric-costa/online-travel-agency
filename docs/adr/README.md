@@ -15,3 +15,4 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0008](0008-provider-resilience-policy.md) | Provider resilience policy | Accepted |
 | [0010](0010-offer-carrier-modelling.md) | Offer carrier modelling | Accepted |
 | [0009](0009-result-store.md) | Result store | Accepted |
+| [0011](0011-keyset-pagination.md) | Keyset pagination | Accepted |
