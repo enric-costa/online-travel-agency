@@ -20,9 +20,8 @@
   <properties>
     <java.version>25</java.version>
     <archunit.version>1.5.1</archunit.version>
-    <!-- Spike and slow tests (@Tag("spike"), @Tag("slow")) are excluded from the default suite.
-         Run them with -Pspike or -Pslow. -->
-    <test.excludedGroups>spike,slow</test.excludedGroups>
+    <!-- Slow tests (@Tag("slow")) are excluded from the default suite. Run them with -Pslow. -->
+    <test.excludedGroups>slow</test.excludedGroups>
     <test.groups/>
     <test.argLine/>
   </properties>
@@ -103,14 +102,6 @@
   </build>
 
   <profiles>
-    <profile>
-      <!-- On-demand concurrency spike: mvn test -Pspike -->
-      <id>spike</id>
-      <properties>
-        <test.groups>spike</test.groups>
-        <test.excludedGroups>none</test.excludedGroups>
-      </properties>
-    </profile>
     <profile>
       <!-- On-demand volume tests: mvn test -Pslow. The heap is the Backend heap of presets/volume-1m.env. -->
       <id>slow</id>

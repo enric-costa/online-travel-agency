@@ -278,8 +278,10 @@ public class PostgresResultStore implements ResultStore {
     }
 
     private List<ProviderOutcome> outcomesOf(UUID id) {
-        return jdbc.sql("select provider, status, elapsed_ms from provider_status "
-                        + "where result_set_id = ? order by provider")
+        return jdbc.sql("select e ->> 'provider' as provider, e ->> 'status' as status, "
+                        + "(e ->> 'elapsedMs')::bigint as elapsed_ms "
+                        + "from result_set, jsonb_array_elements(provider_statuses) as e "
+                        + "where id = ? order by 1")
                 .param(id)
                 .query((rs, n) -> new ProviderOutcome(
                         ProviderId.valueOf(rs.getString("provider")),

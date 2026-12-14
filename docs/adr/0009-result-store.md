@@ -161,3 +161,8 @@ What this does not show: the HTTP p95 of a first Page on a stored 1M set was not
 - The first Page and the key lookup from Postgres are far below the Targets (database part 0.1 to 5 ms against 200 ms and 300 ms), so the Redis condition on latency is not met.
 - Bulk writes of 1M offers per Provider meet their goals on Postgres. The miss at 3 x 1M is 42.1 s on the final code, and the heap target holds.
 - Cleanup of an expired 1M set is 3.0 to 3.4 s with no effect on reads, so the cleanup cost condition is not met. Partitioning was considered and not adopted (ADR 0014).
+
+
+## Amendment (2026-12-14): migrations squashed
+
+The schema had never been deployed, so migrations V1 to V5 were squashed into one `V1__result_store.sql` with the same final schema, and `provider_status` was folded into `result_set` as a `provider_statuses jsonb` column (three small entries per set, always read with the set). There are now four tables: `result_set`, `offer`, `offer_carrier` and `offer_staging`. The V2 to V5 labels in this ADR, in [ADR 0010](0010-offer-carrier-modelling.md), [ADR 0012](0012-search-filters.md), [ADR 0014](0014-large-volume-miss-path.md) and in `docs/performance/` name the steps that were measured, and they are kept as the history of the decisions.

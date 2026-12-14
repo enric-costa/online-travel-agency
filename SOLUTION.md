@@ -98,6 +98,7 @@ The per-spec record of prompts, agents used, what the AI got wrong, how it was c
 | Freshness | A cached result may be up to 5 minutes old (30 seconds if a provider failed). Markup and validation settings are baked into stored sets. |
 | Search | Origin, destination and date are mandatory. Results are ordered by final price, then itinerary id. `maxPrice` is inclusive and on the final price. A carrier filter matches an offer if any of its segments is flown by that carrier. The page size is a server setting (25). |
 | Mocks | Deterministic by seed. A shared itinerary has identical segment data in every provider and differs only by price. They also emit deliberately invalid itineraries. |
+| Mocks are simple on purpose | Each mock generates its catalogue in memory at startup and has no database. It only filters by origin, destination and date. It does not filter by price or carrier and it has no pagination: it returns every match in one response. This keeps the mocks easy to write and to trust, and puts the complexity the assignment asks us to solve (large responses, filtering, keyset pagination, memory bounds) in the backend, where it is tested. Real providers may offer more, but the backend does not rely on it. |
 
 ## 2. Data structure modelling and pagination up to 1,000,000 rows
 
@@ -114,10 +115,9 @@ The per-spec record of prompts, agents used, what the AI got wrong, how it was c
 
 | Table | Holds | Key and indexes |
 |---|---|---|
-| `result_set` | One row per search: key (date, origin, destination), status `building`/`ready`, partial flag, offer count, `created_at`, `expires_at` | Lookup index on the key, expiry index |
+| `result_set` | One row per search: key (date, origin, destination), status `building`/`ready`, partial flag, offer count, `created_at`, `expires_at`, and the status and elapsed time of each provider as a small `jsonb` array | Lookup index on the key, expiry index |
 | `offer` | One row per deduplicated itinerary, with final price, base price, markup, winning provider, segments | Primary key (`result_set_id`, `id`), keyset index (`result_set_id`, `final_price`, `id`) |
 | `offer_carrier` | One row per distinct carrier of an offer, with the final price denormalised | Keyset index (`result_set_id`, `carrier_code`, `final_price`, `offer_id`) |
-| `provider_status` | Status and elapsed time per provider for the set | Foreign key to `result_set` |
 | `offer_staging` | Unindexed, unlogged landing table for the streaming write | None |
 
 The `id` column uses `collate "C"`, so SQL order equals the Java string order and a page boundary is the same in memory and in the database.

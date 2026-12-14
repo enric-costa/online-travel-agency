@@ -153,7 +153,7 @@ class PoolSizeAndCleanupSlowTest {
         for (int poolSize : POOL_SIZES) {
             try (HikariDataSource dataSource = dataSource(poolSize)) {
                 JdbcClient jdbc = JdbcClient.create(dataSource);
-                jdbc.sql("truncate result_set, offer, offer_carrier, offer_staging, provider_status").update();
+                jdbc.sql("truncate result_set, offer, offer_carrier, offer_staging").update();
                 PostgresResultStore store = new PostgresResultStore(dataSource);
                 report.append(coldSearchesWithPool(poolSize, dataSource, store, jdbc));
             }
@@ -293,9 +293,8 @@ class PoolSizeAndCleanupSlowTest {
                         select (select count(*) from result_set where id = ?::uuid)
                              + (select count(*) from offer where result_set_id = ?::uuid)
                              + (select count(*) from offer_carrier where result_set_id = ?::uuid)
-                             + (select count(*) from offer_staging where result_set_id = ?::uuid)
-                             + (select count(*) from provider_status where result_set_id = ?::uuid)""")
-                .param(setId).param(setId).param(setId).param(setId).param(setId)
+                             + (select count(*) from offer_staging where result_set_id = ?::uuid)""")
+                .param(setId).param(setId).param(setId).param(setId)
                 .query(Long.class).single();
     }
 

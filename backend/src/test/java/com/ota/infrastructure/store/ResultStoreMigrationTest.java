@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Applies the V1 migration to an empty Postgres and checks the schema through the catalog. */
+/** Applies the migrations to an empty Postgres and checks the schema through the catalog. */
 @Testcontainers
 class ResultStoreMigrationTest {
 
@@ -34,14 +34,15 @@ class ResultStoreMigrationTest {
     void createsTheResultStoreTables() throws SQLException {
         var tables = query("select table_name from information_schema.tables where table_schema = 'public'");
 
-        assertThat(tables).contains("result_set", "offer", "offer_carrier", "provider_status");
+        assertThat(tables).contains("result_set", "offer", "offer_carrier", "offer_staging")
+                .doesNotContain("provider_status");
     }
 
     @Test
     void recordsTheMigrationAsApplied() throws SQLException {
         var versions = query("select version from flyway_schema_history where success");
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+        assertThat(versions).containsExactly("1");
     }
 
     @Test
@@ -57,18 +58,24 @@ class ResultStoreMigrationTest {
     void definesThePrimaryKeys() throws SQLException {
         assertThat(primaryKey("result_set")).containsExactly("id");
         assertThat(primaryKey("offer")).containsExactly("result_set_id", "id");
-        assertThat(primaryKey("provider_status")).containsExactly("result_set_id", "provider");
     }
 
     @Test
     void dropsTheCarrierPrimaryKeyNoQueryReads() throws SQLException {
-        // V5 (spec 016, task 8.4): offer_carrier keeps only the keyset index, which leads with result_set_id.
+        // offer_carrier keeps only the keyset index, which leads with result_set_id.
         assertThat(primaryKey("offer_carrier")).isEmpty();
         assertThat(query("select indexname from pg_indexes where tablename = 'offer_carrier'"))
                 .containsExactly("offer_carrier_keyset_idx");
         assertThat(query("select indexname from pg_indexes where tablename in ('offer', 'result_set') order by 1"))
                 .containsExactly("offer_keyset_idx", "offer_pkey", "result_set_expiry_idx", "result_set_lookup_idx",
                         "result_set_pkey");
+    }
+
+    @Test
+    void keepsTheProviderStatusesOnTheResultSet() throws SQLException {
+        assertThat(query("select data_type from information_schema.columns "
+                        + "where table_name = 'result_set' and column_name = 'provider_statuses'"))
+                .containsExactly("jsonb");
     }
 
     @Test
@@ -102,9 +109,9 @@ class ResultStoreMigrationTest {
 
     @Test
     void deletingAResultSetRemovesItsRowsWithoutPerRowForeignKeys() throws SQLException {
-        // V4 trades the per-row foreign keys of the bulk-written tables for one delete trigger (spec 016, task 8.3).
+        // The bulk-written tables have no per-row foreign keys: one delete trigger removes the rows of a set.
         var foreignKeys = query("select conrelid::regclass::text from pg_constraint where contype = 'f'");
-        assertThat(foreignKeys).containsExactly("provider_status");
+        assertThat(foreignKeys).isEmpty();
         var triggers = query("select tgname from pg_trigger where tgrelid = 'result_set'::regclass and not tgisinternal");
         assertThat(triggers).containsExactly("result_set_delete_rows");
     }

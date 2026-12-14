@@ -26,7 +26,7 @@ import com.ota.domain.StoredOfferIntake;
  * Streaming write of one result set. Each Provider's intake buffers up to {@code chunkSize} rows and
  * writes them to {@code offer_staging} in one transaction per chunk. {@link #complete} then keeps the
  * cheapest row per itinerary of the Providers that succeeded (Cheapest_Rule order: base price, provider
- * rank, arrival sequence), fills {@code offer}, {@code offer_carrier} and {@code provider_status},
+ * rank, arrival sequence), fills {@code offer} and {@code offer_carrier}, stores the provider statuses on the set,
  * marks the set ready and empties the staging, all in one transaction. {@link #abort} deletes the set.
  */
 final class PostgresResultSetWriter implements ResultSetWriter {
@@ -95,21 +95,11 @@ final class PostgresResultSetWriter implements ResultSetWriter {
                     ps -> bindSetAndProviders(ps, names));
             long t1 = System.nanoTime();
             ms[0] = millis(t1 - t0);
-            template.batchUpdate(
-                    "insert into provider_status (result_set_id, provider, status, elapsed_ms) values (?, ?, ?, ?)",
-                    outcomes,
-                    outcomes.size(),
-                    (ps, o) -> {
-                        ps.setObject(1, setId);
-                        ps.setString(2, o.provider().name());
-                        ps.setString(3, o.status().name());
-                        ps.setLong(4, o.elapsed().toMillis());
-                    });
             int offers = template.queryForObject(
                     "select count(*) from offer where result_set_id = ?", Integer.class, setId);
             template.update("update result_set set status = 'ready', offer_count = ?, partial = ?, "
-                    + "created_at = ?, expires_at = ? where id = ?",
-                    offers, partial, utc(createdAt), utc(expiresAt), setId);
+                    + "created_at = ?, expires_at = ?, provider_statuses = ?::jsonb where id = ?",
+                    offers, partial, utc(createdAt), utc(expiresAt), statusesJson(outcomes), setId);
             long t3 = System.nanoTime();
             ms[1] = millis(t3 - t1);
             template.update("delete from offer_staging where result_set_id = ?", setId);
@@ -133,6 +123,14 @@ final class PostgresResultSetWriter implements ResultSetWriter {
 
     private static long millis(long nanos) {
         return nanos / 1_000_000L;
+    }
+
+    /** The provider statuses as the JSON array kept in {@code result_set.provider_statuses}. */
+    private static String statusesJson(List<ProviderOutcome> outcomes) {
+        return outcomes.stream()
+                .map(o -> "{\"provider\":\"%s\",\"status\":\"%s\",\"elapsedMs\":%d}"
+                        .formatted(o.provider().name(), o.status().name(), o.elapsed().toMillis()))
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
     }
 
     private static boolean isPartial(List<ProviderOutcome> outcomes) {

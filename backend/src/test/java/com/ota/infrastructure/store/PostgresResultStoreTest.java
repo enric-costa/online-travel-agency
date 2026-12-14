@@ -245,9 +245,8 @@ class PostgresResultStoreTest {
         assertThat(count("result_set")).isEqualTo(1);
         assertThat(count("offer")).isEqualTo(2);
         assertThat(count("offer_carrier")).isEqualTo(distinctCarrierRows());
-        assertThat(count("provider_status")).isPositive();
-        assertThat(jdbc.sql("select count(*) from provider_status where result_set_id not in "
-                        + "(select id from result_set)").query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from result_set where status = 'ready' "
+                        + "and jsonb_array_length(provider_statuses) = 0").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from offer where result_set_id not in "
                         + "(select id from result_set)").query(Long.class).single()).isZero();
     }
@@ -318,20 +317,24 @@ class PostgresResultStoreTest {
     void aFailedSaveLeavesNoReadySetAndNoRows() {
         Random random = new Random(13);
         List<PricedItinerary> offers = new ArrayList<>(randomOffers(random, 3));
-        List<ProviderOutcome> dup = new ArrayList<>(outcomes(random));
-
-        dup.add(dup.getFirst()); // duplicate provider status: its primary key rejects the last step
-
-        assertThatThrownBy(() -> store.save(new ResultSet(KEY, offers, dup, T0, T0.plusSeconds(60))))
-                .isInstanceOf(RuntimeException.class);
-
+        List<ProviderOutcome> outcomes = outcomes(random);
+        // Make the last step of the save (marking the set ready) fail, after the offers were written.
+        jdbc.sql("create function fail_ready() returns trigger language plpgsql as $$ "
+                + "begin raise exception 'forced failure'; end $$").update();
+        jdbc.sql("create trigger fail_ready_trigger before update on result_set "
+                + "for each row execute function fail_ready()").update();
+        try {
+            assertThatThrownBy(() -> store.save(new ResultSet(KEY, offers, outcomes, T0, T0.plusSeconds(60))))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.sql("drop trigger fail_ready_trigger on result_set").update();
+            jdbc.sql("drop function fail_ready()").update();
+        }
         assertThat(store.findReady(KEY, T0)).isEmpty();
         assertThat(count("result_set")).isZero();
         assertThat(count("offer")).isZero();
         assertThat(count("offer_carrier")).isZero();
-        assertThat(count("provider_status")).isZero();
     }
-
     // ---- Helpers ----
 
     private static long count(String table) {

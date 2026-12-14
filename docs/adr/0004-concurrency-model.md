@@ -57,7 +57,7 @@ I verified this on the project JDK and did not assume it. `StructuredTaskScope` 
 
 ## Spike
 
-The spike ran the same workload through both viable candidates, A and B, behind a test-only interface. It is not part of the default suite. Reproduce it with `mvn test -Pspike` in `backend`. Raw output is written to `backend/target/spike-results.txt`, which is gitignored. Option C was not run, because it does not compile on the project JDK without preview flags.
+The spike ran the same workload through both viable candidates, A and B, behind a test-only interface. The spike code was removed from the repository after the decision (it is in git history, before the commit that squashed the migrations), so the results below are the record and can no longer be reproduced with `mvn test -Pspike`. Option C was not run, because it does not compile on the project JDK without preview flags.
 
 Environment: one machine, JDK Temurin 25.0.3+9, fake providers with fixed delays and no network.
 

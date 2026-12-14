@@ -110,7 +110,6 @@ class ExpiredResultSetCleanupPropertyTest {
         assertThat(count("result_set")).as("remaining sets, now %s window %s expiries %s", now, window, expiries)
                 .isEqualTo(expectedRemaining);
         assertThat(count("offer")).as("rows of remaining sets").isEqualTo(expectedRemaining);
-        assertThat(count("provider_status")).isEqualTo(expectedRemaining * ProviderId.values().length);
         for (int i = 0; i < sets.size(); i++) {
             long present = jdbc.sql("select count(*) from result_set where expires_at = ?")
                     .param(expiries.get(i).atOffset(ZoneOffset.UTC)).query(Long.class).single();
