@@ -37,7 +37,7 @@ docker compose down -v
 Each mock holds 100,000 to 1,000,000 itineraries (drawn per provider) for `2026-12-12`, with latency between 100 and 5000 ms. The first search of a route calls the three providers and takes a few seconds. Repeat searches and filter changes are served from Postgres.
 
 1. Open http://localhost:3000.
-2. Search origin `LHR`, destination `MAD`, date `2026-12-12`. If a route has no flights, the page says so. To find other routes, look at the first legs returned by a mock: `curl -s 'http://localhost:8081/itineraries?date=2026-12-12' | head -c 600`.
+2. Pick origin London (`LHR`), destination Madrid (`MAD`) from the dropdowns and date `2026-12-12`. If a route has no flights, the page says so. To find other routes, look at the first legs returned by a mock: `curl -s 'http://localhost:8081/itineraries?date=2026-12-12' | head -c 600`.
 3. Filter by max price (final price, markup included) and by carrier (`IB`, `VY`, `BA`, `LH`, `AF`, `KL`, `FR`, `U2`, separated by commas or spaces). Use Next and Previous to page.
 
 The same with `curl`:

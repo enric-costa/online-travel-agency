@@ -22,3 +22,26 @@ describe('SearchForm filters', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...values, carriers: 'A' })
   })
 })
+
+describe('SearchForm airport dropdowns', () => {
+  const values = { origin: '', destination: '', date: '', maxPrice: '', carriers: '' }
+
+  it('shows the city name and sends the airport code', async () => {
+    const onChange = vi.fn()
+    render(<SearchForm values={values} onChange={onChange} onSubmit={() => {}} />)
+
+    const origin = screen.getByLabelText('Origin')
+    expect(screen.getAllByRole('option', { name: 'Madrid (MAD)' })).toHaveLength(2)
+    await userEvent.selectOptions(origin, 'Madrid (MAD)')
+    expect(onChange).toHaveBeenLastCalledWith({ ...values, origin: 'MAD' })
+
+    await userEvent.selectOptions(screen.getByLabelText('Destination'), 'Rome (FCO)')
+    expect(onChange).toHaveBeenLastCalledWith({ ...values, destination: 'FCO' })
+  })
+
+  it('starts with no airport selected', () => {
+    render(<SearchForm values={values} onChange={() => {}} onSubmit={() => {}} />)
+    expect(screen.getByLabelText('Origin')).toHaveValue('')
+    expect(screen.getByLabelText('Destination')).toHaveValue('')
+  })
+})

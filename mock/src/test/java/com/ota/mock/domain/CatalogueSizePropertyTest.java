@@ -9,12 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Property 2: for any seed, window and volume, the catalogue has 5 to 10 airports. */
+/** Property 2: for any seed, window and volume, the catalogue uses all 12 airports. */
 class CatalogueSizePropertyTest {
 
     private static final int CASES = 200;
-    private static final int MIN_AIRPORTS = 5;
-    private static final int MAX_AIRPORTS = 10;
+    private static final int AIRPORTS = 12;
 
     /** A seed and a Catalogue Window of 1 to 3 days; the string form is used in test names and messages. */
     record Case(long seed, CatalogueWindow window) {
@@ -38,16 +37,15 @@ class CatalogueSizePropertyTest {
     }
 
     /**
-     * Feature: 001_mock_provider_service, Property 2: Airport count bounds
+     * Feature: 001_mock_provider_service, Property 2: Every catalogue uses all airports
      * <p><b>Validates: Requirements 3.1</b>
      */
-    @ParameterizedTest(name = "Feature: 001_mock_provider_service, Property 2: Airport count bounds [{0}]")
+    @ParameterizedTest(name = "Feature: 001_mock_provider_service, Property 2: Every catalogue uses all airports [{0}]")
     @MethodSource("cases")
-    void catalogueSizeIsWithinBounds(Case c) {
+    void everyCatalogueUsesAllAirports(Case c) {
         FlightCatalogue catalogue = CatalogueGenerator.generate(c.seed(), c.window(), new DailyVolume(1, 50));
 
         int airports = catalogue.airports().size();
-        assertTrue(airports >= MIN_AIRPORTS && airports <= MAX_AIRPORTS,
-                c + ": airport count " + airports + " not in [" + MIN_AIRPORTS + ", " + MAX_AIRPORTS + "]");
+        assertTrue(airports == AIRPORTS, c + ": airport count " + airports + " is not " + AIRPORTS);
     }
 }

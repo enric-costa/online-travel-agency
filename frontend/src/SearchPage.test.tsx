@@ -55,8 +55,8 @@ async function fillForm(
   user: ReturnType<typeof userEvent.setup>,
   values: { origin?: string; destination?: string; date?: string },
 ) {
-  if (values.origin) await user.type(screen.getByLabelText('Origin'), values.origin)
-  if (values.destination) await user.type(screen.getByLabelText('Destination'), values.destination)
+  if (values.origin) await user.selectOptions(screen.getByLabelText('Origin'), values.origin)
+  if (values.destination) await user.selectOptions(screen.getByLabelText('Destination'), values.destination)
   if (values.date) await user.type(screen.getByLabelText('Date'), values.date)
 }
 
@@ -215,26 +215,26 @@ describe('SearchPage success paths', () => {
     expect(bodyRows().map((row) => row[5])).toEqual(['95.50 EUR', '103.00 EUR'])
   })
 
-  it('sends exactly one request with encoded values and unchanged case', async () => {
+  it('sends exactly one request with the airport codes', async () => {
     const fetchMock = stubFetch(searchResponse([offer()]))
     const user = userEvent.setup()
     render(<SearchPage />)
-    await fillForm(user, { origin: 'lis & x', destination: 'FcO', date: '2026-01-01' })
+    await fillForm(user, lisFco)
     await user.click(screen.getByRole('button', { name: 'Search' }))
 
     await screen.findByRole('table')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe(
-      '/api/itineraries?origin=lis+%26+x&destination=FcO&date=2026-01-01',
+      '/api/itineraries?origin=LIS&destination=FCO&date=2026-01-01',
     )
   })
 
-  it('submits the form when Enter is pressed in an input', async () => {
+  it('submits the form when Enter is pressed in the date input', async () => {
     const fetchMock = stubFetch(searchResponse([offer()]))
     const user = userEvent.setup()
     render(<SearchPage />)
     await fillForm(user, lisFco)
-    await user.type(screen.getByLabelText('Destination'), '{Enter}')
+    await user.type(screen.getByLabelText('Date'), '{Enter}')
 
     await screen.findByRole('table')
     expect(fetchMock).toHaveBeenCalledTimes(1)

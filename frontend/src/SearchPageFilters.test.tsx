@@ -71,6 +71,10 @@ type User = ReturnType<typeof userEvent.setup>
 
 async function fill(user: User, label: string, text: string) {
   const input = screen.getByLabelText(label)
+  if (input instanceof HTMLSelectElement) {
+    await user.selectOptions(input, text)
+    return
+  }
   await user.clear(input)
   if (text) await user.type(input, text)
 }

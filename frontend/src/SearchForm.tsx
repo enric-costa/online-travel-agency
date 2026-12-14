@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { AIRPORTS, airportLabel } from './airports'
 
 export type SearchFormValues = {
   origin: string
@@ -31,23 +32,33 @@ export default function SearchForm({ values, onChange, onSubmit, disabled = fals
       <fieldset disabled={disabled}>
       <div>
         <label htmlFor="search-origin">Origin</label>
-        <input
+        <select
           id="search-origin"
-          type="text"
-          autoComplete="off"
           value={values.origin}
           onChange={(event) => onChange({ ...values, origin: event.target.value })}
-        />
+        >
+          <option value="">Select an airport</option>
+          {AIRPORTS.map((airport) => (
+            <option key={airport.code} value={airport.code}>
+              {airportLabel(airport)}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label htmlFor="search-destination">Destination</label>
-        <input
+        <select
           id="search-destination"
-          type="text"
-          autoComplete="off"
           value={values.destination}
           onChange={(event) => onChange({ ...values, destination: event.target.value })}
-        />
+        >
+          <option value="">Select an airport</option>
+          {AIRPORTS.map((airport) => (
+            <option key={airport.code} value={airport.code}>
+              {airportLabel(airport)}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label htmlFor="search-date">Date</label>

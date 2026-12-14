@@ -21,8 +21,8 @@ import java.util.stream.Stream;
 /**
  * Builds the {@link FlightCatalogue} from a seed and a Catalogue Window.
  *
- * <p>The airports and carriers come from {@code SplittableRandom(seed)} and are shared by every
- * day. Each Catalogue Day then uses its own stream derived from the seed and the date's epoch day,
+ * <p>Every catalogue uses all the airports. The carriers come from {@code SplittableRandom(seed)}
+ * and are shared by every day. Each Catalogue Day then uses its own stream derived from the seed and the date's epoch day,
  * so a day depends only on the seed and the date, never on the window's start or length.
  * The steps run in a fixed order, and every collection that is iterated keeps insertion order.
  * No clock or environment is read. Code that consumes random numbers uses plain loops on purpose,
@@ -40,8 +40,6 @@ public final class CatalogueGenerator {
             new Carrier("AF", "Air France"), new Carrier("KL", "KLM"),
             new Carrier("FR", "Ryanair"), new Carrier("U2", "easyJet"));
 
-    private static final int MIN_AIRPORTS = 5;
-    private static final int MAX_AIRPORTS = 10;
     private static final int MIN_CARRIERS = 4;
     private static final int FIRST_FLIGHT_NUMBER = 1000;
     // From this daily count upwards the sized path includes every kind of itinerary.
@@ -86,8 +84,8 @@ public final class CatalogueGenerator {
      */
     public static FlightCatalogue generate(long seed, CatalogueWindow window, DailyVolume volume) {
         SplittableRandom shared = new SplittableRandom(seed);
-        List<String> airports = List.copyOf(shuffled(shared, AIRPORT_CODES).subList(0,
-                MIN_AIRPORTS + shared.nextInt(MAX_AIRPORTS - MIN_AIRPORTS + 1)));
+        // Every catalogue uses all the airports, whatever the seed, so a route exists in any provider.
+        List<String> airports = AIRPORT_CODES;
         List<Carrier> carriers = List.copyOf(shuffled(shared, CARRIERS).subList(0,
                 MIN_CARRIERS + shared.nextInt(CARRIERS.size() - MIN_CARRIERS + 1)));
 
