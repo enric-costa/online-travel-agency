@@ -29,6 +29,25 @@ public interface ResultStore {
      */
     StoredPage readPage(ReadySetRef set, OfferFilter filter, Direction direction, Optional<SortPosition> from, int limit);
 
+    /**
+     * The number of offers of the set that match the filter. Without a filter it is the set's offer count.
+     * The default reads every page and is correct for any store; adapters override it with a query.
+     */
+    default long countMatching(ReadySetRef set, OfferFilter filter) {
+        if (filter.isEmpty()) {
+            return set.offerCount();
+        }
+        long count = 0;
+        Optional<SortPosition> from = Optional.empty();
+        StoredPage page;
+        do {
+            page = readPage(set, filter, Direction.FORWARD, from, 1000);
+            count += page.offers().size();
+            from = page.offers().isEmpty() ? from : Optional.of(SortPosition.of(page.offers().getLast()));
+        } while (page.hasMore());
+        return count;
+    }
+
     /** Stores the set and returns its id. It becomes readable only when every offer is saved. */
     UUID save(ResultSet set);
 

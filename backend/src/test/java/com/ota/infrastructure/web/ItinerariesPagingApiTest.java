@@ -121,7 +121,7 @@ class ItinerariesPagingApiTest {
     // --- Examples ---
 
     @Test
-    void firstPageHasPageInfoWithNullCursorsAndNoTotal() throws Exception {
+    void aPageWithoutATotalHasPageInfoWithNullCursorsAndNullTotal() throws Exception {
         when(pagedSearcher.firstPage(SEARCH, OfferFilter.NONE)).thenReturn(new SearchPage(
                 List.of(offer("A-1", "100.00")), outcomes(), Optional.empty(), Optional.empty()));
 
@@ -135,7 +135,18 @@ class ItinerariesPagingApiTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(body).contains("\"nextCursor\":null").contains("\"previousCursor\":null")
-                .doesNotContainIgnoringCase("total");
+                .contains("\"total\":null");
+    }
+
+    @Test
+    void aFirstPageReportsTheTotalOfMatchingOffers() throws Exception {
+        when(pagedSearcher.firstPage(SEARCH, OfferFilter.NONE)).thenReturn(new SearchPage(
+                List.of(offer("A-1", "100.00")), outcomes(), Optional.empty(), Optional.empty()).withTotal(1234));
+
+        mockMvc.perform(search())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(1))
+                .andExpect(jsonPath("$.page.total").value(1234));
     }
 
     @Test

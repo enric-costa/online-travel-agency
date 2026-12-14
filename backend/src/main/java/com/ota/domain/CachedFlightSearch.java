@@ -250,7 +250,7 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
     private SearchPage storedFirstPage(ReadySetRef ref, SearchKey key, OfferFilter filter) {
         try {
             StoredPage stored = store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize);
-            return toPage(ref, key, filter, Direction.FORWARD, Optional.empty(), stored);
+            return withTotal(toPage(ref, key, filter, Direction.FORWARD, Optional.empty(), stored), ref, filter);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Reading result set %s failed".formatted(ref.id()), e);
             throw new PageUnavailableException("Reading result set " + ref.id() + " failed", e);
@@ -267,7 +267,7 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         boolean hasMore = sorted.size() > pageSize;
         Optional<PageAnchor> next = outcome.savedId().filter(id -> hasMore)
                 .map(id -> anchor(id, key, filter, Direction.FORWARD, offers.getLast()));
-        return new SearchPage(offers, result.outcomes(), next, Optional.empty());
+        return new SearchPage(offers, result.outcomes(), next, Optional.empty()).withTotal(sorted.size());
     }
 
     /**
@@ -284,7 +284,8 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
             return store.findStale(key, clock.instant(), staleWindow)
                     .map(ref -> {
                         StoredPage stored = store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize);
-                        return new SearchPage(stored.offers(), ref.outcomes(), Optional.empty(), Optional.empty(), true);
+                        return withTotal(new SearchPage(stored.offers(), ref.outcomes(), Optional.empty(),
+                                Optional.empty(), true), ref, filter);
                     })
                     .orElse(failure);
         } catch (RuntimeException e) {
@@ -317,12 +318,27 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
 
     private Optional<SearchPage> readFirstStoredPage(SearchKey key, OfferFilter filter) {
         try {
-            return store.findReady(key, clock.instant()).map(ref -> toPage(ref, key, filter, Direction.FORWARD,
-                    Optional.empty(), store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize)));
+            return store.findReady(key, clock.instant()).map(ref -> withTotal(toPage(ref, key, filter,
+                    Direction.FORWARD, Optional.empty(),
+                    store.readPage(ref, filter, Direction.FORWARD, Optional.empty(), pageSize)), ref, filter));
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING,
                     "Reading the result store failed for %s, running the live search".formatted(key), e);
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Adds the number of matching offers to a first page. A failing count only leaves the total out: the
+     * page itself was read and is still good.
+     */
+    private SearchPage withTotal(SearchPage page, ReadySetRef ref, OfferFilter filter) {
+        try {
+            return page.withTotal(store.countMatching(ref, filter));
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Counting the offers of result set %s failed, answering without a total".formatted(ref.id()), e);
+            return page;
         }
     }
 

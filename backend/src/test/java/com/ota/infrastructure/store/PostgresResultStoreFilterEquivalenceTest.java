@@ -109,6 +109,9 @@ class PostgresResultStoreFilterEquivalenceTest {
         assertThat(fromPostgres)
                 .as("each matching offer once, in order (seed %d, filter %s, page size %d)", seed, filter, pageSize)
                 .isEqualTo(inMemory);
+        assertThat(store.countMatching(set, filter))
+                .as("the count equals the number of matching offers (seed %d, filter %s)", seed, filter)
+                .isEqualTo(inMemory.size());
     }
 
     // ---- Helpers ----

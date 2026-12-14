@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { searchItineraries } from './api/searchApi'
 import type { SearchQuery, SearchResult } from './api/searchApi'
 import type { SearchResponse } from './api/searchTypes'
+import type { Paging } from './paging'
 import { ResultsView } from './ResultsView'
 import SearchForm, { parseCarriers } from './SearchForm'
 import type { SearchFormValues } from './SearchForm'
@@ -70,6 +71,8 @@ export default function SearchPage() {
   // The search that produced the current results. Editing the form does not change it.
   const [submitted, setSubmitted] = useState<SearchQuery | null>(null)
   const [state, setState] = useState<PageState>({ phase: 'idle' })
+  // Total, page size and page number of the current search. The cursors only move one page, so a counter is exact.
+  const [paging, setPaging] = useState<Paging | undefined>(undefined)
   const controllerRef = useRef<AbortController | null>(null)
 
   useEffect(() => () => controllerRef.current?.abort(), [])
@@ -85,7 +88,7 @@ export default function SearchPage() {
   }
 
   /** Runs one request, ignoring its answer when a newer request replaced it. */
-  const run = async (query: SearchQuery, previous?: SearchResponse) => {
+  const run = async (query: SearchQuery, previous?: SearchResponse, step?: number) => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
@@ -94,6 +97,14 @@ export default function SearchPage() {
     const result = await searchItineraries(query, controller.signal)
     if (result.kind === 'aborted' || controllerRef.current !== controller) {
       return
+    }
+    if (result.kind === 'success') {
+      const { total, size } = result.response.page
+      setPaging((current) =>
+        step === undefined || !current
+          ? { total: total ?? null, pageSize: size, index: 1 }
+          : { ...current, index: current.index + step },
+      )
     }
     setState(toPageState(result, previous))
   }
@@ -111,7 +122,8 @@ export default function SearchPage() {
   }
 
   const handlePage = async (cursor: string, current: SearchResponse) => {
-    if (submitted) await run({ ...submitted, cursor }, current)
+    const step = cursor === current.page.previousCursor ? -1 : 1
+    if (submitted) await run({ ...submitted, cursor }, current, step)
   }
 
   const loading = state.phase === 'loading'
@@ -131,7 +143,7 @@ export default function SearchPage() {
         </div>
       )}
       {shown && (
-        <ResultsView response={shown} loading={loading} onPage={(cursor) => handlePage(cursor, shown)} />
+        <ResultsView response={shown} loading={loading} paging={paging} onPage={(cursor) => handlePage(cursor, shown)} />
       )}
     </section>
   )

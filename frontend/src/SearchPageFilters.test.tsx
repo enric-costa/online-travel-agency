@@ -220,6 +220,36 @@ describe('SearchPage paging', () => {
     await vi.waitFor(() => expect(previous()).toBeEnabled())
   })
 
+  it('shows the total of results and the page number out of the total of pages', async () => {
+    const first = page([offer('a'), offer('b')], { next: 'N1' })
+    first.page.total = 5
+    const second = page([offer('c'), offer('d')], { next: 'N2', previous: 'P2' })
+    const third = page([offer('e')], { previous: 'P3' })
+    stubReplies(reply(first), reply(second), reply(third), reply(second))
+    const user = userEvent.setup()
+    render(<SearchPage />)
+    await submit(user)
+    expect(await screen.findByText('5 results · Page 1 of 3')).toBeInTheDocument()
+    await user.click(next())
+    expect(await screen.findByText('5 results · Page 2 of 3')).toBeInTheDocument()
+    await user.click(next())
+    expect(await screen.findByText('5 results · Page 3 of 3')).toBeInTheDocument()
+    await user.click(previous())
+    expect(await screen.findByText('5 results · Page 2 of 3')).toBeInTheDocument()
+  })
+
+  it('shows one page of one result and falls back to the page count when no total is sent', async () => {
+    const withTotal = page([offer('a')])
+    withTotal.page.total = 1
+    stubReplies(reply(withTotal), reply(page([offer('a')])))
+    const user = userEvent.setup()
+    render(<SearchPage />)
+    await submit(user)
+    expect(await screen.findByText('1 result · Page 1 of 1')).toBeInTheDocument()
+    await submit(user)
+    expect(await screen.findByText('1 offers on this page')).toBeInTheDocument()
+  })
+
   it('goes back with the previous cursor', async () => {
     const fetchMock = stubReplies(reply(page([offer('a')], { previous: 'P1' })), reply(page([offer('b')])))
     const user = userEvent.setup()

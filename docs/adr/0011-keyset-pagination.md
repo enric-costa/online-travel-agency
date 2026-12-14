@@ -124,3 +124,15 @@ This is a known and accepted limit. The window is milliseconds and needs a set t
 ### Amendment (2026-12-13, spec 016)
 
 The window above is now the length of the delete of the set. Deleting an expired 1M-offer set took 3.0 s to 3.4 s, and the first Page of another set stayed at a p95 of 1.10 to 1.13 ms during it (`docs/performance/pool-and-cleanup.md`). The accepted limit is unchanged and the delete is not measured against a reader of the same set.
+
+### Amendment (2026-12-14): the total count is reported on the first page
+
+The decision above omitted the total count. The dashboard now shows "N results, Page x of y", so the Search_API reports `page.total` on a first page (null on a page reached through a Cursor). The reasons for keyset do not change: pages still never count. What changed is that one count runs per search:
+
+- An unfiltered set uses `offer_count` of the stored set, with no query.
+- A filtered set runs one count over the same indexes as the page query (`offer` for a price bound, `offer_carrier_keyset_idx` for carriers). One carrier uses `count(*)`, because the carrier table has one row per distinct carrier of an offer. Several carriers use `count(distinct offer_id)`, which needs a sort.
+- A set of 1,000,000 offers and 2.9M carrier rows, generated in a scratch Postgres 17: one carrier with a price bound 30 ms, and several carriers with about 1.3M matching rows 550 ms with the sort (one carrier with `count(distinct)` was 470 ms before the `count(*)` change). Not measured through HTTP.
+- The front end keeps the total from the first page and counts the page number itself. Cursors move one page at a time and a stored set is immutable, so the counter is exact. "Page x of y" is therefore not available after a reload or from a cursor alone.
+- A failing count leaves the total out and the page is still served.
+
+Jumping to page N is still not offered.

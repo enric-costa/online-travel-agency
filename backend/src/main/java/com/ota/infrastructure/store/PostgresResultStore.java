@@ -156,6 +156,38 @@ public class PostgresResultStore implements ResultStore {
         return new StoredPage(page, hasMore);
     }
 
+    @Override
+    public long countMatching(ReadySetRef set, OfferFilter filter) {
+        if (filter.isEmpty()) {
+            return set.offerCount();
+        }
+        List<String> carriers = List.copyOf(filter.carriers());
+        if (carriers.size() > MAX_CARRIERS) {
+            throw new IllegalArgumentException("at most " + MAX_CARRIERS + " carriers but was " + carriers.size());
+        }
+        String price = filter.maxPrice().isPresent() ? " and final_price <= ?" : "";
+        List<Object> params = new ArrayList<>();
+        params.add(set.id());
+        String sql;
+        if (carriers.isEmpty()) {
+            sql = "select count(*) from offer where result_set_id = ?" + price;
+        } else {
+            // One row per distinct carrier of an offer: with one carrier each offer counts once, so a plain
+            // count is exact. With several, an offer flown by two of them has two rows and is counted once.
+            String marks = carriers.stream().map(c -> "?").collect(Collectors.joining(", "));
+            String count = carriers.size() == 1 ? "count(*)" : "count(distinct offer_id)";
+            sql = "select " + count + " from offer_carrier where result_set_id = ? and carrier_code in ("
+                    + marks + ")" + price;
+            params.addAll(carriers);
+        }
+        filter.maxPrice().ifPresent(params::add);
+        JdbcClient.StatementSpec statement = jdbc.sql(sql);
+        for (Object param : params) {
+            statement = statement.param(param);
+        }
+        return statement.query(Long.class).single();
+    }
+
     /**
      * The page query. Parameters, in order: the set id, then (when {@code positioned}) the price and
      * the itinerary id of the position, then the row limit. Package-private so the plan test explains

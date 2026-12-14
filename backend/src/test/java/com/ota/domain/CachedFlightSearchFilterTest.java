@@ -91,6 +91,29 @@ class CachedFlightSearchFilterTest {
     }
 
     @Test
+    @DisplayName("a first page reports the number of matching offers, a later page does not")
+    void firstPageReportsTheTotal() {
+        live.result = complete(fiveOffers());
+        SearchPage unfiltered = cached.firstPage(SEARCH, OfferFilter.NONE);
+        SearchPage ibOnly = cached.firstPage(SEARCH, IB_ONLY);
+        SearchPage upTo30 = cached.firstPage(SEARCH, UP_TO_30);
+        assertThat(unfiltered.total()).hasValue(5);
+        assertThat(ibOnly.total()).hasValue(2);
+        assertThat(upTo30.total()).hasValue(3);
+        assertThat(cached.page(SEARCH, unfiltered.next().orElseThrow()).total()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a miss answered from the live result also reports the total")
+    void liveFirstPageReportsTheTotal() {
+        live.result = complete(fiveOffers());
+        store.failBegins = true;
+        store.failSaves = true;
+        assertThat(cached.firstPage(SEARCH, new OfferFilter(Optional.empty(), Set.of("VY", "IB"))).total())
+                .hasValue(4);
+    }
+
+    @Test
     @DisplayName("a second search with another filter calls no provider and saves nothing")
     void secondFilterDoesNotCallProviders() {
         live.result = complete(fiveOffers());

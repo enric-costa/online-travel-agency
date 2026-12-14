@@ -31,6 +31,8 @@ export type PageInfo = {
   nextCursor: string | null
   previousCursor: string | null
   stale: boolean
+  /** Number of offers that match the search and its filters on all pages. Only sent on a first page. */
+  total?: number | null
 }
 
 export type SearchResponse = {
