@@ -31,13 +31,13 @@ mocks="mock-alpha mock-beta mock-gamma"
 # The Mock variables the Mock reads (spec 005). No other MOCK_ variable may appear.
 allowed_mock_vars='["MOCK_PROVIDER_ID","MOCK_FORMAT","MOCK_SEED","MOCK_START_DATE","MOCK_DAYS","MOCK_MIN_ITINERARIES_PER_DAY","MOCK_MAX_ITINERARIES_PER_DAY","MOCK_MIN_LATENCY_MS","MOCK_MAX_LATENCY_MS","MOCK_FAILURE_PERCENT","MOCK_FAULT_SEED"]'
 
-# verify <label> <env file or ''> <volume> <mock opts> <backend opts> <mock mem> <backend mem> <timeout> <wait>
+# verify <label> <env file or ''> <min-max volume> <mock opts> <backend opts> <mock mem> <backend mem> <timeout> <wait>
 verify() {
   local label="$1" json
   json="$(render "$2")"
   for m in $mocks; do
-    check "$label/$m" "$json" ".services[\"$m\"].environment.MOCK_MIN_ITINERARIES_PER_DAY" "$3"
-    check "$label/$m" "$json" ".services[\"$m\"].environment.MOCK_MAX_ITINERARIES_PER_DAY" "$3"
+    check "$label/$m" "$json" ".services[\"$m\"].environment.MOCK_MIN_ITINERARIES_PER_DAY" "${3%-*}"
+    check "$label/$m" "$json" ".services[\"$m\"].environment.MOCK_MAX_ITINERARIES_PER_DAY" "${3#*-}"
     check "$label/$m" "$json" ".services[\"$m\"].environment.JAVA_TOOL_OPTIONS" "$4"
     check "$label/$m" "$json" ".services[\"$m\"].mem_limit // \"0\" | tostring" "$6"
     local extra
@@ -51,13 +51,30 @@ verify() {
   check "$label/backend" "$json" '.services.backend.environment.RESULT_STORE_SINGLE_FLIGHT_WAIT' "$9"
 }
 
-# Default: the small profile with the spec 015 values.
-verify default "" 1 "" "" 0 0 PT6S PT15S
+# Default: 100,000 to 1,000,000 itineraries per Provider per day, spec 015 timeouts.
+verify default "" 100000-1000000 "" "" 0 0 PT6S PT15S
 # 100k preset.
-verify volume-100k presets/volume-100k.env 100000 -Xmx512m -Xmx512m 1073741824 1073741824 PT20S PT40S
+verify volume-100k presets/volume-100k.env 100000-100000 -Xmx512m -Xmx512m 1073741824 1073741824 PT20S PT40S
 # 1m preset: Backend heap is the Memory_Bound.
-verify volume-1m presets/volume-1m.env 1000000 -Xmx2g -Xmx512m 3221225472 1073741824 PT60S PT150S
+verify volume-1m presets/volume-1m.env 1000000-1000000 -Xmx2g -Xmx512m 3221225472 1073741824 PT60S PT150S
 
+# Fault presets: each provider has its own latency, failure share and fault seed.
+# check_faults <label> <env file or ''> then, per provider, min max failure seed.
+check_faults() {
+  local label="$1" json provider i=0
+  json="$(render "$2")"
+  shift 2
+  for provider in mock-alpha mock-beta mock-gamma; do
+    check "$label/$provider" "$json" ".services[\"$provider\"].environment.MOCK_MIN_LATENCY_MS" "$1"
+    check "$label/$provider" "$json" ".services[\"$provider\"].environment.MOCK_MAX_LATENCY_MS" "$2"
+    check "$label/$provider" "$json" ".services[\"$provider\"].environment.MOCK_FAILURE_PERCENT" "$3"
+    check "$label/$provider" "$json" ".services[\"$provider\"].environment.MOCK_FAULT_SEED" "$4"
+    shift 4
+  done
+}
+check_faults default-faults "" 100 5000 5 42  100 5000 5 42  100 5000 5 42
+check_faults demo presets/demo.env 100 800 5 101  300 2000 15 202  1000 5000 30 303
+check_faults test presets/test.env 0 0 30 101  0 0 30 202  0 0 30 303
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed" >&2
   exit 1

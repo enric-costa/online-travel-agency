@@ -47,3 +47,6 @@ Thumbs.db
 .kiro/settings/
 
 perf/out/
+
+# Python bytecode
+__pycache__/

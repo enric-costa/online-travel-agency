@@ -9,7 +9,7 @@ For the architecture, data modelling, pagination and trade-offs read [SOLUTION.m
 - Docker with Docker Compose v2. Free host ports `3000`, `8080`, `8081`, `8082` and `8083`.
 - To run the tests outside Docker: Java 25, Maven and Node.js with npm. The backend integration tests use Testcontainers, so they also need a running Docker.
 
-The stack was tested with Docker at 10 CPUs and 7.7 GiB. Each mock generates 1,000,000 itineraries in memory at startup, so give Docker several GiB.
+The stack was tested with Docker at 10 CPUs and 7.7 GiB. Each mock generates 100,000 to 1,000,000 itineraries in memory at startup, so give Docker several GiB.
 
 ## Run
 
@@ -34,7 +34,7 @@ docker compose down -v
 
 ## Try it
 
-Each mock holds 1,000,000 itineraries for `2026-12-12`, with latency between 100 and 5000 ms. The first search of a route calls the three providers and takes a few seconds. Repeat searches and filter changes are served from Postgres.
+Each mock holds 100,000 to 1,000,000 itineraries (drawn per provider) for `2026-12-12`, with latency between 100 and 5000 ms. The first search of a route calls the three providers and takes a few seconds. Repeat searches and filter changes are served from Postgres.
 
 1. Open http://localhost:3000.
 2. Search origin `LHR`, destination `MAD`, date `2026-12-12`. If a route has no flights, the page says so. To find other routes, look at the first legs returned by a mock: `curl -s 'http://localhost:8081/itineraries?date=2026-12-12' | head -c 600`.
@@ -69,13 +69,13 @@ Stopping all three mocks on a new route gives the 503. Stopping them after a sea
 
 ## Presets
 
-Presets under `presets/` change the mock latency, failure rate and volume. Pass one with `--env-file`:
+By default each mock answers after 100 to 5000 ms and fails 5% of requests with an HTTP 500, so a search can show a provider as `FAILED` now and then. Presets under `presets/` change the mock latency, failure rate and volume. Each provider has its own `ALPHA_*`, `BETA_*` and `GAMMA_*` latency, failure and fault-seed variables. Pass a preset with `--env-file`:
 
 ```sh
 docker compose --env-file presets/demo.env up --build          # per-provider latency and 5%, 15%, 30% failures
 docker compose --env-file presets/test.env up --build          # no latency, 30% failures, fixed seeds
-docker compose --env-file presets/volume-100k.env up --build   # 100,000 itineraries per provider per day, larger timeouts
-docker compose --env-file presets/volume-1m.env up --build     # 1,000,000 per provider per day, 2 GB mock heap, 60 s provider timeout
+docker compose --env-file presets/volume-100k.env up --build   # exactly 100,000 itineraries per provider per day, larger timeouts
+docker compose --env-file presets/volume-1m.env up --build     # exactly 1,000,000 per provider per day, 2 GB mock heap, 60 s provider timeout
 ```
 
 ## Run the tests
