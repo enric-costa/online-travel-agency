@@ -126,6 +126,7 @@ What is not covered: no automated end-to-end test boots the whole `docker compos
 
 - `ProviderOffer` with `FlightSegment` list and `Money`. The common model that the three parsers produce.
 - `ItineraryKey`, one `SegmentKey` per segment. The deduplication identity. It has a readable text form used as `itineraryId`, with `%`, `|` and `>` percent-encoded so different keys never give the same text.
+- **The deduplication map.** `CheapestOffers` keeps a `LinkedHashMap<ItineraryKey, ProviderOffer>` and merges every valid offer into it: for each key it keeps the cheaper offer, and on equal prices the provider first in `ALPHA`, `BETA`, `GAMMA` order wins, so the result does not depend on which provider answered first. The linked variant keeps the order in which each itinerary first appeared. It is O(n) with one hash lookup per offer. Its memory grows with the number of distinct itineraries of one search, so the offers held for a search are capped by `search.max-in-memory-offers` (500,000). Only the winners are saved to Postgres. Why a hash map and not a Postgres staging table is explained in [section 3.3](#33-why-deduplication-is-a-hash-map-and-not-a-postgres-staging-table).
 - `PricedItinerary`: the winning offer, base price, markup percent and final price. The base price stays in the domain and is never exposed.
 - `Money` is a `BigDecimal` of scale 2. An amount with more decimals is rejected, never rounded.
 
