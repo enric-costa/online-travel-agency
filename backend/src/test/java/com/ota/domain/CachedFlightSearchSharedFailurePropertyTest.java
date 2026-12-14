@@ -140,11 +140,6 @@ class CachedFlightSearchSharedFailurePropertyTest {
         }
 
         @Override
-        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
-            return new BufferingResultSetWriter(key, this::save);
-        }
-
-        @Override
         public UUID save(ResultSet set) {
             saves.incrementAndGet();
             return UUID.randomUUID();

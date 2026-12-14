@@ -2,24 +2,15 @@ package com.ota.domain;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 /**
  * Cache-aside decorator over the live search, paged by keyset. A ready stored set answers the first page
- * without calling the providers; otherwise the providers stream into a new stored set, which is completed
- * unless every provider failed, and the first page is read from the store. If the set cannot be started,
- * the in-memory live search answers and its result is saved best effort. A failure after the set started
- * answers {@link PageUnavailableException}. A page reached through an anchor is read from the
+ * without calling the providers; otherwise the live search runs, its result is saved unless every provider
+ * failed, and the first page is built from the sorted live result. A failing store never fails a first
+ * search: it is logged and the live result answers. A page reached through an anchor is read from the
  * store only and never runs the live search.
  */
 public final class CachedFlightSearch implements PagedFlightSearcher {
@@ -34,8 +25,6 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
     private final Duration staleWindow;
     private final Duration flightWait;
     private final SingleFlight<SearchKey, FlightOutcome> flights = new SingleFlight<>();
-    /** Figures of the misses whose first Page has not been read yet, by result set id. */
-    private final Map<UUID, MissTrace> misses = new ConcurrentHashMap<>();
 
     private static final Duration DEFAULT_FLIGHT_WAIT = Duration.ofSeconds(15);
 
@@ -77,12 +66,7 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         FlightOutcome outcome = flights.run(key, flightWait, () -> miss(key, search));
         return switch (outcome) {
             case FlightOutcome.Stored hit -> {
-                MissTrace trace = misses.remove(hit.ref().id());
-                long begin = System.nanoTime();
                 SearchPage page = storedFirstPage(hit.ref(), key, filter);
-                if (trace != null) {
-                    logMiss(trace, millisSince(begin));
-                }
                 logSource(key, "store");
                 yield page;
             }
@@ -94,82 +78,9 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
         };
     }
 
+    /** One INFO line per answered first page, read by {@code perf/report.py} for the cache hit rate. */
     private static void logSource(SearchKey key, String source) {
         LOG.log(System.Logger.Level.INFO, "Search answered source=%s key=%s".formatted(source, key));
-    }
-
-    private static long millisSince(long beginNanos) {
-        return Duration.ofNanos(Math.max(System.nanoTime() - beginNanos, 0)).toMillis();
-    }
-
-    /**
-     * One INFO line per streamed miss, in a stable key=value format read by {@code perf/report.py}:
-     * {@code Search miss key=<date>:<origin>-<destination> received_alpha=N received_beta=N received_gamma=N
-     * stored=N fetch_staging_ms=N dedup_ready_ms=N first_page_ms=N}. {@code received_*} counts the validated
-     * offers each Provider handed to the writer, {@code stored} the offers of the ready set.
-     */
-    private static void logMiss(MissTrace trace, long firstPageMs) {
-        String received = Arrays.stream(ProviderId.values())
-                .map(id -> "received_%s=%d".formatted(id.name().toLowerCase(Locale.ROOT), trace.received().getOrDefault(id, 0L)))
-                .collect(Collectors.joining(" "));
-        SearchKey key = trace.key();
-        LOG.log(System.Logger.Level.INFO, "Search miss key=%s:%s-%s %s stored=%d fetch_staging_ms=%d dedup_ready_ms=%d first_page_ms=%d"
-                .formatted(key.date(), key.origin(), key.destination(), received, trace.stored(),
-                        trace.fetchStagingMs(), trace.dedupReadyMs(), firstPageMs));
-    }
-
-    /** Figures of a streamed miss, kept until its first Page has been read. */
-    private record MissTrace(SearchKey key, Map<ProviderId, Long> received, int stored, long fetchStagingMs,
-            long dedupReadyMs) { }
-
-    /** Counts the offers each Provider hands to the writer, without changing what is written. */
-    private static final class CountingWriter implements ResultSetWriter {
-
-        private final ResultSetWriter delegate;
-        private final Map<ProviderId, AtomicLong> counts = new ConcurrentHashMap<>();
-
-        CountingWriter(ResultSetWriter delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public StoredOfferIntake open(ProviderId provider) {
-            StoredOfferIntake intake = delegate.open(provider);
-            AtomicLong count = counts.computeIfAbsent(provider, id -> new AtomicLong());
-            return new StoredOfferIntake() {
-                @Override
-                public void accept(PricedItinerary offer) {
-                    intake.accept(offer);
-                    count.incrementAndGet();
-                }
-
-                @Override
-                public void commit() {
-                    intake.commit();
-                }
-
-                @Override
-                public void discard() {
-                    intake.discard();
-                }
-            };
-        }
-
-        @Override
-        public ReadySetRef complete(List<ProviderOutcome> outcomes, Instant createdAt, Instant expiresAt) {
-            return delegate.complete(outcomes, createdAt, expiresAt);
-        }
-
-        @Override
-        public void abort() {
-            delegate.abort();
-        }
-
-        Map<ProviderId, Long> received() {
-            Map<ProviderId, Long> received = new EnumMap<>(ProviderId.class);
-            counts.forEach((id, count) -> received.put(id, count.get()));
-            return received;
-        }
     }
 
     private FlightOutcome miss(SearchKey key, FlightSearch search) {
@@ -182,69 +93,11 @@ public final class CachedFlightSearch implements PagedFlightSearcher {
             LOG.log(System.Logger.Level.WARNING,
                     "Re-checking the result store failed for %s, running the live search".formatted(key), e);
         }
-        ResultSetWriter writer;
-        try {
-            writer = store.begin(key, clock.instant());
-        } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.WARNING,
-                    "Starting a result set failed for %s, running the in-memory live search".formatted(key), e);
-            return liveInMemory(key, search);
-        }
-        return streamInto(writer, key, search);
-    }
-
-    private FlightOutcome liveInMemory(SearchKey key, FlightSearch search) {
         AggregatedResult result = live.search(search);
         if (result.isTotalFailure()) {
             return new FlightOutcome.Live(result, Optional.empty());
         }
         return new FlightOutcome.Live(result, save(key, result));
-    }
-
-    /**
-     * Streams the providers into the begun set. A total failure removes the set and answers the failure for
-     * the stale path; otherwise the set becomes ready and the first page is read from it. Any other failure
-     * removes the set and answers {@link PageUnavailableException}.
-     */
-    private FlightOutcome streamInto(ResultSetWriter writer, SearchKey key, FlightSearch search) {
-        try {
-            CountingWriter counting = new CountingWriter(writer);
-            long fetchBegin = System.nanoTime();
-            List<ProviderOutcome> outcomes = live.searchInto(search, counting);
-            long fetchStagingMs = millisSince(fetchBegin);
-            AggregatedResult summary = new AggregatedResult(List.of(), outcomes);
-            if (summary.isTotalFailure()) {
-                abortQuietly(writer, key);
-                return new FlightOutcome.Live(summary, Optional.empty());
-            }
-            Instant createdAt = clock.instant();
-            Instant expiresAt = ttl.expiresAt(createdAt, isPartial(outcomes));
-            long readyBegin = System.nanoTime();
-            ReadySetRef ref = writer.complete(outcomes, createdAt, expiresAt);
-            misses.put(ref.id(), new MissTrace(key, counting.received(), ref.offerCount(), fetchStagingMs,
-                    millisSince(readyBegin)));
-            return new FlightOutcome.Stored(ref);
-        } catch (SearchInterruptedException e) {
-            abortQuietly(writer, key);
-            throw e;
-        } catch (RuntimeException e) {
-            abortQuietly(writer, key);
-            LOG.log(System.Logger.Level.WARNING, "Streaming the result set failed for %s".formatted(key), e);
-            throw new PageUnavailableException("Storing the search result failed for " + key, e);
-        }
-    }
-
-    private static boolean isPartial(List<ProviderOutcome> outcomes) {
-        return outcomes.stream().anyMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS)
-                && outcomes.stream().anyMatch(o -> o.status() != ProviderOutcome.Status.SUCCESS);
-    }
-
-    private static void abortQuietly(ResultSetWriter writer, SearchKey key) {
-        try {
-            writer.abort();
-        } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.WARNING, "Aborting the building result set failed for %s".formatted(key), e);
-        }
     }
 
     private SearchPage storedFirstPage(ReadySetRef ref, SearchKey key, OfferFilter filter) {

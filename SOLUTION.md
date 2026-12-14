@@ -39,18 +39,18 @@ flowchart TD
   G --> MG[("mock-gamma")]
 
   A & B & G -->|"one ProviderOffer at a time"| VAL["Validate: 6 rules<br/>(routes, overlaps, layover 30 min to 12 h)<br/>invalid offers dropped"]
-  VAL --> PRICE["Apply 5% markup"]
-  PRICE --> STG[("offer_staging<br/>chunks of 1,000")]
-  STG --> DEDUP["Complete, one transaction:<br/>cheapest per ItineraryKey (ties: ALPHA, BETA, GAMMA)<br/>insert offer + offer_carrier, provider statuses, mark ready"]
-  DEDUP --> STORE[("Postgres result store<br/>TTL 5 min, partial 30 s")]
-  STORE --> FIRST
+  VAL --> MEM["In-memory intake per provider<br/>(limit: search.max-in-memory-offers)"]
+  MEM --> DEDUP["Cheapest per ItineraryKey in a hash map<br/>(ties: ALPHA, BETA, GAMMA), then apply 5% markup"]
+  DEDUP --> FIRSTLIVE["First page from the result<br/>sorted by price, then id"]
+  DEDUP --> STORE[("Postgres result store<br/>winners only, TTL 5 min, partial 30 s")]
 
-  LIVE -.->|"provider failed or timed out:<br/>left out, status FAILED / TIMED_OUT"| DEDUP
+  LIVE -.->|"provider failed or timed out:<br/>left out, status FAILED / TIMED_OUT"| MEM
   LIVE -.->|"all providers failed"| STALE{"Expired set within<br/>10 min stale window?"}
   STALE -->|"yes"| SERVE["Serve stale, page.stale = true, no cursors"]
   STALE -->|"no"| E503["503 ALL_PROVIDERS_UNAVAILABLE"]
 
   FIRST --> RESP["200: offers, page cursors, provider statuses"]
+  FIRSTLIVE --> RESP
   PAGE --> RESP
   SERVE --> RESP
 ```
@@ -58,19 +58,19 @@ flowchart TD
 Reading the diagram:
 
 - **Cache hit:** controller, lookup, page from Postgres. No provider is called, and changing a filter takes this path.
-- **Miss:** the three providers are called at the same time under one deadline. Each response is parsed as a stream, so each offer is validated, priced and written to staging without holding the response in memory. When all providers have finished, one transaction keeps the cheapest offer per itinerary and makes the set visible. The first page is then read from the store, the same way as on a hit.
+- **Miss:** the three providers are called at the same time under one deadline. Each response is parsed as a stream and each offer is validated as it is read and kept in memory. When the providers have finished, a hash map keeps the cheapest offer per itinerary, the markup is applied, the first page is answered from that result, and the winners are saved to Postgres for the next requests.
 - **Failure:** a failed provider is left out and reported in the response. If all fail, a stale set is served when one exists, otherwise the API answers 503.
 - **Next and previous pages:** a signed cursor points to a stored set and reads it directly. It never starts an aggregation.
 
 Main decisions:
 
-- **Hexagonal architecture in a modular monolith.** The backend has two package trees. `com.ota.domain` holds the business rules and the ports (`FlightProvider`, `FlightSearcher`, `ResultStore`, `ResultSetWriter`). `com.ota.infrastructure` holds the adapters (HTTP clients and parsers, Postgres, REST controllers). Domain code cannot import Spring, JDBC or parsers, and an ArchUnit test fails the build if it does. The framework choice is confined to infrastructure and the composition root ([ADR 0001](docs/adr/0001-backend-framework.md)).
+- **Hexagonal architecture in a modular monolith.** The backend has two package trees. `com.ota.domain` holds the business rules and the ports (`FlightProvider`, `FlightSearcher`, `ResultStore`). `com.ota.infrastructure` holds the adapters (HTTP clients and parsers, Postgres, REST controllers). Domain code cannot import Spring, JDBC or parsers, and an ArchUnit test fails the build if it does. The framework choice is confined to infrastructure and the composition root ([ADR 0001](docs/adr/0001-backend-framework.md)).
 - **Domain rules are pure and ordered.** Per offer: validate (six rules), then reduce to the cheapest per itinerary identity, then apply the markup. Rules are small named classes, testable without HTTP or a database ([ADR 0006](docs/adr/0006-itinerary-identity-and-pricing.md), [0007](docs/adr/0007-itinerary-validation.md)).
 - **Real-time aggregation, with the cache as a decorator.** `CachedFlightSearch` implements the same `FlightSearcher` port as the live search and wraps it. On a miss, the three providers are called concurrently on virtual threads under one shared deadline ([ADR 0004](docs/adr/0004-concurrency-model.md)).
 - **Resilience by partial results.** A provider that fails or times out is left out and reported as `FAILED` or `TIMED_OUT` next to the offers of the others. Only when all three fail does the API answer 503 ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)).
 - **One result store: Postgres.** The stored result set is both the persistence and the cache, keyed by date, origin and destination, with a TTL ([ADR 0009](docs/adr/0009-result-store.md)). Filters and pages are applied over the stored set, so changing a filter never calls a provider ([ADR 0012](docs/adr/0012-search-filters.md)).
 - **Keyset pagination** with signed opaque cursors ([ADR 0011](docs/adr/0011-keyset-pagination.md)).
-- **Streaming miss path.** Provider responses are parsed incrementally and written in chunks, so memory does not grow with the response ([ADR 0014](docs/adr/0014-large-volume-miss-path.md)).
+- **Deduplicate in memory, store the winners.** A hash map keeps the cheapest offer per itinerary, bounded by `search.max-in-memory-offers`, and only the winners go to Postgres ([ADR 0015](docs/adr/0015-deduplicate-in-memory.md), which supersedes the staging design of [ADR 0014](docs/adr/0014-large-volume-miss-path.md)).
 - **Stampede and stale policy.** Concurrent identical misses run one aggregation, and an expired set is served only if every provider fails ([ADR 0013](docs/adr/0013-stampede-and-stale-policy.md)).
 
 ### 1.2 AI tools and how they were used
@@ -102,19 +102,19 @@ The per-spec record of prompts, agents used, what the AI got wrong, how it was c
 
 ### 1.4 Testing strategy
 
-The strategy is a test pyramid. Most tests are fast and sit on the domain rules, fewer tests cover the adapters against real technology, and a small number cover the whole system. Each spec added its own tests as part of its definition of done. There are about 700 test methods across the three modules, counted statically. Many are parameterised and run once per input.
+The strategy is a test pyramid. Most tests are fast and sit on the domain rules, fewer tests cover the adapters against real technology, and a small number cover the whole system. Each spec added its own tests as part of its definition of done. There are about 650 test methods across the three modules, counted statically. Many are parameterised and run once per input.
 
 | Level | What it covers | How it runs |
 |---|---|---|
 | **Unit** (backend `domain/`) | The business rules with no Spring, HTTP or database: itinerary identity, cheapest selection, markup rounding, the six validation rules and their boundaries, single flight, cursors, filters. The ports are replaced by small in-memory fakes. | Plain JUnit 5, in milliseconds |
 | **Property-style** | The rules over many generated inputs, for example "the Postgres filter equals the in-memory filter" over 100 seeded random sets, or "every catalogue uses all airports for any seed". They are parameterised JUnit tests over fixed random seeds, so a failure is reproducible. No property-testing library is used. | Same as unit |
 | **Architecture** | ArchUnit rules: `domain` cannot depend on `infrastructure`, Spring, JDBC or the parsers. A violation fails the build. | JUnit |
-| **Adapter integration** | The Postgres store against a real Postgres 17 in Testcontainers: migrations, keyset paging in both directions, filters, counts, bulk write and dedup, cleanup, and the `EXPLAIN` plans (the intended index and no sort over the set). The provider clients and the JSON, XML and CSV parsers against a real HTTP server. | Needs Docker for Postgres |
+| **Adapter integration** | The Postgres store against a real Postgres 17 in Testcontainers: migrations, keyset paging in both directions, filters, counts, saving a set, cleanup, and the `EXPLAIN` plans (the intended index and no sort over the set). The provider clients and the JSON, XML and CSV parsers against a real HTTP server. | Needs Docker for Postgres |
 | **API and wiring** | The controllers and the Spring context: validation errors, status codes, JSON shape, cursors, the 410 and 503 cases, and that the beans are wired as configured. | Spring MVC test slices |
 | **System integration** | `ResilienceScenariosTest` starts the real mock jars as child processes (healthy, always failing, slow) and a real backend, and checks partial results, `TIMED_OUT` and `FAILED` statuses, the 503 and the time bound. | Needs the mock jar built, otherwise skipped with a reason |
 | **Mock** (own module) | The catalogue generator (determinism, coverage of invalid itineraries, volume bounds), the three format writers (round trips), the fault injector and the endpoints. | JUnit, `mock/` |
 | **Frontend** | The search form, results table, pager, page-level states, request building and the response guard, with a stubbed `fetch`. | Vitest and Testing Library |
-| **Slow and benchmark** | 3 x 1,000,000 offers in a 512 MB heap, query plans on a 1M set, cleanup of a 1M set, and the k6 benchmark harness (`perf/run.sh`). They are excluded from the default run (`-Pslow`). | On demand, several minutes each |
+| **Slow and benchmark** | A mock at 1,000,000 itineraries per day answering only the searched route and date (`mock/`, `-Pslow`), and the k6 benchmark harness (`perf/run.sh`, its miss-phase table needs the removed staging log line). They are excluded from the default run. | On demand |
 
 What is not covered: no automated end-to-end test boots the whole `docker compose` stack and drives it from a browser. `scripts/compose-smoke.sh` only checks the rendered Compose settings, and the browser was checked by hand. The two commands to run everything are in the [README](README.md).
 
@@ -135,17 +135,16 @@ What is not covered: no automated end-to-end test boots the whole `docker compos
 |---|---|---|
 | `result_set` | One row per search: key (date, origin, destination), status `building`/`ready`, partial flag, offer count, `created_at`, `expires_at`, and the status and elapsed time of each provider as a small `jsonb` array | Lookup index on the key, expiry index |
 | `offer` | One row per deduplicated itinerary, with final price, base price, markup, winning provider, segments | Primary key (`result_set_id`, `id`), keyset index (`result_set_id`, `final_price`, `id`) |
-| `offer_carrier` | One row per distinct carrier of an offer, with the final price denormalised | Keyset index (`result_set_id`, `carrier_code`, `final_price`, `offer_id`) |
-| `offer_staging` | Unindexed, unlogged landing table for the streaming write | None |
+| `offer_carrier` | One row per distinct carrier of an offer, with the final price denormalised | Primary key (`result_set_id`, `offer_id`, `carrier_code`), keyset index (`result_set_id`, `carrier_code`, `final_price`, `offer_id`) |
 
 The `id` column uses `collate "C"`, so SQL order equals the Java string order and a page boundary is the same in memory and in the database.
 
 Choices behind this shape:
 
-- **A set is invisible until complete.** The writer streams offers into staging, then one transaction deduplicates (`distinct on` in the cheapest-rule order), inserts `offer` and `offer_carrier`, writes the statuses and flips the set to `ready`. A failed or timed-out provider leaves no rows in a ready set.
+- **A set is invisible until complete.** `save` inserts the set as `building`, writes the offers and their carrier rows in chunks, and then flips it to `ready` together with the provider statuses. A failed save deletes the set. Deduplication and the markup happen before the save, in the domain, so the store only receives the winners. `offer` and `offer_carrier` have foreign keys with `on delete cascade`, so deleting a set removes its rows.
 - **Max price and carrier are not part of the key.** One stored set serves every filter combination, so changing a filter costs an index range scan and no provider call.
-- **The carrier index carries the final price**, so a carrier-filtered page is an ordered index-only scan with no sort over the set. The cost is extra write work at save time (the largest index to maintain, about 13 s of a 3 x 1M miss).
-- **Chunked bulk writes** of 1,000 rows, with `reWriteBatchedInserts`.
+- **The carrier index carries the final price**, so a carrier-filtered page is an ordered index-only scan with no sort over the set. The cost is extra write work at save time (the largest index to maintain).
+- **Chunked inserts** of 1,000 rows, with `reWriteBatchedInserts`.
 
 ### 2.2 Redis versus Postgres
 
@@ -174,15 +173,15 @@ The pagination is keyset, in the fixed order final price then itinerary id ([ADR
 - **Cursors are signed** (HMAC-SHA256), tamper-evident and not secret. They carry the set id, direction, position, search key and filters, so a cursor used with other filters is rejected with 400 and nothing is read.
 - **An expired cursor answers 410** `RESULT_SET_EXPIRED`. The backend never restarts a search silently, because a new search could return different offers and shift pages under the user.
 
-Measured on a stored set of 1,000,000 offers and about 1.9M carrier rows ([plans-1m.md](docs/performance/plans-1m.md)): the plans use the intended index with no sort over the set and no sequential scan on `offer`. Database execution time was 0.1 to 1.5 ms for first page, keyset, max price and carrier shapes, and 5.2 ms in the worst case observed (rare carrier, tight price bound). The targets were 200 ms for a first page and 300 ms for a filtered page.
+Measured earlier on a stored set of 1,000,000 offers and about 1.9M carrier rows ([plans-1m.md](docs/performance/plans-1m.md), taken on the previous schema, with the same page indexes and not repeated since): the plans use the intended index with no sort over the set and no sequential scan on `offer`. Database execution time was 0.1 to 1.5 ms for first page, keyset, max price and carrier shapes, and 5.2 ms in the worst case observed (rare carrier, tight price bound). The targets were 200 ms for a first page and 300 ms for a filtered page.
 
 ### 2.4 Handling 1,000,000 rows
 
-- A mock holds up to 1,000,000 itineraries per day but returns only the searched route and date. A search that produces 3 x 1M offers was tested on the miss path with the slow tests.
-- **Memory:** the 3 x 1M miss (1,666,666 offers stored after deduplication) completed with `-Xmx512m` and no `OutOfMemoryError`. Sampled peak heap was 225 MiB.
-- **Miss time:** 42.1 s at 3 x 1M, down from 93.9 s after dropping per-row foreign keys, using unlogged staging and removing an unused index ([ADR 0014](docs/adr/0014-large-volume-miss-path.md)). The timeouts for that profile are set in `presets/volume-1m.env`.
-- **Cleanup:** deleting an expired 1M set takes 3.0 to 3.4 s and does not slow reads of another set, so partitioning was not adopted.
-- **Connection pool:** 10. Smaller pools starved readers during concurrent cold searches.
+- **What a search really receives.** A mock holds up to 1,000,000 itineraries per day but returns only the searched route and date. With 12 airports that is tens of thousands of offers per provider, and a search of that size is what the stack produces.
+- **Memory is bounded by a limit, not by streaming.** Each response is parsed as a stream and every valid offer is kept in memory until the providers finish, where a hash map keeps the cheapest per itinerary. `search.max-in-memory-offers` (default 500,000 across the providers of one search) caps this. A provider that would pass the cap is reported `FAILED` and left out. A search whose answers hold millions of offers is therefore not supported by this design ([ADR 0015](docs/adr/0015-deduplicate-in-memory.md)).
+- **Reads do not depend on the size of the set.** A page is an index range scan and costs the same at any depth. Measured at 1M stored offers: 0.1 to 1.5 ms in the database ([plans-1m.md](docs/performance/plans-1m.md)).
+- **What was measured and no longer applies.** The 3 x 1,000,000 offer miss (42 s, 225 MiB peak heap) and the cleanup of a 1M set (3.0 to 3.4 s) were measured on the staging design of [ADR 0014](docs/adr/0014-large-volume-miss-path.md), which was replaced. The reports are kept in `docs/performance/` as history, and their slow tests were removed.
+- **Not re-measured on this design:** the miss time at route-sized responses, and the delete of a very large set, which is a cascade again.
 
 ## 3. System limitations and trade-offs
 
@@ -198,7 +197,7 @@ Measured on a stored set of 1,000,000 offers and about 1.9M carrier rows ([plans
 | Retry and circuit breaker | Neither ([ADR 0008](docs/adr/0008-provider-resilience-policy.md)) | A transient error loses that provider for that search. A known-down provider is still called and waited for | Real providers show transient failures, or slow providers saturate threads |
 | Single flight | In process, per backend instance | With N instances a provider gets N calls per key | Rate limits or cost make N calls a problem (move to a database lock) |
 | Stale policy | Serve an expired set only if every provider failed, within 10 minutes, with no cursors | A partial failure returns the partial live result even if a fuller stale set exists | Clients need stale-while-revalidate |
-| Bulk tables without row foreign keys | Integrity kept by the writer and a delete trigger | The database no longer enforces references on `offer`, `offer_carrier` and `offer_staging` | Another code path writes to those tables |
+| Deduplication | In memory with a hash map, only the winners go to Postgres (section 3.3) | A search whose answers pass `search.max-in-memory-offers` (500,000) fails that provider. 3 x 1M offers in one search is not supported | Providers return unbounded answers, or a route can hold millions of offers |
 | Parsing | Streaming, one invalid offer fails that provider's payload | One malformed offer hides all valid offers of that provider | Providers send partially bad payloads in practice |
 
 ### 3.2 Live aggregation with cache versus a worker
@@ -218,36 +217,36 @@ Why A:
 
 What A costs: the first search of a key pays the provider latency (100 to 5000 ms in the mocks, and tens of seconds at 3 x 1M), and a burst of distinct routes means a burst of provider calls. This was not compared by measurement against a built worker. B would win when searches concentrate on a known set of routes, when provider calls are rate limited or paid per call, or when first-search latency matters more than freshness. A worker could then fill the same result store through the same port.
 
-### 3.3 Why the miss path stages offers in Postgres and does not deduplicate in a hash map
+### 3.3 Why deduplication is a hash map and not a Postgres staging table
 
-This is the decision with the largest effect on how the backend is built, so the reasoning is spelled out ([ADR 0014](docs/adr/0014-large-volume-miss-path.md)).
+This is the decision with the largest effect on how the backend is built ([ADR 0015](docs/adr/0015-deduplicate-in-memory.md)).
 
-**The simple design.** Read every provider response, put the offers in a `HashMap` keyed by itinerary (the domain's `CheapestOffers` does exactly this), keep the cheapest per key, apply the markup, and store only the winners in Postgres. It is easy to read and easy to test, and it writes each offer once. It is still in the code as the fallback when the store is disabled or cannot start a set, capped by `search.max-in-memory-offers`.
+**What we do.** Each provider response is parsed as a stream. Every offer is validated as it is read and kept in an in-memory intake, capped by `search.max-in-memory-offers` (default 500,000 across the three providers of one search). When the providers have finished, `CheapestOffers` keeps the cheapest offer per itinerary in a `LinkedHashMap` keyed by `ItineraryKey`, the markup is applied, the first page is answered from that result, and only the winners are saved to Postgres.
 
-**What we built instead.** Each provider response is parsed as a stream. Every offer is validated, priced with the markup and written in chunks of 1,000 rows to an unindexed staging table. When all providers have finished, one SQL statement keeps the cheapest row per itinerary and inserts only the winners into `offer` and `offer_carrier`. Staging rows are then deleted.
+**What we tried first.** We built a streaming design ([ADR 0014](docs/adr/0014-large-volume-miss-path.md)): every validated, priced offer was written in chunks to an unindexed staging table, and one SQL statement (`distinct on`) kept the cheapest per itinerary. Heap use stayed flat, and a 3 x 1,000,000 offer miss completed in 42 s inside a 512 MB heap. It was removed because it cost more than the problem needed:
 
-**Why.** The assignment asks for 100,000 to 1,000,000 itineraries a day. A search can receive up to 3 x 1,000,000 offers, and the dedup map would hold about 1.7M distinct itineraries with their segments, plus a parsed copy of each response and a map per concurrent cold search. The development machine is a laptop with a Docker VM of 7.7 GiB, and the backend is held to a 512 MB heap to match. Heap use that grows with the size of the providers' answer is the main risk of the hash map design, and memory that stays flat was the goal of the staging design. With staging, the 3 x 1M miss completed with no `OutOfMemoryError` and a sampled peak heap of 225 MiB.
-
-| | Hash map, in memory | Postgres staging (chosen) |
+| | Hash map, in memory (chosen) | Postgres staging (removed) |
 |---|---|---|
-| Memory | Grows with the number of distinct itineraries and with concurrent misses | Flat (one 1,000 row chunk per provider) |
+| Memory | Grows with the size of the answers, capped by `search.max-in-memory-offers` | Flat |
 | Writes | Each winner once | Each offer twice (staging, then `offer`) |
-| Dedup and tie-break | Java, `LinkedHashMap.merge` | One SQL statement (`distinct on`), same result |
-| Code | Simplest | More code: staging table, failure rules for timed-out providers, delete trigger |
-| Measured | Not run at 3 x 1M | Miss 42 s at 3 x 1M, 225 MiB peak heap |
-| Small routes | Probably a little faster (not measured) | Pays the staging cost for no benefit |
+| Dedup and tie-break | Java, `LinkedHashMap.merge`, unit tested | One SQL statement, same result |
+| Code | Simplest. No writer port, staging table, chunk setting or delete trigger | More code and failure rules for timed-out providers |
+| Integrity | Foreign keys with `on delete cascade` enforced by the database | No row foreign keys, a trigger instead, to make bulk inserts cheaper |
+| Supported size | Tens of thousands of offers per search, the size the stack produces | Millions of offers per search |
+| First page of a miss | From the aggregated result, with no read back from the store | Read back from the store after the dedup transaction |
 
-**What this is not.** The hash map is not wrong. Its failure at 3 x 1M was not measured: ADR 0014 says the rejection rests on the 512 MB heap target and on the shape of the code, not on a recorded `OutOfMemoryError`. The choice also depends on how the providers behave in this project.
+**Why the simple design is enough here.** A mock only returns the itineraries of the searched origin, destination and date, so one search receives tens of thousands of offers per provider, not the whole catalogue. The 3 x 1M case came from a test that generated a stored set, not from a route in the compose stack.
 
-**When I would choose the hash map.** The mocks return a whole route and date in one response, with no pagination and no price or carrier filtering, so the backend has to take everything and cannot ask for less. That is what forces the work onto the backend and makes memory the problem. If the providers were more sophisticated and offered pagination or filtering (so the backend could ask for only the cheapest page, or only a carrier, and never hold millions of offers), deduplicating in memory with a hash map would be the simpler and faster design, and I would use it. A hybrid (map up to a threshold, staging above it) is possible but was not built: it needs two code paths that give identical results and a threshold with no data to set it.
+**What it costs.** Memory grows with the answers of one search, and concurrent cold searches add up. A provider that would pass the limit is reported `FAILED` and left out, so the search degrades to the other providers. Searching a route with millions of offers is not supported. The staging design's measurements and its 1M tests were removed with it.
+
+**Why the limit exists at all.** The mocks return a whole route and date in one response, with no pagination and no price or carrier filtering, so the backend cannot ask for less. If the providers were more sophisticated and offered pagination or filtering, the backend would never hold more than it needs, and the hash map would be safe at any size. With providers that return unbounded answers, staging in Postgres (or a hybrid that switches above a threshold) would be the safer design, and ADR 0015 says when to go back to it.
 
 ### 3.4 Limitations
 
-- **Single instance measured.** Spec 016 measured one backend, one Postgres and one laptop (Apple M1 Pro, Docker with 10 CPUs and 7.7 GiB). Scaling out behind a load balancer is designed for (no per-instance state that a request depends on, signed self-contained cursors) but was not run or measured.
-- **No HTTP evidence at 1M stored offers.** The mocks return only the searched route and date, so the end-to-end harness stored 1,782 offers at 100k and 17,893 at 1m (p95 about 2 ms). At 1M stored offers only the database part was measured, plus the memory and miss time of 3 x 1M. No capacity claim is made beyond the measured profiles.
-- **The 3 x 1M data is generated** with a seeded price and carrier distribution, not real provider data.
+- **Single instance measured.** The performance work measured one backend, one Postgres and one laptop (Apple M1 Pro, Docker with 10 CPUs and 7.7 GiB). Scaling out behind a load balancer is designed for (no per-instance state that a request depends on, signed self-contained cursors) but was not run or measured.
+- **Little evidence at large sizes.** The mocks return only the searched route and date, so the benchmark harness stores small sets: 1,295 offers at the 100k profile and 12,468 at 1m. On the in-memory design (reports `report-100k-2026-12-14.md` and `report-1m-2026-12-14.md` in `docs/performance/`) the cold search took 4.3 s and 5.4 s, a first page p95 was 2.0 ms and 2.1 ms, a filtered keyset page p95 2.2 ms, and the backend peaked at 381 and 443 MiB of container memory in a 512 MB heap with no `OutOfMemoryError`. These match the staging design on the same small sets, as expected, because the wait is the mock latency. At 1M stored offers only the database part of the page queries was measured, on the earlier design, with the same read path. The harness cache hit rate is now measured from the `Search answered source=` log line (100% store at the 100k profile, with 21 answers from live aggregation). No capacity claim is made beyond that.
 - **The first visit to a search can be slow.** We assumed the mocks do not paginate (section 1.3), so the backend has to read each provider's whole answer for the searched route and date, however many offers it holds, before it can show the first 25. The first page needs every provider, because the cheapest price of an itinerary may come from the slowest one. The wait is the slowest provider (100 to 5000 ms in the mocks) plus parsing and storing the full response, and it grows with the response size. Later searches of the same route, filter changes and paging come from the stored set and are fast. A provider that paged its results could not remove this wait either, since deduplication across providers needs the offers together, but it would bound the work per call.
-- **The miss at 3 x 1M takes about 42 s.** About 22 s of it is the deduplication transaction, which the provider timeout does not cover and which holds one pool connection. The single-flight wait for that profile is 150 s.
+- **Memory grows with the answers of one search.** All valid offers of a search are held in memory until the providers finish, capped by `search.max-in-memory-offers` (500,000). A provider that passes the cap is reported `FAILED`, and a search with millions of offers per route is not supported (section 3.3). Concurrent cold searches of different routes add up.
 - **Business rules are global.** One 5% markup, one pair of layover thresholds (30 minutes and 12 hours), no per-airline connection times, no currency conversion, no per-route pricing. Changing any of them needs a restart, and stored sets keep the old values until they expire.
 - **Mocks are simplistic.** Only latency and HTTP 500 are simulated. No malformed payloads, dropped connections, HTTP 429 or slow bodies. Failures in the integration tests use 0 or 100%, not intermittent rates.
 - **No jump to page N, one fixed sort order, and the total costs a count.** A carrier filter takes at most 10 carriers and matches on any segment, so "only these airlines" cannot be asked.

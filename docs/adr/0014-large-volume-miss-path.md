@@ -1,6 +1,6 @@
 # 0014. Large-volume miss path
 
-- Status: Accepted
+- Status: Superseded by [ADR 0015](0015-deduplicate-in-memory.md). The measurements in `docs/performance/` come from this design and are kept as the record.
 - Date: 2026-12-13
 - Spec: 016_performance_tuning_and_validation
 

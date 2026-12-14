@@ -166,3 +166,7 @@ What this does not show: the HTTP p95 of a first Page on a stored 1M set was not
 ## Amendment (2026-12-14): migrations squashed
 
 The schema had never been deployed, so migrations V1 to V5 were squashed into one `V1__result_store.sql` with the same final schema, and `provider_status` was folded into `result_set` as a `provider_statuses jsonb` column (three small entries per set, always read with the set). There are now four tables: `result_set`, `offer`, `offer_carrier` and `offer_staging`. The V2 to V5 labels in this ADR, in [ADR 0010](0010-offer-carrier-modelling.md), [ADR 0012](0012-search-filters.md), [ADR 0014](0014-large-volume-miss-path.md) and in `docs/performance/` name the steps that were measured, and they are kept as the history of the decisions.
+
+## Amendment (2026-12-14): in-memory deduplication
+
+[ADR 0015](0015-deduplicate-in-memory.md) replaced the streaming write of ADR 0014. The store now receives an already deduplicated, validated and priced set and writes it in one pass. The `offer_staging` table, the delete trigger and the removal of the foreign keys are gone: `offer` and `offer_carrier` have their foreign keys with `on delete cascade` again, and `offer_carrier` has its primary key. The schema has three tables: `result_set`, `offer` and `offer_carrier`. The numbers of the Amendment above were measured on the previous design.

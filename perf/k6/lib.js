@@ -3,7 +3,7 @@
 import http from 'k6/http';
 
 export const BASE = __ENV.BASE_URL || 'http://backend:8080';
-export const DATE = __ENV.PERF_DATE || '2026-12-12';
+export const DATE = __ENV.PERF_DATE || '2026-12-14';
 export const ROUTE = {
   origin: __ENV.PERF_ORIGIN || 'LHR',
   destination: __ENV.PERF_DESTINATION || 'MAD',

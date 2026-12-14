@@ -18,7 +18,6 @@ public record ResultStoreProperties(
         @DefaultValue("PT1M") Duration cleanupInterval,
         @DefaultValue("PT10M") Duration staleWindow,
         @DefaultValue("PT15S") Duration singleFlightWait,
-        @DefaultValue("1000") Integer chunkSize,
         @DefaultValue Database database) {
 
     /** Connection settings of the Postgres database. */

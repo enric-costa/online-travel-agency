@@ -24,7 +24,6 @@ result-store:
   cleanup-interval: ${RESULT_STORE_CLEANUP_INTERVAL:PT1M}
   stale-window: ${RESULT_STORE_STALE_WINDOW:PT10M}
   single-flight-wait: ${RESULT_STORE_SINGLE_FLIGHT_WAIT:PT15S}
-  chunk-size: ${RESULT_STORE_CHUNK_SIZE:1000}
   database:
     pool-size: ${RESULT_STORE_POOL_SIZE:10}
     url: ${RESULT_STORE_DB_URL:jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true}

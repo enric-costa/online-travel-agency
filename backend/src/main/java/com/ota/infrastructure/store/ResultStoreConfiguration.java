@@ -45,9 +45,8 @@ public class ResultStoreConfiguration {
 
     @Bean
     PostgresResultStore postgresResultStore(DataSource resultStoreDataSource, ResultStoreProperties properties) {
-        int chunkSize = chunkSize(properties.chunkSize());
         Flyway.configure().dataSource(resultStoreDataSource).load().migrate();
-        return new PostgresResultStore(resultStoreDataSource, chunkSize);
+        return new PostgresResultStore(resultStoreDataSource);
     }
 
     @Bean
@@ -97,10 +96,6 @@ public class ResultStoreConfiguration {
 
     static int pageSize(Integer value) {
         return positiveInt("result-store.page-size", value);
-    }
-
-    static int chunkSize(Integer value) {
-        return positiveInt("result-store.chunk-size", value);
     }
 
     static int poolSize(Integer value) {

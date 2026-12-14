@@ -70,8 +70,7 @@ class CachedFlightSearchFlightExamplesTest {
     @DisplayName("a failed save answers from the live result without a Cursor and releases the flight")
     void failedSaveAnswersLiveWithoutCursorAndReleasesFlight() {
         live.result = complete(offers(5));
-        store.beginFailure = new IllegalStateException("db down");
-        store.saveFailure = store.beginFailure;
+        store.saveFailure = new IllegalStateException("db down");
         CachedFlightSearch cached = search(Duration.ZERO);
 
         SearchPage page = cached.firstPage(SEARCH, OfferFilter.NONE);
@@ -107,8 +106,7 @@ class CachedFlightSearchFlightExamplesTest {
                     .mapToObj(i -> pool.submit(() -> cached.firstPage(SEARCH, OfferFilter.NONE))).toList();
             for (Future<SearchPage> future : futures) {
                 assertThatThrownBy(() -> future.get(20, TimeUnit.SECONDS))
-                        .hasRootCause(failure)
-                        .hasCauseInstanceOf(PageUnavailableException.class);
+                        .hasCause(failure);
             }
         } finally {
             pool.shutdownNow();
@@ -178,8 +176,7 @@ class CachedFlightSearchFlightExamplesTest {
         assertThat(live.calls.get()).isEqualTo(2);
 
         live.failure = new IllegalStateException("boom");
-        assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE))
-                .isInstanceOf(PageUnavailableException.class).hasCause(live.failure);
+        assertThatThrownBy(() -> cached.firstPage(SEARCH, OfferFilter.NONE)).isSameAs(live.failure);
 
         live.failure = null;
         live.result = complete(offers(1));
@@ -260,7 +257,6 @@ class CachedFlightSearchFlightExamplesTest {
         volatile ReadySetRef staleRef;
         volatile RuntimeException staleFailure;
         volatile RuntimeException saveFailure;
-        volatile RuntimeException beginFailure;
         volatile List<PricedItinerary> pageOffers = List.of();
 
         @Override
@@ -286,17 +282,8 @@ class CachedFlightSearchFlightExamplesTest {
         @Override
         public StoredPage readPage(ReadySetRef set, OfferFilter filter, Direction direction,
                 Optional<SortPosition> from, int limit) {
-            List<PricedItinerary> all = saved.isEmpty() ? pageOffers
-                    : OfferOrder.firstOf(saved.getLast().offers(), Integer.MAX_VALUE);
+            List<PricedItinerary> all = pageOffers;
             return new StoredPage(all.stream().limit(limit).toList(), all.size() > limit);
-        }
-
-        @Override
-        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
-            if (beginFailure != null) {
-                throw beginFailure;
-            }
-            return new BufferingResultSetWriter(key, this::save);
         }
 
         @Override

@@ -7,11 +7,9 @@ import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOutcome;
 import com.ota.domain.ReadySetRef;
 import com.ota.domain.ResultSet;
-import com.ota.domain.ResultSetWriter;
 import com.ota.domain.ResultStore;
 import com.ota.domain.SearchKey;
 import com.ota.domain.SortPosition;
-import com.ota.domain.StoredOfferIntake;
 import com.ota.domain.StoredPage;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,7 +18,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -43,10 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 public class PostgresResultStore implements ResultStore {
 
-    static final int DEFAULT_CHUNK_SIZE = 1000;
+    static final int CHUNK_SIZE = 1000;
     static final int MAX_CARRIERS = 10;
-    /** How long an unfinished building set lives before the cleanup job removes it. */
-    static final Duration BUILDING_LIFETIME = Duration.ofHours(1);
 
     private static final Logger LOG = Logger.getLogger(PostgresResultStore.class.getName());
 
@@ -55,14 +50,7 @@ public class PostgresResultStore implements ResultStore {
     private final TransactionTemplate transactions;
     private final OfferRowMapper rows = new OfferRowMapper();
 
-    private final int chunkSize;
-
     public PostgresResultStore(DataSource dataSource) {
-        this(dataSource, DEFAULT_CHUNK_SIZE);
-    }
-
-    public PostgresResultStore(DataSource dataSource, int chunkSize) {
-        this.chunkSize = chunkSize;
         this.template = new JdbcTemplate(dataSource);
         this.jdbc = JdbcClient.create(template);
         this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
@@ -259,34 +247,20 @@ public class PostgresResultStore implements ResultStore {
     }
 
     @Override
-    public ResultSetWriter begin(SearchKey key, Instant now) {
-        UUID id = UUID.randomUUID();
-        insertBuilding(id, key, false, now, now.plus(BUILDING_LIFETIME));
-        return new PostgresResultSetWriter(id, chunkSize, template, transactions, rows);
-    }
-
-    @Override
     public UUID save(ResultSet set) {
-        PostgresResultSetWriter writer = writerFor(set);
+        UUID id = UUID.randomUUID();
         try {
-            Map<ProviderId, List<PricedItinerary>> byProvider = set.offers().stream()
-                    .collect(Collectors.groupingBy(o -> o.offer().provider()));
-            byProvider.forEach((provider, offers) -> {
-                StoredOfferIntake intake = writer.open(provider);
-                offers.forEach(intake::accept);
-                intake.commit();
-            });
-            return writer.complete(byProvider.keySet(), set.outcomes(), set.createdAt(), set.expiresAt()).id();
+            insertBuilding(id, set);
+            List<PricedItinerary> offers = set.offers();
+            IntStream.range(0, (offers.size() + CHUNK_SIZE - 1) / CHUNK_SIZE)
+                    .mapToObj(i -> offers.subList(i * CHUNK_SIZE, Math.min(offers.size(), (i + 1) * CHUNK_SIZE)))
+                    .forEach(chunk -> transactions.executeWithoutResult(status -> insertChunk(id, chunk)));
+            transactions.executeWithoutResult(status -> markReady(id, offers.size(), set.outcomes()));
+            return id;
         } catch (RuntimeException e) {
-            abortQuietly(writer, e);
+            deleteQuietly(id, e);
             throw e;
         }
-    }
-
-    private PostgresResultSetWriter writerFor(ResultSet set) {
-        UUID id = UUID.randomUUID();
-        insertBuilding(id, set.key(), set.isPartial(), set.createdAt(), set.expiresAt());
-        return new PostgresResultSetWriter(id, chunkSize, template, transactions, rows);
     }
 
     /** Deletes the sets that expired at or before {@code now}, with their rows. Returns how many sets. */
@@ -294,18 +268,69 @@ public class PostgresResultStore implements ResultStore {
         return jdbc.sql("delete from result_set where expires_at <= ?").param(utc(now)).update();
     }
 
-    private void insertBuilding(UUID id, SearchKey key, boolean partial, Instant createdAt, Instant expiresAt) {
+    private void insertBuilding(UUID id, ResultSet set) {
         jdbc.sql("""
                         insert into result_set
                             (id, search_date, origin, destination, status, partial, offer_count, created_at, expires_at)
                         values (?, ?, ?, ?, 'building', ?, 0, ?, ?)""")
                 .param(id)
-                .param(key.date())
-                .param(key.origin())
-                .param(key.destination())
-                .param(partial)
-                .param(utc(createdAt))
-                .param(utc(expiresAt))
+                .param(set.key().date())
+                .param(set.key().origin())
+                .param(set.key().destination())
+                .param(set.isPartial())
+                .param(utc(set.createdAt()))
+                .param(utc(set.expiresAt()))
+                .update();
+    }
+
+    private void insertChunk(UUID id, List<PricedItinerary> chunk) {
+        template.batchUpdate("""
+                        insert into offer
+                            (result_set_id, id, final_price, base_price, currency, markup_percent,
+                             provider, provider_offer_id, segments)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""",
+                chunk,
+                chunk.size(),
+                (ps, o) -> {
+                    ps.setObject(1, id);
+                    ps.setString(2, o.itineraryId());
+                    ps.setBigDecimal(3, o.finalPrice().amount());
+                    ps.setBigDecimal(4, o.basePrice().amount());
+                    ps.setString(5, o.finalPrice().currency());
+                    ps.setBigDecimal(6, o.markupPercent());
+                    ps.setString(7, o.offer().provider().name());
+                    ps.setString(8, o.offer().offerId());
+                    ps.setString(9, rows.segmentsJson(o.offer().segments()));
+                });
+        List<Object[]> carriers = chunk.stream()
+                .flatMap(o -> rows.carriersOf(o).stream()
+                        .map(c -> new Object[] {o.itineraryId(), c, o.finalPrice().amount()}))
+                .toList();
+        template.batchUpdate(
+                "insert into offer_carrier (result_set_id, offer_id, carrier_code, final_price) values (?, ?, ?, ?)",
+                carriers,
+                carriers.size(),
+                (ps, c) -> {
+                    ps.setObject(1, id);
+                    ps.setString(2, (String) c[0]);
+                    ps.setString(3, (String) c[1]);
+                    ps.setBigDecimal(4, (java.math.BigDecimal) c[2]);
+                });
+    }
+
+    /** The provider statuses as the JSON array kept in {@code result_set.provider_statuses}. */
+    private static String statusesJson(List<ProviderOutcome> outcomes) {
+        return outcomes.stream()
+                .map(o -> "{\"provider\":\"%s\",\"status\":\"%s\",\"elapsedMs\":%d}"
+                        .formatted(o.provider().name(), o.status().name(), o.elapsed().toMillis()))
+                .collect(Collectors.joining(",", "[", "]"));
+    }
+
+    private void markReady(UUID id, int offerCount, List<ProviderOutcome> outcomes) {
+        jdbc.sql("update result_set set status = 'ready', offer_count = ?, provider_statuses = ?::jsonb where id = ?")
+                .param(offerCount)
+                .param(statusesJson(outcomes))
+                .param(id)
                 .update();
     }
 
@@ -322,12 +347,12 @@ public class PostgresResultStore implements ResultStore {
                 .list();
     }
 
-    private void abortQuietly(PostgresResultSetWriter writer, RuntimeException cause) {
+    private void deleteQuietly(UUID id, RuntimeException cause) {
         try {
-            writer.abort();
+            jdbc.sql("delete from result_set where id = ?").param(id).update();
         } catch (RuntimeException cleanupFailure) {
-            LOG.log(Level.WARNING, "could not remove the incomplete result set; the cleanup job will remove it "
-                    + "after it expires", cleanupFailure);
+            LOG.log(Level.WARNING, "could not remove the incomplete result set " + id
+                    + "; the cleanup job will remove it after it expires", cleanupFailure);
             cause.addSuppressed(cleanupFailure);
         }
     }

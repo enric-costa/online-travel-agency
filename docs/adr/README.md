@@ -18,4 +18,5 @@ Each ADR records one decision with its context, options, decision, consequences 
 | [0011](0011-keyset-pagination.md) | Keyset pagination | Accepted |
 | [0012](0012-search-filters.md) | Search filters: max price and carrier | Accepted |
 | [0013](0013-stampede-and-stale-policy.md) | Cache stampede and stale policy | Accepted |
-| [0014](0014-large-volume-miss-path.md) | Large-volume miss path | Accepted |
+| [0014](0014-large-volume-miss-path.md) | Large-volume miss path | Superseded by 0015 |
+| [0015](0015-deduplicate-in-memory.md) | Deduplicate in memory and store the winners | Accepted |

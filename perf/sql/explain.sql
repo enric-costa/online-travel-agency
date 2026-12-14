@@ -38,7 +38,7 @@ select (array_agg(carrier_code order by n desc, carrier_code))[1] as carrier1,
 \echo === Key lookup (newest ready set of a search key)
 explain (analyze, buffers)
 select id from result_set
- where status = 'ready' and search_date = date '2026-12-12' and origin = 'LHR' and destination = 'MAD'
+ where status = 'ready' and search_date = date '2026-12-14' and origin = 'LHR' and destination = 'MAD'
  order by created_at desc limit 1;
 
 \echo

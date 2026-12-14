@@ -34,8 +34,8 @@ class ResultStoreMigrationTest {
     void createsTheResultStoreTables() throws SQLException {
         var tables = query("select table_name from information_schema.tables where table_schema = 'public'");
 
-        assertThat(tables).contains("result_set", "offer", "offer_carrier", "offer_staging")
-                .doesNotContain("provider_status");
+        assertThat(tables).contains("result_set", "offer", "offer_carrier")
+                .doesNotContain("provider_status", "offer_staging");
     }
 
     @Test
@@ -61,21 +61,12 @@ class ResultStoreMigrationTest {
     }
 
     @Test
-    void dropsTheCarrierPrimaryKeyNoQueryReads() throws SQLException {
-        // offer_carrier keeps only the keyset index, which leads with result_set_id.
-        assertThat(primaryKey("offer_carrier")).isEmpty();
-        assertThat(query("select indexname from pg_indexes where tablename = 'offer_carrier'"))
-                .containsExactly("offer_carrier_keyset_idx");
-        assertThat(query("select indexname from pg_indexes where tablename in ('offer', 'result_set') order by 1"))
-                .containsExactly("offer_keyset_idx", "offer_pkey", "result_set_expiry_idx", "result_set_lookup_idx",
-                        "result_set_pkey");
-    }
-
-    @Test
-    void keepsTheProviderStatusesOnTheResultSet() throws SQLException {
-        assertThat(query("select data_type from information_schema.columns "
-                        + "where table_name = 'result_set' and column_name = 'provider_statuses'"))
-                .containsExactly("jsonb");
+    void carrierRowsAreUniquePerOfferAndCarrier() throws SQLException {
+        assertThat(primaryKey("offer_carrier")).containsExactly("result_set_id", "offer_id", "carrier_code");
+        assertThat(query("select indexname from pg_indexes where tablename in ('offer', 'offer_carrier', 'result_set') "
+                        + "order by 1"))
+                .containsExactly("offer_carrier_keyset_idx", "offer_carrier_pkey", "offer_keyset_idx", "offer_pkey",
+                        "result_set_expiry_idx", "result_set_lookup_idx", "result_set_pkey");
     }
 
     @Test
@@ -108,12 +99,10 @@ class ResultStoreMigrationTest {
     }
 
     @Test
-    void deletingAResultSetRemovesItsRowsWithoutPerRowForeignKeys() throws SQLException {
-        // The bulk-written tables have no per-row foreign keys: one delete trigger removes the rows of a set.
-        var foreignKeys = query("select conrelid::regclass::text from pg_constraint where contype = 'f'");
-        assertThat(foreignKeys).isEmpty();
-        var triggers = query("select tgname from pg_trigger where tgrelid = 'result_set'::regclass and not tgisinternal");
-        assertThat(triggers).containsExactly("result_set_delete_rows");
+    void deletingAResultSetCascadesToItsRows() throws SQLException {
+        var foreignKeys = query("select conrelid::regclass::text || ' on delete ' || confdeltype::text "
+                + "from pg_constraint where contype = 'f' order by 1");
+        assertThat(foreignKeys).containsExactly("offer on delete c", "offer_carrier on delete c");
     }
 
     private static List<String> primaryKey(String table) throws SQLException {

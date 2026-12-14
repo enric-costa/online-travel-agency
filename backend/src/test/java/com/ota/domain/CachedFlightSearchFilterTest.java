@@ -107,7 +107,6 @@ class CachedFlightSearchFilterTest {
     @DisplayName("a miss answered from the live result also reports the total")
     void liveFirstPageReportsTheTotal() {
         live.result = complete(fiveOffers());
-        store.failBegins = true;
         store.failSaves = true;
         assertThat(cached.firstPage(SEARCH, new OfferFilter(Optional.empty(), Set.of("VY", "IB"))).total())
                 .hasValue(4);
@@ -131,7 +130,6 @@ class CachedFlightSearchFilterTest {
     @DisplayName("a failed save answers the filtered live page with no next cursor")
     void failedSaveFiltersWithoutCursor() {
         live.result = complete(fiveOffers());
-        store.failBegins = true;
         store.failSaves = true;
 
         SearchPage page = cached.firstPage(SEARCH, new OfferFilter(Optional.empty(), Set.of("VY", "IB")));
@@ -288,7 +286,6 @@ class CachedFlightSearchFilterTest {
         boolean failReads;
         boolean failPages;
         boolean failSaves;
-        boolean failBegins;
 
         @Override
         public Optional<ReadySetRef> findReady(SearchKey key, Instant now) {
@@ -349,14 +346,6 @@ class CachedFlightSearchFilterTest {
         private static int compare(PricedItinerary offer, SortPosition position) {
             int byPrice = offer.finalPrice().amount().compareTo(position.price());
             return byPrice != 0 ? byPrice : offer.itineraryId().compareTo(position.itineraryId());
-        }
-
-        @Override
-        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
-            if (failBegins) {
-                throw new IllegalStateException("begin failed");
-            }
-            return new BufferingResultSetWriter(key, this::save);
         }
 
         @Override

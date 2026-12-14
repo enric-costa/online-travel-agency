@@ -108,47 +108,6 @@ public final class SearchFlights implements FlightSearcher {
         return new AggregatedResult(itineraries, outcomes);
     }
 
-    /**
-     * Runs the same engine as {@link #search} but sends each validated offer, priced with the markup,
-     * to the writer: one {@link StoredOfferIntake} per provider. Does not call
-     * {@link ResultSetWriter#complete} or {@link ResultSetWriter#abort}; the caller owns that.
-     *
-     * @return one outcome per configured provider
-     * @throws SearchInterruptedException if the calling thread is interrupted while waiting
-     */
-    @Override
-    public List<ProviderOutcome> searchInto(FlightSearch search, ResultSetWriter writer) {
-        if (writer == null) {
-            throw new IllegalArgumentException("writer must not be null");
-        }
-        List<OfferIntake> intakes = providers.stream()
-                .map(provider -> pricing(writer.open(provider.id())))
-                .toList();
-        Run run = run(search, intakes);
-        LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, rejected %d invalid %s"
-                .formatted(search, run.stats().received, run.stats().rejected, run.stats().rejectedPerRule));
-        return run.outcomes();
-    }
-
-    private OfferIntake pricing(StoredOfferIntake stored) {
-        return new OfferIntake() {
-            @Override
-            public void accept(ProviderOffer offer) {
-                stored.accept(PricedItinerary.of(offer, markup));
-            }
-
-            @Override
-            public void commit() {
-                stored.commit();
-            }
-
-            @Override
-            public void discard() {
-                stored.discard();
-            }
-        };
-    }
-
     /** Calls every provider on the executor under the shared deadline and returns one outcome each, in provider order. */
     private Run run(FlightSearch search, List<? extends OfferIntake> intakes) {
         long start = System.nanoTime();

@@ -20,9 +20,8 @@
   <properties>
     <java.version>25</java.version>
     <archunit.version>1.5.1</archunit.version>
-    <!-- Slow tests (@Tag("slow")) are excluded from the default suite. Run them with -Pslow. -->
-    <test.excludedGroups>slow</test.excludedGroups>
     <test.groups/>
+    <test.excludedGroups/>
     <test.argLine/>
   </properties>
 
@@ -101,15 +100,4 @@
     </plugins>
   </build>
 
-  <profiles>
-    <profile>
-      <!-- On-demand volume tests: mvn test -Pslow. The heap is the Backend heap of presets/volume-1m.env. -->
-      <id>slow</id>
-      <properties>
-        <test.groups>slow</test.groups>
-        <test.excludedGroups>none</test.excludedGroups>
-        <test.argLine>-Xmx512m</test.argLine>
-      </properties>
-    </profile>
-  </profiles>
 </project>

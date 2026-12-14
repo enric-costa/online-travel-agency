@@ -15,13 +15,7 @@ import org.junit.jupiter.api.Test;
 class ResultStoreSizingSettingsPropertyTest {
 
     private static final int CASES = 200;
-    private static final String CHUNK_SIZE = "result-store.chunk-size";
     private static final String POOL_SIZE = "result-store.database.pool-size";
-
-    @Test
-    void invalidChunkSizeFailsNamingTheSetting() {
-        assertInvalidFailsNamingTheSetting(9_001L, ResultStoreConfiguration::chunkSize, CHUNK_SIZE);
-    }
 
     @Test
     void invalidPoolSizeFailsNamingTheSetting() {
@@ -33,7 +27,6 @@ class ResultStoreSizingSettingsPropertyTest {
         Random random = new Random(9_003L);
         for (int i = 0; i < CASES; i++) {
             int value = 1 + random.nextInt(1_000_000);
-            assertThat(ResultStoreConfiguration.chunkSize(value)).isEqualTo(value);
             assertThat(ResultStoreConfiguration.poolSize(value)).isEqualTo(value);
         }
     }

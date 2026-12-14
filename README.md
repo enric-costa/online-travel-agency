@@ -34,23 +34,23 @@ docker compose down -v
 
 ## Try it
 
-Each mock holds 100,000 to 1,000,000 itineraries (drawn per provider) for `2026-12-12`, with latency between 100 and 5000 ms. The first search of a route calls the three providers and takes a few seconds. Repeat searches and filter changes are served from Postgres.
+Each mock holds 100,000 to 1,000,000 itineraries (drawn per provider) for `2026-12-14`, with latency between 100 and 5000 ms. The first search of a route calls the three providers and takes a few seconds. Repeat searches and filter changes are served from Postgres.
 
 1. Open http://localhost:3000.
-2. Pick origin London (`LHR`), destination Madrid (`MAD`) from the dropdowns and date `2026-12-12`. If a route has no flights, the page says so. To find other routes, look at the first legs returned by a mock: `curl -s 'http://localhost:8081/itineraries?date=2026-12-12' | head -c 600`.
+2. Pick origin London (`LHR`), destination Madrid (`MAD`) from the dropdowns and date `2026-12-14`. If a route has no flights, the page says so. To find other routes, look at the first legs returned by a mock: `curl -s 'http://localhost:8081/itineraries?date=2026-12-14' | head -c 600`.
 3. Filter by max price (final price, markup included) and by carrier (`IB`, `VY`, `BA`, `LH`, `AF`, `KL`, `FR`, `U2`, separated by commas or spaces). The page shows the total number of matching results and "Page x of y". Use Next and Previous to page.
 
 The same with `curl`:
 
 ```sh
 # First page. The response has the offers, page.nextCursor and one status per provider.
-curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-12'
+curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-14'
 
 # Filters. Repeat carrier for several carriers.
-curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-12&maxPrice=250&carrier=IB&carrier=VY'
+curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-14&maxPrice=250&carrier=IB&carrier=VY'
 
 # Next page: same search and filters, plus the cursor from the previous response.
-curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-12&cursor=<page.nextCursor>'
+curl -s 'http://localhost:8080/api/itineraries?origin=LHR&destination=MAD&date=2026-12-14&cursor=<page.nextCursor>'
 ```
 
 Errors: `400` for invalid parameters or cursor (`INVALID_CURSOR`, `INVALID_MAX_PRICE`, `INVALID_CARRIER`), `410 RESULT_SET_EXPIRED` for a cursor whose set expired (search again), `503 ALL_PROVIDERS_UNAVAILABLE` when every provider failed and no stale set exists. A search where one provider fails still answers 200 with the others' offers and a `FAILED` or `TIMED_OUT` status for it.
@@ -61,7 +61,7 @@ Stop one mock, then search a route you have not searched before. The answer is s
 
 ```sh
 docker compose stop mock-beta
-curl -s 'http://localhost:8080/api/itineraries?origin=MAD&destination=LHR&date=2026-12-12'
+curl -s 'http://localhost:8080/api/itineraries?origin=MAD&destination=LHR&date=2026-12-14'
 docker compose start mock-beta
 ```
 
@@ -105,10 +105,9 @@ mvn -f mock/pom.xml package -DskipTests
 mvn -f backend/pom.xml test
 ```
 
-Slow tests (3 x 1,000,000 offers in a 512 MB heap, query plans at 1M offers, cleanup of a 1M set) are excluded by default and take several minutes each:
+The slow test of the mock (a mock at 1,000,000 itineraries per day answers only the searched route and date) is excluded by default:
 
 ```sh
-cd backend && mvn test -Pslow
 cd mock && mvn test -Pslow
 ```
 

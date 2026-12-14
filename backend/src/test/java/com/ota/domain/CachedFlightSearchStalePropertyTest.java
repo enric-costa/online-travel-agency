@@ -109,7 +109,6 @@ class CachedFlightSearchStalePropertyTest {
         private final List<PricedItinerary> staleOffers;
         private final ReadySetRef staleRef;
         final List<ResultSet> saved = new ArrayList<>();
-        private final java.util.Map<UUID, List<PricedItinerary>> savedById = new java.util.HashMap<>();
         int staleCalls;
 
         StaleStore(List<PricedItinerary> staleOffers, List<ProviderOutcome> outcomes) {
@@ -136,22 +135,15 @@ class CachedFlightSearchStalePropertyTest {
         @Override
         public StoredPage readPage(ReadySetRef set, OfferFilter filter, Direction direction,
                 Optional<SortPosition> from, int limit) {
-            List<PricedItinerary> matching = savedById.getOrDefault(set.id(), staleOffers).stream().filter(filter::matches)
+            List<PricedItinerary> matching = staleOffers.stream().filter(filter::matches)
                     .sorted(OfferOrder.BY_PRICE_THEN_ID).toList();
             return new StoredPage(matching.stream().limit(limit).toList(), matching.size() > limit);
         }
 
         @Override
-        public ResultSetWriter begin(SearchKey key, java.time.Instant now) {
-            return new BufferingResultSetWriter(key, this::save);
-        }
-
-        @Override
         public UUID save(ResultSet set) {
             saved.add(set);
-            UUID id = UUID.randomUUID();
-            savedById.put(id, set.offers());
-            return id;
+            return UUID.randomUUID();
         }
     }
 }

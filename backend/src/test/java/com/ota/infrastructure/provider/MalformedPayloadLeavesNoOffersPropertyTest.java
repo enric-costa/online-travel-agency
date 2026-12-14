@@ -13,10 +13,7 @@ import com.ota.domain.ProviderId;
 import com.ota.domain.ProviderOffer;
 import com.ota.domain.ProviderOutcome;
 import com.ota.domain.ProviderParsingException;
-import com.ota.domain.ReadySetRef;
-import com.ota.domain.ResultSetWriter;
 import com.ota.domain.SearchFlights;
-import com.ota.domain.StoredOfferIntake;
 import com.ota.domain.TestValidators;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -134,21 +131,13 @@ class MalformedPayloadLeavesNoOffersPropertyTest {
             SearchFlights engine = new SearchFlights(providers, executor, Duration.ofSeconds(10),
                     new Markup(BigDecimal.ZERO), TestValidators.acceptAll());
 
-            // Through the store path: the recording intake sees discard() and never commit().
-            RecordingWriter writer = new RecordingWriter();
-            List<ProviderOutcome> outcomes = engine.searchInto(SEARCH, writer);
-
+            // The malformed Provider is reported FAILED and the healthy ones are not affected.
+            List<ProviderOutcome> outcomes = engine.search(SEARCH).outcomes();
             assertThat(outcomes).as("seed=%d", seed).filteredOn(o -> o.provider() == broken)
                     .singleElement().extracting(ProviderOutcome::status).isEqualTo(ProviderOutcome.Status.FAILED);
-            RecordingIntake intake = writer.intakes.get(broken);
-            assertThat(intake.discards).as("discards, seed=%d", seed).hasValue(1);
-            assertThat(intake.commits).as("commits, seed=%d", seed).hasValue(0);
-            assertThat(writer.intakes.entrySet().stream()
-                    .filter(e -> e.getKey() != broken)
-                    .allMatch(e -> e.getValue().commits.get() == 1 && e.getValue().discards.get() == 0))
-                    .as("healthy providers committed, seed=%d", seed).isTrue();
-
-            // Through the in-memory path: no offer from the malformed Provider in the result.
+            assertThat(outcomes).as("healthy providers, seed=%d", seed).filteredOn(o -> o.provider() != broken)
+                    .allMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS);
+            // No offer from the malformed Provider is in the result.
             AggregatedResult result = engine.search(SEARCH);
             assertThat(result.itineraries()).as("seed=%d", seed)
                     .extracting(PricedItinerary::offer)
@@ -223,49 +212,5 @@ class MalformedPayloadLeavesNoOffersPropertyTest {
                 ? "bad-ref,not-a-number,EUR,IB1:Iberia:BCN:LHR:0:60"
                 : "bad-ref,10.00,EUR";
         return String.join("\n", Arrays.asList(lines));
-    }
-
-    // --------------------------------------------------------------- Recording intake
-
-    private static final class RecordingIntake implements StoredOfferIntake {
-        final java.util.concurrent.atomic.AtomicInteger commits = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.concurrent.atomic.AtomicInteger discards = new java.util.concurrent.atomic.AtomicInteger();
-        final List<PricedItinerary> accepted = new CopyOnWriteArrayList<>();
-
-        @Override
-        public void accept(PricedItinerary offer) {
-            accepted.add(offer);
-        }
-
-        @Override
-        public void commit() {
-            commits.incrementAndGet();
-        }
-
-        @Override
-        public void discard() {
-            discards.incrementAndGet();
-        }
-    }
-
-    private static final class RecordingWriter implements ResultSetWriter {
-        final Map<ProviderId, RecordingIntake> intakes = new ConcurrentHashMap<>();
-
-        @Override
-        public StoredOfferIntake open(ProviderId provider) {
-            RecordingIntake intake = new RecordingIntake();
-            intakes.put(provider, intake);
-            return intake;
-        }
-
-        @Override
-        public ReadySetRef complete(List<ProviderOutcome> outcomes, Instant createdAt, Instant expiresAt) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public void abort() {
-            throw new UnsupportedOperationException();
-        }
     }
 }
