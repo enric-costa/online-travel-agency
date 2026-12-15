@@ -41,7 +41,7 @@ class SearchFlightsInvocationPropertyTest {
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             new SearchFlights(List.copyOf(providers), executor, TIMEOUT, new Markup(new BigDecimal("5")),
-                    TestValidators.acceptAll()).search(search);
+                    TestValidators.acceptAll(), TestPolicies.noSurcharge()).search(search);
         }
 
         for (FakeFlightProvider provider : providers) {

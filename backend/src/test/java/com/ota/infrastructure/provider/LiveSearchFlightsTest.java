@@ -72,7 +72,7 @@ class LiveSearchFlightsTest {
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(new BigDecimal("5")),
-                    com.ota.domain.TestValidators.acceptAll()).search(SEARCH);
+                    com.ota.domain.TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge()).search(SEARCH);
 
             // Injected failures make a provider status vary between runs, so only the providers are checked.
             assertThat(result.outcomes()).extracting(ProviderOutcome::provider)

@@ -314,6 +314,7 @@ class ItinerariesControllerTest {
                 Instant.parse("2026-06-01T08:00:00Z"), Instant.parse("2026-06-01T09:15:00Z"));
         return PricedItinerary.of(
                 new ProviderOffer(provider, offerId, List.of(segment), new Money(amount, "EUR")),
-                new Markup(BigDecimal.TEN));
+                new Markup(BigDecimal.TEN),
+                new Money(BigDecimal.ZERO, "EUR"));
     }
 }

@@ -169,6 +169,6 @@ class PostgresResultStoreFilterTest {
                 .toList();
         Money money = new Money(new BigDecimal(price), "EUR");
         ProviderOffer offer = new ProviderOffer(ProviderId.values()[0], "offer-" + id, segments, money);
-        return new PricedItinerary(id, offer, money, BigDecimal.ZERO, money);
+        return new PricedItinerary(id, offer, money, BigDecimal.ZERO, new Money(BigDecimal.ZERO, "EUR"), money);
     }
 }

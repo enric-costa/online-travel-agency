@@ -36,6 +36,7 @@
 - **Stage 1 (specs 000 to 006): working end-to-end product.** Milestone M1: a user searches and sees aggregated results from all three mocks.
 - **Stage 2 (specs 007 to 014): all business requirements.** Milestone M2: dedup, cheapest offer, markup, validation, resilience, the cached result store, keyset pagination, filters and the minimal UI.
 - **Stage 3 (specs 015 and 016): scalability and optimisation.** Milestone M3: cache stampede and stale policy, large-volume handling, database tuning and performance validation. The final `SOLUTION.md` and README were written outside the spec flow (see the change log).
+- **Stage 4 (specs 017 and 018): revenue management pricing rules.** Added after M3 by a requirements change from the revenue management team: a fuel surcharge for blocked origin countries and a higher markup for budget carriers. Both extend the pricing of spec 007 and keep the API shape.
 
 ```mermaid
 flowchart LR
@@ -74,6 +75,8 @@ flowchart LR
 | 014 | `014_search_filters_and_ui` | Milestone M2: users filter by max price and carrier before pagination, and the minimal UI exposes filters and paging. |
 | 015 | `015_cache_stampede_and_stale_policy` | One aggregation per key under concurrent identical searches, and explicit stale-serving rules. |
 | 016 | `016_performance_tuning_and_validation` | Up to 1M offers per mock are handled on the cache-miss path with bounded memory, indexes, bulk writes, pool and cleanup are tuned from measurements, and there is evidence at 100k to 1M volumes with an honest list of limits. |
+| 017 | `017_dynamic_fuel_surcharge_blocklist` | An itinerary whose origin airport is in a blocked country costs a flat EUR 45 more. The blocked-country list is a configuration property. |
+| 018 | `018_budget_carrier_markup` | An itinerary with at least one Budget Carrier segment is marked up 12% instead of 5%. |
 
 ## Detailed specifications
 
@@ -624,6 +627,71 @@ Each spec uses the same fields: Outcome, Scope, Non-goals, Acceptance criteria (
 
 **Documentation updates:** `SOLUTION.md` performance and scalability section (large volume handling, indexing, query plans, cleanup, tuning results, the numbers and the environment, and the interplay with timeouts) and the 012 ADR with the measured Postgres numbers. AI_WORKFLOW entry.
 
+## Stage 4: Revenue management pricing rules
+
+These two specs come from a requirements update by the revenue management team, after Milestone M3. They extend the pricing of spec 007 (cheapest offer plus markup). Both use static reference data in the backend and configuration properties read at startup, and neither changes the mocks, the provider adapters, the API shape or the frontend. The combined final price is `round_HALF_UP(base × (1 + applied markup / 100)) + surcharge`.
+
+### 017_dynamic_fuel_surcharge_blocklist
+
+**Outcome:** An itinerary whose origin airport is in a blocked country costs a flat EUR 45 more. The blocked-country list is a configuration property.
+
+**Scope:**
+- Domain ports `AirportDirectory` (IATA code to ISO country) and `BlockedCountries`, and a pure rule `FuelSurchargePolicy`: a flat fee, charged once per itinerary, triggered only by the origin of the first segment, and added after the markup (the fee is not marked up).
+- Airport reference data in a classpath CSV (`reference/airports.csv`) with the 12 mock airports, validated at startup.
+- Settings `pricing.fuel-surcharge.blocked-countries` (a list of ISO alpha-2 codes, empty by default) and `pricing.fuel-surcharge.amount` (45.00 by default), validated at startup. A change needs a restart.
+- `PricedItinerary` gains a `surcharge`. The `offer` table gains a `surcharge` column through a new additive migration, `V2__offer_surcharge.sql`.
+- The API still returns only the final price, which includes the surcharge.
+
+**Non-goals:** No admin endpoint, no database-backed blocklist, no polled feed, no refresh without a restart. No per-segment or per-airport surcharge, and no surcharge for connection or destination airports. No cache invalidation: stored sets keep their prices until their TTL. No change to the mocks, the provider adapters or the frontend. Not the budget carrier markup (018).
+
+**Acceptance criteria:**
+- Given `PT` is blocked and an itinerary starts at `LIS`, when searched, then its price is exactly 45.00 higher than with an empty blocklist.
+- Given an itinerary that only connects through, or arrives at, a blocked country, when searched, then no surcharge is added.
+- Given an airport that the reference file does not know, when searched, then no surcharge is added and one warning is logged for that code.
+- Given base 100.00, markup 5% and a blocked origin, when priced, then the final price is 150.00.
+- Given an invalid country code or amount in the settings, when the backend starts, then it fails with a message naming the setting and the value.
+- Given a result set that is stored and read back, when read, then base price, markup, surcharge and final price are unchanged.
+
+**Dependencies:** 007, 008, 012.
+
+**Risks and open questions:** A blocklist change is visible only after a restart and after stored sets expire (accepted, recorded in the ADR). The surcharge is in euros, in line with the single-currency assumption. The airport file must cover every airport the providers can return, or the surcharge is skipped with a warning.
+
+**Requirements covered:** F2 (pricing rules), N1.
+
+**Tests and verification:** Unit and seeded property tests of the rule and the final price formula. Reference file and configuration tests. A Testcontainers store round trip and a migration check. API tests for the 45.00 difference and for the absence of the surcharge in the JSON. `ArchitectureTest` unchanged.
+
+**Documentation updates:** ADR `0016-fuel-surcharge-and-country-blocklist.md` (rule, reference data source, blocklist source, rejected alternatives, restart and staleness trade-offs). `SOLUTION.md` pricing rules and the `offer` table. AI_WORKFLOW entry.
+
+### 018_budget_carrier_markup
+
+**Outcome:** An itinerary with at least one Budget Carrier segment is marked up 12% instead of 5%.
+
+**Scope:**
+- Domain port `CarrierDirectory` (carrier code to `BUDGET` or `FULL_SERVICE`) and a pure rule `MarkupPolicy`: one budget segment anywhere gives the budget markup, which replaces the standard markup.
+- Carrier reference data in a classpath CSV (`reference/carriers.csv`) with the 8 mock carriers (`FR`, `U2` and `VY` are budget), validated at startup. The CSV reading code shared with 017 moves into a small helper.
+- Setting `pricing.budget-markup-percent` (12 by default) next to `pricing.markup-percent` (5 by default), both validated from 0 to 100 at startup. A change needs a restart.
+- `SearchFlights` takes a `MarkupPolicy` instead of a single `Markup`. `PricedItinerary` and the store already record the applied markup per itinerary, so no schema change.
+
+**Non-goals:** No markup per route, provider or date. No blended markup for mixed itineraries. No admin endpoint, no database-backed carrier types and no refresh without a restart. No cache invalidation. No change to the mocks, the provider adapters, the API shape or the frontend. Not the fuel surcharge (017).
+
+**Acceptance criteria:**
+- Given an itinerary flown only by `IB` with base 100.00, when priced, then the final price is 105.00.
+- Given an itinerary flown only by `FR` with base 100.00, when priced, then the final price is 112.00 and the stored markup is 12.
+- Given an itinerary with an `IB` segment and an `FR` segment, when priced, then the 12% markup applies.
+- Given an `FR` itinerary from a blocked origin with base 100.00, when priced, then the final price is 157.00 (the surcharge is not marked up).
+- Given a carrier that the reference file does not know, when priced, then it counts as not budget and one warning is logged for that code.
+- Given an invalid `pricing.budget-markup-percent`, when the backend starts, then it fails with a message naming the setting and the value.
+
+**Dependencies:** 017.
+
+**Risks and open questions:** The compose demo catalogue has one itinerary, and its carrier decides whether the 12% case is visible there. Task 4.3 checks it and plans a larger demo catalogue or a stub provider if needed. A budget markup lower than the standard one is allowed because it is a business decision. A carrier change or percentage change is visible only after a restart and after stored sets expire.
+
+**Requirements covered:** F2 (markup), N1.
+
+**Tests and verification:** Unit and seeded property tests of the policy and of the combined final price formula. Reference file and configuration tests. A Testcontainers test that one set holds mixed markups. API tests for the 112.00 price and the absence of the markup in the JSON. `ArchitectureTest` unchanged.
+
+**Documentation updates:** ADR `0017-budget-carrier-markup.md` (any-segment rule, rejected alternatives for mixed itineraries, carrier data source, trade-offs). `SOLUTION.md` pricing rules and the Markup assumption. AI_WORKFLOW entry.
+
 ## Requirement traceability
 
 Requirement IDs extracted from `docs/ASSIGNMENT.md`:
@@ -648,11 +716,11 @@ Mapping to iterations:
 | Requirement | Iterations | Notes |
 |---|---|---|
 | F1 | 001, 002, 003, 005, 009, 010 | Mocks, adapters, concurrency, configurable mock volume, failure simulation, resilience. |
-| F2 | 007, 008 | Dedup with cheapest and markup, validation. |
+| F2 | 007, 008, 017, 018 | Dedup with cheapest and markup, validation, then the revenue management pricing rules (fuel surcharge, budget carrier markup). |
 | F3 | 005, 012, 013, 015, 016 | Mock volume settings, result store and cache, pagination, stampede, large volumes, tuning, measurement. |
 | F4 | 004, 013, 014, 016 | Basic API, keyset pagination, filters, indexes. |
 | F5 | 006, 011, 014 | Minimal page, route column, then filters and paging in 014. |
-| N1 | 000, 002, 003, 007, 008, 012 | Architecture test in 002. Each spec keeps domain rules framework-free, and the store stays behind a port. |
+| N1 | 000, 002, 003, 007, 008, 012, 017, 018 | Architecture test in 002. Each spec keeps domain rules framework-free, and the store stays behind a port. |
 | N2 | 009, 010, 014, 015, 016 | Failure simulation, resilience, visible partial results, stale policy, miss time versus timeouts, measurement. |
 | N3 | 000, 001, 006, 012 | Compose stack grows with each spec (Postgres from 012). |
 | D1 | 000 (test setup), every spec (tests) | |
@@ -699,3 +767,4 @@ Every spec maps to at least one requirement.
 | 2026-12-13 | Merged `014_search_filters` and `015_page_filters_pagination_states` into `014_search_filters_and_ui` (Milestone M2): the filters API and the UI that exposes filters and paging are one spec, because neither is useful without the other. Every later spec shifted down by one (`016_large_dataset_mocks` is now 015, up to `020_solution_report_final`, now 019; 20 specs, 000 to 019). Stage ranges became 000 to 006, 007 to 014 and 015 to 019. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 013 exist and only specs not yet created were renumbered. | Author request: filters without the UI, or the UI without filters, do not make sense on their own. |
 | 2026-12-13 | Dropped `015_large_dataset_mocks` as a standalone spec and merged `017_database_optimisation` and `018_performance_validation` with its backend work into `016_performance_tuning_and_validation`: one benchmark harness first, then streaming parsers, batched bulk inserts and the memory bound on the miss path, then tuning from measurements, then validation at 100k to 1M. `016_cache_stampede_and_stale_policy` became 015 and `019_solution_report_final` became 017. Stage 3 is now 015 to 017 (18 specs, 000 to 017). Stage ranges became 000 to 006, 007 to 014 and 015 to 017. Earlier change-log rows keep the numbers valid when they were written. No existing spec folder number was reused: folders 000 to 014 exist and only specs not yet created were renumbered. | Author request: the 1M mock volume is already covered by the 005 settings and was run manually, so a mock spec added nothing. Tuning and validation are one measurement loop that needs one harness. |
 | 2026-12-13 | Dropped `017_solution_report_final`. Stage 3 is now 015 and 016 (17 specs, 000 to 016). The final `SOLUTION.md` (shorter, three sections as in the assignment) and the README were written directly, without a spec. No spec folder 017 ever existed, so no number was reused. | Author decision: the final report is documentation, not a feature, so it does not need the spec flow. |
+| 2026-12-15 | Added Stage 4 (revenue management pricing rules) with two specs after M3: `017_dynamic_fuel_surcharge_blocklist` (a flat EUR 45 fee, charged once per itinerary and added after the markup, when the origin airport is in a country on a blocklist set by `pricing.fuel-surcharge.blocked-countries`) and `018_budget_carrier_markup` (12% instead of 5% when any segment is flown by a Budget Carrier, setting `pricing.budget-markup-percent`). 19 specs, 000 to 018. The spec 007 non-goal "no dynamic markup rules" is superseded: 017 adds a rule-based surcharge and 018 makes the markup depend on the carriers of the itinerary. Airport countries and carrier types are static classpath reference data, and the mocks, providers, API shape and frontend do not change. A blocklist, carrier or percentage change needs a restart, and stored result sets keep their prices until their TTL. No existing spec number was reused. | Requirements update from the revenue management team. Author decisions: static reference data, blocklist as a property, origin airport triggers the fee, one budget segment is enough, and the cache is not invalidated. |

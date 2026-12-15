@@ -1,0 +1,560 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Define the ports in `com.ota.domain`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342909901
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342914472
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342942102
+      }
+    ],
+    "1.2 Add `reference/airports.csv` to `backend/src/main/resources`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342909952
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342916895
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342942907
+      }
+    ],
+    "1.3 Implement `ClasspathAirportDirectory` in `com.ota.infrastructure.reference`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342909988
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342948276
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343168914
+      }
+    ],
+    "1.4 Write property test: the reference file is accepted or rejected as a whole": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910061
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343174504
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343232338
+      }
+    ],
+    "1.5 Write example tests for `ClasspathAirportDirectory`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910103
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343176397
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343233171
+      }
+    ],
+    "2.1 Add `Money plus(Money other)` to `Money`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910137
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342918237
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342943382
+      }
+    ],
+    "2.2 Implement `FuelSurchargePolicy` in `com.ota.domain`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910169
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342950979
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343169708
+      }
+    ],
+    "2.3 Write property test: the surcharge is charged if and only if the origin country is blocked": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910196
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343178796
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343233937
+      }
+    ],
+    "2.4 Write property test: the surcharge depends only on the origin": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910228
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343180955
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343234725
+      }
+    ],
+    "2.5 Write example tests for `FuelSurchargePolicy` and `Money.plus`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910267
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343182959
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343235192
+      }
+    ],
+    "3.1 Extend `PricedItinerary` with `surcharge`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910294
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342953955
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343170128
+      }
+    ],
+    "3.2 Write property test: the final price follows the surcharge formula": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910320
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343240522
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343269675
+      }
+    ],
+    "3.3 Write example tests for `PricedItinerary`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910354
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343242353
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343269044
+      }
+    ],
+    "4. Checkpoint: domain rules": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910421
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343272054
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343788955
+      }
+    ],
+    "5.1 Add `db/migration/V2__offer_surcharge.sql`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910459
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343792074
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343850108
+      }
+    ],
+    "5.2 Update `PostgresResultStore` and `OfferRowMapper`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910493
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343854037
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344175920
+      }
+    ],
+    "5.3 Update `ResultStoreMigrationTest` for the new column": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910539
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344179042
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344269166
+      }
+    ],
+    "5.4 Write property test: the store round trip keeps the price components": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910572
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344181435
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344266847
+      }
+    ],
+    "6.1 Add the settings and the adapters": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910620
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343795681
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343850673
+      }
+    ],
+    "6.2 Pass the policy to `SearchFlights`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910653
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343856161
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344175210
+      }
+    ],
+    "6.3 Write configuration tests for the two settings": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910687
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344183538
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344268449
+      }
+    ],
+    "6.4 Write property test: the use case prices every kept itinerary with its origin's surcharge": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910726
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344185939
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344266061
+      }
+    ],
+    "6.5 Write example tests for the use case and the API": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910759
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344188133
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344267654
+      }
+    ],
+    "7. Checkpoint: full backend suite": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910805
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344273648
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344705766
+      }
+    ],
+    "8.1 Write `docs/adr/0016-fuel-surcharge-and-country-blocklist.md` from the template and add it to the ADR index": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910838
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344709733
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345219783
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345265109
+      }
+    ],
+    "8.2 Update `SOLUTION.md`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910873
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344711630
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345221758
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345265926
+      }
+    ],
+    "8.3 Update `ROADMAP.md` and `README.md`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910910
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344713474
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345223650
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345266622
+      }
+    ],
+    "8.4 Add the 017 entry to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910943
+      },
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344715399
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345225507
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345267158
+      }
+    ],
+    "9. Final checkpoint: full verification": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797342910977
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345270339
+      },
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345644613
+      }
+    ],
+    "1. Airport reference data and the ports": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343233198
+      }
+    ],
+    "2. Fuel surcharge rule": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343235236
+      }
+    ],
+    "3. Surcharge in the priced itinerary": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797343269701
+      }
+    ],
+    "6. Wire the rule into the search, the configuration and the API": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344268480
+      }
+    ],
+    "5. Persist the surcharge": [
+      {
+        "executionId": "1957d0e1-cace-47d9-aefc-2e13aeab17b9",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797344269199
+      }
+    ],
+    "8. Documentation": [
+      {
+        "executionId": "b8628a69-0830-46ca-80a4-546cc8a7ed91",
+        "chatSessionId": "sess_bd5b2ea9-4fc1-4e65-9164-1d3af8b108ee",
+        "timestamp": 1797345267186
+      }
+    ]
+  }
+}

@@ -65,7 +65,7 @@ class SearchFlightsOutcomesPropertyTest {
         AggregatedResult result;
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO),
-                    TestValidators.acceptAll()).search(SEARCH);
+                    TestValidators.acceptAll(), TestPolicies.noSurcharge()).search(SEARCH);
         }
 
         assertThat(result.outcomes()).as("one outcome per provider, seed %d", seed).hasSize(ids.length);

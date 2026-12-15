@@ -129,7 +129,7 @@ class MalformedPayloadLeavesNoOffersPropertyTest {
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             SearchFlights engine = new SearchFlights(providers, executor, Duration.ofSeconds(10),
-                    new Markup(BigDecimal.ZERO), TestValidators.acceptAll());
+                    new Markup(BigDecimal.ZERO), TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
 
             // The malformed Provider is reported FAILED and the healthy ones are not affected.
             List<ProviderOutcome> outcomes = engine.search(SEARCH).outcomes();

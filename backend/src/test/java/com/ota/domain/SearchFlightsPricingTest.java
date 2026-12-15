@@ -132,7 +132,7 @@ class SearchFlightsPricingTest {
 
     private AggregatedResult search(FlightProvider... providers) {
         return new SearchFlights(List.of(providers), executor, TIMEOUT, MARKUP,
-                TestValidators.acceptAll()).search(SEARCH);
+                TestValidators.acceptAll(), TestPolicies.noSurcharge()).search(SEARCH);
     }
 
     private static ProviderOffer offer(ProviderId provider, String offerId, String flightNumber, String price) {

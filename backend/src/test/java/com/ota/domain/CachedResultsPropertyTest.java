@@ -129,9 +129,9 @@ class CachedResultsPropertyTest {
     private static PricedItinerary itinerary(String id, BigDecimal finalAmount) {
         FlightSegment segment = new FlightSegment("IB", "Iberia", "IB100", "MAD", "BCN",
                 Instant.parse("2030-01-01T08:00:00Z"), Instant.parse("2030-01-01T10:00:00Z"));
-        Money base = new Money(BigDecimal.valueOf(100, 2), "EUR");
+        Money base = new Money(finalAmount, "EUR");
         ProviderOffer offer = new ProviderOffer(ProviderId.ALPHA, "o-" + id, List.of(segment), base);
-        return new PricedItinerary(id, offer, base, BigDecimal.ZERO, new Money(finalAmount, "EUR"));
+        return new PricedItinerary(id, offer, base, BigDecimal.ZERO, new Money(BigDecimal.ZERO, "EUR"), base);
     }
 
     private static List<ProviderOutcome> randomOutcomes(Random random, boolean atLeastOneSuccess) {

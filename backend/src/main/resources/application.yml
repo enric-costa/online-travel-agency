@@ -12,6 +12,9 @@ search:
 
 pricing:
   markup-percent: ${PRICING_MARKUP_PERCENT:5}
+  fuel-surcharge:
+    blocked-countries: ${PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES:}
+    amount: ${PRICING_FUEL_SURCHARGE_AMOUNT:45.00}
 validation:
   min-layover: ${VALIDATION_MIN_LAYOVER:PT30M}
   max-layover: ${VALIDATION_MAX_LAYOVER:PT12H}

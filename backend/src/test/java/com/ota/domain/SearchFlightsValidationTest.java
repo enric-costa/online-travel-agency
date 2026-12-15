@@ -184,7 +184,7 @@ class SearchFlightsValidationTest {
 
     private AggregatedResult search(FlightProvider... providers) {
         return new SearchFlights(List.of(providers), executor, TIMEOUT, MARKUP,
-                ItineraryValidator.standard(LayoverPolicy.defaults())).search(SEARCH);
+                ItineraryValidator.standard(LayoverPolicy.defaults()), TestPolicies.noSurcharge()).search(SEARCH);
     }
 
     private static ProviderOffer offer(ProviderId provider, String offerId, String flightNumber, String origin,

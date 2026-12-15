@@ -28,4 +28,16 @@ public record Money(BigDecimal amount, String currency) {
                     "Money currency must be 3 upper-case letters but was '" + currency + "'");
         }
     }
+
+    /** Adds two amounts of the same currency. */
+    public Money plus(Money other) {
+        if (other == null) {
+            throw new IllegalArgumentException("Money to add must not be null");
+        }
+        if (!currency.equals(other.currency)) {
+            throw new IllegalArgumentException(
+                    "Cannot add money in " + other.currency + " to money in " + currency);
+        }
+        return new Money(amount.add(other.amount), currency);
+    }
 }

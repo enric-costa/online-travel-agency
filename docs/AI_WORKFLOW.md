@@ -644,3 +644,45 @@ Only what is visible in the files is listed. The sub-agents' own reports were no
 - The compose smoke script renders `docker compose config` for the default and each preset, and the default equals the spec 015 values.
 - The k6 harness ran at 100k and 1m. The reports in `docs/performance/` give each Target with its verdict next to the Baseline_Run, with the plans and the environment.
 - Not verified: sizes beyond the measured profiles, other hardware than the one in the reports, several Backend instances, and any claim about real provider traffic, since all providers are mocks.
+
+## Entry 017: dynamic_fuel_surcharge_blocklist
+
+### Spec
+
+`.kiro/specs/017_dynamic_fuel_surcharge_blocklist/`. A flat EUR 45 fuel surcharge is added to an itinerary when the origin of its first segment is in a blocked country. The blocklist is the property `pricing.fuel-surcharge.blocked-countries` (empty by default) and the amount is `pricing.fuel-surcharge.amount` (45.00). Airport countries come from a classpath file, `reference/airports.csv`, read through the `AirportDirectory` and `BlockedCountries` ports. `FuelSurchargePolicy` lives in `com.ota.domain`. The final price is `round_HALF_UP(Base_Price × (1 + Markup_Percent / 100)) + Surcharge`. The surcharge is stored with each offer (additive Flyway migration) and is not exposed in the API. The decisions are in a new ADR, and `SOLUTION.md` and `ROADMAP.md` were updated.
+
+### Prompts used
+
+- Spec creation: a prompt asking for the spec of the dynamic fuel-surcharge rule requested by revenue management, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and the pricing and result store specs (007 and 012). It went through requirements, design and tasks, which were reviewed before execution.
+- Questions asked during spec creation, and the answers that shaped the rule:
+  - Where should the airport countries come from? The answer was a static classpath file in the backend, with no change to the mocks or the providers, since the provider payloads carry no country.
+  - Where should the blocklist live? The answer was a configuration property read at startup, behind a port so a later spec can swap it for a table or an endpoint. A change needs a restart.
+  - Is the fee marked up, and how often is it charged? The answer was that it is flat, added after the markup, charged once per itinerary, and triggered only by the origin of the first segment.
+  - What happens with an unknown origin airport? The answer was a surcharge of 0.00 and one warning per airport code.
+  - Which countries should the compose stack block by default? The user chose MAD and BCN, that is `ES`, so `docker-compose.yml` sets `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES` to `ES` by default. The application default stays empty, so only the compose demo shows the surcharge.
+- Execution: an orchestrated "run all tasks" prompt on spec 017. The orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`.
+- Task 8.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+
+- `spec-task-execution` sub-agents implemented each task and reported back. The orchestrator owned task status and sequencing.
+- `.kiro/steering/architecture.md`: the policy and the two ports are in `com.ota.domain` with no framework, file or JSON types. The CSV reader, the property binding and their validation are in `com.ota.infrastructure` and wired at the composition root. `ArchitectureTest` passed unchanged.
+- `.kiro/steering/engineering.md`: decimal arithmetic only, small reviewable increments, seeded property tests with no new library, and failing at startup with a message that names the setting.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `017`, no commits unless asked. No commit was made during the run.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+
+- Several agents ran Maven in `backend/` at the same time and shared `target/`, which produced false compile and test failures. This is the same pattern as in entries 003, 014 and 016. It was noticed because the failures disappeared on a re-run with nothing changed, and it was handled by running the Maven-heavy tasks one at a time.
+- `CachedSearchEndToEndTest` fails in the full backend suite. It was noted during the run and checked as pre-existing: it is not in the code touched by this spec. It was not fixed here, since it is outside the scope of spec 017, and it is recorded so that a reader does not attribute it to the surcharge.
+- Adding `surcharge` to `PricedItinerary` and a policy argument to `SearchFlights` broke the compilation of many existing tests, which build both directly. They were updated mechanically in the same change so that the suite compiles again.
+
+### How the output was verified
+
+- Domain tests: unit tests of `FuelSurchargePolicy` (blocked origin, blocked connection only, blocked destination only, unknown origin, empty blocklist, zero amount, lower-case codes) and `Money.plus`, and seeded property tests that the surcharge is charged if and only if the origin country is blocked, that it depends only on the origin, and that the final price follows the formula and its rounding.
+- Reference file and configuration tests: the shipped `airports.csv`, a malformed row, a duplicate code, an invalid country and a missing file, and the two settings (defaults, valid values, normalisation, startup failure that names the property).
+- Result store: a Testcontainers test of the new migration and a round trip that keeps the base price, markup, surcharge and final price.
+- Use case and API: an integration test through `SearchFlights` with fake providers and a fake directory, and API tests of the 45.00 difference and of the surcharge being absent from the JSON.
+- Full backend suite, with `ArchitectureTest` unchanged. The one failure is the pre-existing `CachedSearchEndToEndTest` described above.
+- Not verified: the stack by hand with `docker compose up --build` and the `ES` default in a browser, and several backend instances. Cached result sets keep their old prices until their TTL expires, which is the documented trade-off and was not exercised.

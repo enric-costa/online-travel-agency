@@ -262,10 +262,9 @@ class CachedFlightSearchFilterTest {
     private static PricedItinerary itinerary(String id, String carrier, int price) {
         FlightSegment segment = new FlightSegment(carrier, carrier + " Air", carrier + "100", "MAD", "BCN",
                 Instant.parse("2030-02-01T08:00:00Z"), Instant.parse("2030-02-01T10:00:00Z"));
-        Money base = new Money(BigDecimal.valueOf(100, 2), "EUR");
+        Money base = new Money(BigDecimal.valueOf(price * 100L, 2), "EUR");
         ProviderOffer offer = new ProviderOffer(ProviderId.ALPHA, "o-" + id, List.of(segment), base);
-        return new PricedItinerary(id, offer, base, BigDecimal.ZERO,
-                new Money(BigDecimal.valueOf(price * 100L, 2), "EUR"));
+        return new PricedItinerary(id, offer, base, BigDecimal.ZERO, new Money(BigDecimal.ZERO, "EUR"), base);
     }
 
     private static final class FakeLive implements FlightSearcher {

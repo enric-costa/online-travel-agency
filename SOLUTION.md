@@ -92,13 +92,28 @@ The per-spec record of prompts, agents used, what the AI got wrong, how it was c
 | Time | All times are UTC. Layovers and identity use instants, not local airport times. |
 | Identity | Two offers are the same itinerary if every segment has the same carrier code, flight number, origin, destination and departure instant, in order. Arrival, carrier name, price and provider are ignored. Matching is exact, with no tolerance. |
 | Cheapest | The lowest base price wins. Ties go to ALPHA, then BETA, then GAMMA, so the result does not depend on which call finished first. |
-| Markup | One global 5% (`pricing.markup-percent`), applied once to the winner, `BigDecimal`, rounded half up to two decimals. The API shows only the final price. |
+| Markup | One global 5% (`pricing.markup-percent`), applied once to the winner, `BigDecimal`, rounded half up to two decimals. A flat fuel surcharge is added after the markup (see [Pricing rules](#pricing-rules)). The API shows only the final price. |
 | Validation | An offer is rejected if a segment arrives before it departs, a segment has the same origin and destination, the route is broken, segments overlap, or a layover is under 30 minutes or over 12 hours. A connection is valid only at the same IATA airport. Validation runs before the cheapest selection, so an invalid cheap offer cannot hide a valid one. |
 | Providers | A partial answer is better than no answer. Total failure is a 503, not an empty 200. |
-| Freshness | A cached result may be up to 5 minutes old (30 seconds if a provider failed). Markup and validation settings are baked into stored sets. |
+| Freshness | A cached result may be up to 5 minutes old (30 seconds if a provider failed). Markup, surcharge and validation settings are baked into stored sets, so a changed blocklist reaches users only when the old sets expire. |
 | Search | Origin, destination and date are mandatory. Results are ordered by final price, then itinerary id. `maxPrice` is inclusive and on the final price. A carrier filter matches an offer if any of its segments is flown by that carrier. The page size is a server setting (25). |
 | Mocks | Deterministic by seed. A shared itinerary has identical segment data in every provider and differs only by price. They also emit deliberately invalid itineraries. |
 | Mocks are simple on purpose | Each mock generates its catalogue in memory at startup and has no database. It only filters by origin, destination and date. It does not filter by price or carrier and it has no pagination: it returns every match in one response. This keeps the mocks easy to write and to trust, and puts the complexity the assignment asks us to solve (large responses, filtering, keyset pagination, memory bounds) in the backend, where it is tested. Real providers may offer more, but the backend does not rely on it. |
+
+#### Pricing rules
+
+The final price of an itinerary is:
+
+`final price = round_HALF_UP(base price × (1 + markup / 100)) + surcharge`
+
+- **Fuel surcharge.** A flat fee, 45.00 euros by default. It is charged once per itinerary, only when the origin of the first segment is in a blocked country. A blocked connection or destination does not trigger it, and the fee is not marked up. With no blocked country the price is the same as before. Example: base 224.67 gives 235.90 with no surcharge and 280.90 with it.
+- **Two settings.** `pricing.fuel-surcharge.blocked-countries` is a list of ISO country codes (env `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES`), and `pricing.fuel-surcharge.amount` is the fee (env `PRICING_FUEL_SURCHARGE_AMOUNT`, default `45.00`). A bad value stops the backend at startup. Both are read at startup, so a change needs a restart.
+- **Defaults differ on purpose.** The backend's own default blocklist is empty, so no surcharge is charged unless it is set. `docker-compose.yml` defaults it to `ES`, so in the demo stack itineraries from MAD and BCN carry the 45.00 surcharge.
+- **Reference file.** The country of each airport comes from `reference/airports.csv` (header `iata,country`, the 12 mock airports), loaded and validated at startup. The provider payloads carry no country, so the mocks and parsers do not change.
+- **Unknown airport.** If the origin is not in the file, no surcharge is charged, the search still works, and one warning per airport code is logged so the file can be extended.
+- **API.** `price` is the final price and already includes the surcharge. The surcharge is not a separate field. `maxPrice`, ordering and pagination use the final price.
+- **Demo.** Start the stack with `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES=PT docker compose up`, then search `LIS` to `FCO`. The prices are 45.00 higher than with the variable set to an empty value, and a search from `FCO` to `LIS` is unchanged.
+- **Staleness trade-off.** Stored result sets keep the prices they were built with until their TTL (5 minutes, 30 seconds for partial sets), so a new blocklist is seen in full only after the old sets expire. A change needs a restart. This is accepted because a hot reload would not show new prices sooner. See [ADR 0016](docs/adr/0016-fuel-surcharge-and-country-blocklist.md).
 
 ### 1.4 Testing strategy
 
@@ -135,7 +150,7 @@ What is not covered: no automated end-to-end test boots the whole `docker compos
 | Table | Holds | Key and indexes |
 |---|---|---|
 | `result_set` | One row per search: key (date, origin, destination), status `building`/`ready`, partial flag, offer count, `created_at`, `expires_at`, and the status and elapsed time of each provider as a small `jsonb` array | Lookup index on the key, expiry index |
-| `offer` | One row per deduplicated itinerary, with final price, base price, markup, winning provider, segments | Primary key (`result_set_id`, `id`), keyset index (`result_set_id`, `final_price`, `id`) |
+| `offer` | One row per deduplicated itinerary, with final price, base price, markup, `surcharge` (flat fuel fee, `0.00` when none, added by migration V2), winning provider, segments | Primary key (`result_set_id`, `id`), keyset index (`result_set_id`, `final_price`, `id`) |
 | `offer_carrier` | One row per distinct carrier of an offer, with the final price denormalised | Primary key (`result_set_id`, `offer_id`, `carrier_code`), keyset index (`result_set_id`, `carrier_code`, `final_price`, `offer_id`) |
 
 The `id` column uses `collate "C"`, so SQL order equals the Java string order and a page boundary is the same in memory and in the database.

@@ -98,6 +98,7 @@ class ItinerariesStaleApiTest {
                 Instant.parse("2026-06-01T08:00:00Z"), Instant.parse("2026-06-01T09:15:00Z"));
         return PricedItinerary.of(
                 new ProviderOffer(ProviderId.ALPHA, "A-1", List.of(segment), new Money(new BigDecimal("100.00"), "EUR")),
-                new Markup(BigDecimal.TEN));
+                new Markup(BigDecimal.TEN),
+                new Money(BigDecimal.ZERO, "EUR"));
     }
 }

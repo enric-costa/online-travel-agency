@@ -68,7 +68,7 @@ class SearchRequestForwardingPropertyTest {
         try {
             SearchFlights searchFlights = new SearchFlights(List.of(recording), executor, Duration.ofSeconds(5),
                     new Markup(java.math.BigDecimal.ZERO),
-                    com.ota.domain.TestValidators.acceptAll());
+                    com.ota.domain.TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
             MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ItinerariesController(new com.ota.domain.UnpagedFlightSearch(searchFlights), new CursorCodec("test-secret"))).build();
 
             mockMvc.perform(get("/api/itineraries")

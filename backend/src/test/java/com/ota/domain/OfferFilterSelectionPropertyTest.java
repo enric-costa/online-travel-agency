@@ -75,8 +75,7 @@ class OfferFilterSelectionPropertyTest {
         // Prices drawn from a small range so that offers sit exactly on the max price boundary.
         Money base = new Money(price(random, 0, 500), "EUR");
         ProviderOffer providerOffer = new ProviderOffer(ProviderId.values()[0], "O" + index, segments, base);
-        Money finalPrice = new Money(price(random, 0, 500), "EUR");
-        return new PricedItinerary("I" + index, providerOffer, base, BigDecimal.ZERO, finalPrice);
+        return new PricedItinerary("I" + index, providerOffer, base, BigDecimal.ZERO, new Money(BigDecimal.ZERO, "EUR"), base);
     }
 
     private static FlightSegment segment(Random random, int index) {

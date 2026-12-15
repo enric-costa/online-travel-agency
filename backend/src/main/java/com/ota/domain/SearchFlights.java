@@ -38,15 +38,18 @@ public final class SearchFlights implements FlightSearcher {
     private final Duration providerTimeout;
     private final Markup markup;
     private final ItineraryValidator validator;
+    private final FuelSurchargePolicy fuelSurchargePolicy;
     private final long maxInMemoryOffers;
 
     public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout,
-                         Markup markup, ItineraryValidator validator) {
-        this(providers, executor, providerTimeout, markup, validator, DEFAULT_MAX_IN_MEMORY_OFFERS);
+                         Markup markup, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy) {
+        this(providers, executor, providerTimeout, markup, validator, fuelSurchargePolicy,
+                DEFAULT_MAX_IN_MEMORY_OFFERS);
     }
 
     public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout,
-                         Markup markup, ItineraryValidator validator, long maxInMemoryOffers) {
+                         Markup markup, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy,
+                         long maxInMemoryOffers) {
         if (providers == null || providers.isEmpty() || providers.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("providers must not be empty or contain null");
         }
@@ -68,6 +71,9 @@ public final class SearchFlights implements FlightSearcher {
         if (validator == null) {
             throw new IllegalArgumentException("validator must not be null");
         }
+        if (fuelSurchargePolicy == null) {
+            throw new IllegalArgumentException("fuelSurchargePolicy must not be null");
+        }
         if (maxInMemoryOffers < 1) {
             throw new IllegalArgumentException("maxInMemoryOffers must be positive but was " + maxInMemoryOffers);
         }
@@ -77,6 +83,7 @@ public final class SearchFlights implements FlightSearcher {
         this.providerTimeout = providerTimeout;
         this.markup = markup;
         this.validator = validator;
+        this.fuelSurchargePolicy = fuelSurchargePolicy;
     }
 
     /**
@@ -100,7 +107,7 @@ public final class SearchFlights implements FlightSearcher {
             }
         }
         List<PricedItinerary> itineraries = CheapestOffers.select(valid).stream()
-                .map(offer -> PricedItinerary.of(offer, markup))
+                .map(offer -> PricedItinerary.of(offer, markup, fuelSurchargePolicy.surchargeFor(offer)))
                 .toList();
         LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, rejected %d invalid %s, dropped %d duplicates"
                 .formatted(search, run.stats().received, run.stats().rejected, run.stats().rejectedPerRule,

@@ -1,16 +1,5 @@
 package com.ota.infrastructure.store;
 
-import com.ota.domain.Direction;
-import com.ota.domain.OfferFilter;
-import com.ota.domain.PricedItinerary;
-import com.ota.domain.ProviderId;
-import com.ota.domain.ProviderOutcome;
-import com.ota.domain.ReadySetRef;
-import com.ota.domain.ResultSet;
-import com.ota.domain.ResultStore;
-import com.ota.domain.SearchKey;
-import com.ota.domain.SortPosition;
-import com.ota.domain.StoredPage;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -24,11 +13,25 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
 import javax.sql.DataSource;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import com.ota.domain.Direction;
+import com.ota.domain.OfferFilter;
+import com.ota.domain.PricedItinerary;
+import com.ota.domain.ProviderId;
+import com.ota.domain.ProviderOutcome;
+import com.ota.domain.ReadySetRef;
+import com.ota.domain.ResultSet;
+import com.ota.domain.ResultStore;
+import com.ota.domain.SearchKey;
+import com.ota.domain.SortPosition;
+import com.ota.domain.StoredPage;
 
 /**
  * Postgres implementation of {@link ResultStore}.
@@ -287,8 +290,8 @@ public class PostgresResultStore implements ResultStore {
         template.batchUpdate("""
                         insert into offer
                             (result_set_id, id, final_price, base_price, currency, markup_percent,
-                             provider, provider_offer_id, segments)
-                        values (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""",
+                             surcharge, provider, provider_offer_id, segments)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""",
                 chunk,
                 chunk.size(),
                 (ps, o) -> {
@@ -298,9 +301,10 @@ public class PostgresResultStore implements ResultStore {
                     ps.setBigDecimal(4, o.basePrice().amount());
                     ps.setString(5, o.finalPrice().currency());
                     ps.setBigDecimal(6, o.markupPercent());
-                    ps.setString(7, o.offer().provider().name());
-                    ps.setString(8, o.offer().offerId());
-                    ps.setString(9, rows.segmentsJson(o.offer().segments()));
+                    ps.setBigDecimal(7, o.surcharge().amount());
+                    ps.setString(8, o.offer().provider().name());
+                    ps.setString(9, o.offer().offerId());
+                    ps.setString(10, rows.segmentsJson(o.offer().segments()));
                 });
         List<Object[]> carriers = chunk.stream()
                 .flatMap(o -> rows.carriersOf(o).stream()

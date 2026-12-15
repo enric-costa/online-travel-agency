@@ -62,7 +62,7 @@ class ItinerariesValidationApiTest {
                             FakeFlightProvider.throwing(ProviderId.GAMMA, new ProviderCommunicationException(
                                     ProviderId.GAMMA, OptionalInt.empty(), "gamma down", null))),
                     executor, Duration.ofSeconds(2), new Markup(new BigDecimal("5")),
-                    ItineraryValidator.standard(LayoverPolicy.defaults()));
+                    ItineraryValidator.standard(LayoverPolicy.defaults()), com.ota.domain.TestPolicies.noSurcharge());
         }
 
         private static List<ProviderOffer> alphaOffers(String date) {

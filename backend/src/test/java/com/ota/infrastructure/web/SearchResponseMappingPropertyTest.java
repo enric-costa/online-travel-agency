@@ -83,7 +83,7 @@ class SearchResponseMappingPropertyTest {
 
     private static AggregatedResult randomResult(Random random) {
         List<PricedItinerary> offers = IntStream.range(0, random.nextInt(11))
-                .mapToObj(i -> PricedItinerary.of(randomOffer(random, i), new Markup(new BigDecimal("7.5"))))
+                .mapToObj(i -> PricedItinerary.of(randomOffer(random, i), new Markup(new BigDecimal("7.5")), new Money(BigDecimal.ZERO, "EUR")))
                 .toList();
         ProviderOutcome.Status[] statuses = ProviderOutcome.Status.values();
         List<ProviderOutcome> outcomes = IntStream.range(0, random.nextInt(ProviderId.values().length + 1))

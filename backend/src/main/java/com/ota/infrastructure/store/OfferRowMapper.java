@@ -1,16 +1,18 @@
 package com.ota.infrastructure.store;
 
-import com.ota.domain.FlightSegment;
-import com.ota.domain.Money;
-import com.ota.domain.PricedItinerary;
-import com.ota.domain.ProviderId;
-import com.ota.domain.ProviderOffer;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
+
+import com.ota.domain.FlightSegment;
+import com.ota.domain.Money;
+import com.ota.domain.PricedItinerary;
+import com.ota.domain.ProviderId;
+import com.ota.domain.ProviderOffer;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,7 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
 final class OfferRowMapper {
 
     static final String SELECT_COLUMNS =
-            "id, final_price, base_price, currency, markup_percent, provider, provider_offer_id, segments";
+            "id, final_price, base_price, currency, markup_percent, surcharge, provider, provider_offer_id, segments";
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -58,7 +60,8 @@ final class OfferRowMapper {
                 rs.getString("provider_offer_id"),
                 segmentsFrom(rs.getString("segments")),
                 base);
-        return new PricedItinerary(rs.getString("id"), offer, base, markupPercent(rs), finalPrice);
+        return new PricedItinerary(rs.getString("id"), offer, base, markupPercent(rs),
+                new Money(rs.getBigDecimal("surcharge"), currency), finalPrice);
     }
 
     private static BigDecimal markupPercent(ResultSet rs) throws SQLException {

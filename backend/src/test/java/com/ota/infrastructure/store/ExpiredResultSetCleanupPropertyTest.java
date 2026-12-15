@@ -132,7 +132,8 @@ class ExpiredResultSetCleanupPropertyTest {
                 departure, departure.plus(Duration.ofHours(2)));
         Money base = new Money(BigDecimal.valueOf(10_000, 2), "EUR");
         ProviderOffer offer = new ProviderOffer(ProviderId.values()[0], "offer-" + id, List.of(segment), base);
-        return new PricedItinerary(id, offer, base, BigDecimal.TEN, new Money(BigDecimal.valueOf(11_000, 2), "EUR"));
+        return new PricedItinerary(id, offer, base, BigDecimal.TEN, new Money(BigDecimal.ZERO, "EUR"),
+                new Money(BigDecimal.valueOf(11_000, 2), "EUR"));
     }
 
     private static List<ProviderOutcome> outcomes() {

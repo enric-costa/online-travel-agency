@@ -416,7 +416,7 @@ class PostgresResultStoreTest {
         Money base = new Money(BigDecimal.valueOf(10_000L * (1 + random.nextInt(5)) + random.nextInt(3), 2), "EUR");
         ProviderOffer offer = new ProviderOffer(
                 ProviderId.values()[random.nextInt(ProviderId.values().length)], "offer-" + id, segments, base);
-        return new PricedItinerary(id, offer, base, markup.percent(), markup.applyTo(base));
+        return new PricedItinerary(id, offer, base, markup.percent(), new Money(BigDecimal.ZERO, "EUR"), markup.applyTo(base));
     }
 
     /** A percent in 0..100 without trailing zeros, e.g. 0, 5, 7.5, 12.25, 3.125, 100. */

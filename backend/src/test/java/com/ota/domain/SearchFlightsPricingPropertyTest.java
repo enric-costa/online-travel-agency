@@ -54,12 +54,12 @@ class SearchFlightsPricingPropertyTest {
         }
 
         List<PricedItinerary> expected = CheapestOffers.select(answered).stream()
-                .map(offer -> PricedItinerary.of(offer, markup))
+                .map(offer -> PricedItinerary.of(offer, markup, new Money(BigDecimal.ZERO, "EUR")))
                 .toList();
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             SearchFlights searchFlights = new SearchFlights(providers, executor, TIMEOUT, markup,
-                    TestValidators.acceptAll());
+                    TestValidators.acceptAll(), TestPolicies.noSurcharge());
             List<PricedItinerary> first = searchFlights.search(SEARCH).itineraries();
             List<PricedItinerary> second = searchFlights.search(SEARCH).itineraries();
 

@@ -27,7 +27,8 @@ class PaginationModelTest {
         Money price = new Money(new BigDecimal("100.00"), "EUR");
         PricedItinerary priced = PricedItinerary.of(
                 new ProviderOffer(ProviderId.ALPHA, "A-1", List.of(segment), price),
-                new Markup(new BigDecimal("5")));
+                new Markup(new BigDecimal("5")),
+                new Money(BigDecimal.ZERO, "EUR"));
 
         SortPosition position = SortPosition.of(priced);
 

@@ -191,6 +191,6 @@ class PostgresResultStoreFilteredTraversalPropertyTest {
         Money base = new Money(BigDecimal.valueOf(10_000L * (1 + random.nextInt(distinctPrices)), 2), "EUR");
         ProviderOffer offer = new ProviderOffer(
                 ProviderId.values()[random.nextInt(ProviderId.values().length)], "offer-" + id, segments, base);
-        return new PricedItinerary(id, offer, base, markup.percent(), markup.applyTo(base));
+        return new PricedItinerary(id, offer, base, markup.percent(), new Money(BigDecimal.ZERO, "EUR"), markup.applyTo(base));
     }
 }

@@ -53,7 +53,7 @@ class SearchResponseOfferFieldsPropertyTest {
         Random random = new Random(seed);
         BigDecimal percentage = BigDecimal.valueOf(random.nextInt(5_001), 2);
         List<PricedItinerary> itineraries = IntStream.range(0, random.nextInt(11))
-                .mapToObj(i -> PricedItinerary.of(randomOffer(random, i), new Markup(percentage)))
+                .mapToObj(i -> PricedItinerary.of(randomOffer(random, i), new Markup(percentage), new Money(BigDecimal.ZERO, "EUR")))
                 .toList();
 
         JsonNode root = jsonMapper.readTree(jsonMapper.writeValueAsString(

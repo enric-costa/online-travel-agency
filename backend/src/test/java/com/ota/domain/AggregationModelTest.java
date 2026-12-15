@@ -21,7 +21,7 @@ class AggregationModelTest {
     }
 
     private static PricedItinerary itinerary() {
-        return PricedItinerary.of(offer(), new Markup(new BigDecimal("5")));
+        return PricedItinerary.of(offer(), new Markup(new BigDecimal("5")), new Money(BigDecimal.ZERO, "EUR"));
     }
 
     private static ProviderOutcome outcome() {

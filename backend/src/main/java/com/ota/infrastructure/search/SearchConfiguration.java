@@ -11,11 +11,16 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.ota.domain.AirportDirectory;
+import com.ota.domain.BlockedCountries;
 import com.ota.domain.FlightProvider;
+import com.ota.domain.FuelSurchargePolicy;
 import com.ota.domain.ItineraryValidator;
 import com.ota.domain.LayoverPolicy;
 import com.ota.domain.Markup;
 import com.ota.domain.SearchFlights;
+import com.ota.infrastructure.reference.ClasspathAirportDirectory;
+import com.ota.infrastructure.reference.PropertiesBlockedCountries;
 
 /**
  * Composition point of the {@link SearchFlights} use case. Owns the executor that runs provider
@@ -34,14 +39,15 @@ public class SearchConfiguration {
     @Bean
     SearchFlights searchFlights(
             List<FlightProvider> providers, ExecutorService providerCallExecutor,
-            SearchProperties properties, PricingProperties pricing, ValidationProperties validation) {
+            SearchProperties properties, PricingProperties pricing, ValidationProperties validation,
+            FuelSurchargePolicy fuelSurchargePolicy) {
         Duration timeout = validated("search.provider-timeout", properties.providerTimeout());
         List<FlightProvider> ordered = providers.stream()
                 .sorted(Comparator.comparing(FlightProvider::id))
                 .toList();
         return new SearchFlights(ordered, providerCallExecutor, timeout, markup(pricing.markupPercent()),
                 ItineraryValidator.standard(layoverPolicy(validation.minLayover(), validation.maxLayover())),
-                maxInMemoryOffers(properties.maxInMemoryOffers()));
+                fuelSurchargePolicy, maxInMemoryOffers(properties.maxInMemoryOffers()));
     }
 
     static long maxInMemoryOffers(long value) {
@@ -87,6 +93,48 @@ public class SearchConfiguration {
             throw new IllegalStateException(
                     setting + " must be between 0 and 100 but was '" + percent.toPlainString() + "'", e);
         }
+    }
+
+    static BlockedCountries blockedCountries(List<String> configured) {
+        String setting = "pricing.fuel-surcharge.blocked-countries";
+        try {
+            return new PropertiesBlockedCountries(configured);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(setting + " must contain ISO 3166-1 alpha-2 country codes but was '"
+                    + configured + "': " + e.getMessage(), e);
+        }
+    }
+
+    static BigDecimal surchargeAmount(BigDecimal amount) {
+        String setting = "pricing.fuel-surcharge.amount";
+        if (amount == null) {
+            throw new IllegalStateException(
+                    setting + " must be set to a non-negative amount with at most 2 decimals but was missing");
+        }
+        if (amount.signum() < 0 || amount.stripTrailingZeros().scale() > 2) {
+            throw new IllegalStateException(setting
+                    + " must be a non-negative amount with at most 2 decimals but was '"
+                    + amount.toPlainString() + "'");
+        }
+        return amount;
+    }
+
+    @Bean
+    AirportDirectory airportDirectory() {
+        return new ClasspathAirportDirectory("reference/airports.csv");
+    }
+
+    @Bean
+    BlockedCountries fuelSurchargeBlockedCountries(PricingProperties pricing) {
+        return blockedCountries(pricing.fuelSurcharge().blockedCountries());
+    }
+
+    @Bean
+    FuelSurchargePolicy fuelSurchargePolicy(
+            AirportDirectory airportDirectory, BlockedCountries fuelSurchargeBlockedCountries,
+            PricingProperties pricing) {
+        return new FuelSurchargePolicy(airportDirectory, fuelSurchargeBlockedCountries,
+                surchargeAmount(pricing.fuelSurcharge().amount()));
     }
 
     static Duration validated(String setting, Duration value) {

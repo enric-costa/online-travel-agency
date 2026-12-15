@@ -78,6 +78,19 @@ docker compose --env-file presets/volume-100k.env up --build   # exactly 100,000
 docker compose --env-file presets/volume-1m.env up --build     # exactly 1,000,000 per provider per day, 2 GB mock heap, 60 s provider timeout
 ```
 
+## Pricing settings
+
+An itinerary whose first departure airport is in a blocked country costs a flat fuel surcharge more, added after the markup. The backend reads these settings at startup, so a change needs a restart. Stored result sets keep their old prices until they expire (5 minutes by default).
+
+- `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES` (`pricing.fuel-surcharge.blocked-countries`): comma-separated ISO alpha-2 country codes. Empty by default in the backend. The compose file defaults it to `ES`, so searches from Madrid show the surcharge. Set it to an empty value to switch the surcharge off.
+- `PRICING_FUEL_SURCHARGE_AMOUNT` (`pricing.fuel-surcharge.amount`): the fee in euros, `45.00` by default. The compose file does not forward this one, so add it to the backend `environment` to change it.
+
+```sh
+PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES=ES,PT docker compose up --build
+```
+
+An invalid country code or amount stops the backend at startup with a message naming the setting and the value.
+
 ## Run the tests
 
 Backend (unit, architecture and integration tests; needs Docker for Testcontainers):

@@ -45,7 +45,7 @@ class TotalFailureRulePropertyTest {
         CollidingOfferGenerator generator = new CollidingOfferGenerator(seed);
         Markup markup = new Markup(BigDecimal.valueOf(random.nextInt(10_001), 2));
         List<PricedItinerary> itineraries = generator.mixedOffers(0, 4).stream()
-                .map(offer -> PricedItinerary.of(offer, markup))
+                .map(offer -> PricedItinerary.of(offer, markup, new Money(BigDecimal.ZERO, "EUR")))
                 .toList();
 
         boolean anySuccess = outcomes.stream().anyMatch(o -> o.status() == ProviderOutcome.Status.SUCCESS);

@@ -66,8 +66,8 @@ class UnpagedFlightSearchTest {
     private static PricedItinerary itinerary(String id, String finalAmount) {
         FlightSegment segment = new FlightSegment("IB", "Iberia", "IB100", "MAD", "BCN",
                 Instant.parse("2030-02-01T08:00:00Z"), Instant.parse("2030-02-01T10:00:00Z"));
-        Money base = new Money(BigDecimal.valueOf(100, 2), "EUR");
+        Money base = new Money(new BigDecimal(finalAmount), "EUR");
         ProviderOffer offer = new ProviderOffer(ProviderId.ALPHA, "o-" + id, List.of(segment), base);
-        return new PricedItinerary(id, offer, base, BigDecimal.ZERO, new Money(new BigDecimal(finalAmount), "EUR"));
+        return new PricedItinerary(id, offer, base, BigDecimal.ZERO, new Money(BigDecimal.ZERO, "EUR"), base);
     }
 }
