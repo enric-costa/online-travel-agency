@@ -1,6 +1,6 @@
 # OTA Flight Aggregation & Cache Optimisation System
 
-An online travel agency backend and dashboard. It queries three mock flight providers (JSON, nested XML and CSV) at the same time, deduplicates identical itineraries, keeps the cheapest, applies a 5% markup, drops invalid itineraries, and serves the result through a keyset-paginated search API and a React dashboard. Results are stored in Postgres with a TTL, so repeated searches do not call the providers.
+An online travel agency backend and dashboard. It queries three mock flight providers (JSON, nested XML and CSV) at the same time, deduplicates identical itineraries, keeps the cheapest, applies a 5% markup (12% when any segment is flown by a budget carrier), drops invalid itineraries, and serves the result through a keyset-paginated search API and a React dashboard. Results are stored in Postgres with a TTL, so repeated searches do not call the providers.
 
 For the architecture, data modelling, pagination and trade-offs read [SOLUTION.md](SOLUTION.md).
 
@@ -80,16 +80,17 @@ docker compose --env-file presets/volume-1m.env up --build     # exactly 1,000,0
 
 ## Pricing settings
 
-An itinerary whose first departure airport is in a blocked country costs a flat fuel surcharge more, added after the markup. The backend reads these settings at startup, so a change needs a restart. Stored result sets keep their old prices until they expire (5 minutes by default).
+An itinerary whose first departure airport is in a blocked country costs a flat fuel surcharge more, added after the markup. An itinerary with at least one budget carrier segment (`FR`, `U2`, `VY`) is marked up by the budget markup instead of the standard one. The backend reads these settings at startup, so a change needs a restart. Stored result sets keep their old prices until they expire (5 minutes by default).
 
 - `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES` (`pricing.fuel-surcharge.blocked-countries`): comma-separated ISO alpha-2 country codes. Empty by default in the backend. The compose file defaults it to `ES`, so searches from Madrid show the surcharge. Set it to an empty value to switch the surcharge off.
 - `PRICING_FUEL_SURCHARGE_AMOUNT` (`pricing.fuel-surcharge.amount`): the fee in euros, `45.00` by default. The compose file does not forward this one, so add it to the backend `environment` to change it.
+- `PRICING_BUDGET_MARKUP_PERCENT` (`pricing.budget-markup-percent`): the markup in percent for itineraries with a budget carrier segment, `12` by default. The compose file forwards it. The standard markup stays at `pricing.markup-percent` (5 by default). Both accept 0 to 100.
 
 ```sh
 PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES=ES,PT docker compose up --build
 ```
 
-An invalid country code or amount stops the backend at startup with a message naming the setting and the value.
+An invalid country code, amount or markup percent stops the backend at startup with a message naming the setting and the value.
 
 ## Run the tests
 

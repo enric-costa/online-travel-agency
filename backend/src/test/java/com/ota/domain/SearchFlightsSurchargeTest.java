@@ -128,7 +128,7 @@ class SearchFlightsSurchargeTest {
 
     private AggregatedResult search(Set<String> blocked, List<FlightProvider> providers) {
         FuelSurchargePolicy policy = new FuelSurchargePolicy(FAKE_DIRECTORY, blocked::contains, AMOUNT);
-        return new SearchFlights(providers, executor, Duration.ofSeconds(2), MARKUP,
+        return new SearchFlights(providers, executor, Duration.ofSeconds(2), TestPolicies.markup(MARKUP),
                 TestValidators.acceptAll(), policy).search(SEARCH);
     }
 

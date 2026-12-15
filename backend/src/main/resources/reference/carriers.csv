@@ -1,0 +1,9 @@
+code,name,type
+IB,Iberia,FULL_SERVICE
+VY,Vueling,BUDGET
+BA,British Airways,FULL_SERVICE
+LH,Lufthansa,FULL_SERVICE
+AF,Air France,FULL_SERVICE
+KL,KLM,FULL_SERVICE
+FR,Ryanair,BUDGET
+U2,easyJet,BUDGET

@@ -1,23 +1,5 @@
 package com.ota.infrastructure.store;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
-import com.ota.domain.OfferFilter;
-import com.ota.domain.AggregatedResult;
-import com.ota.domain.FlightProvider;
-import com.ota.domain.FlightSearch;
-import com.ota.domain.PagedFlightSearcher;
-import com.ota.domain.ItineraryKey;
-import com.ota.domain.ItineraryValidator;
-import com.ota.domain.LayoverPolicy;
-import com.ota.domain.Markup;
-import com.ota.domain.Money;
-import com.ota.domain.PricedItinerary;
-import com.ota.domain.ProviderId;
-import com.ota.domain.ProviderOffer;
-import com.ota.domain.ProviderOutcome;
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetAddress;
@@ -44,8 +26,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import javax.sql.DataSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterAll;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,8 +40,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -63,6 +48,24 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.ota.domain.AggregatedResult;
+import com.ota.domain.FlightProvider;
+import com.ota.domain.FlightSearch;
+import com.ota.domain.ItineraryKey;
+import com.ota.domain.ItineraryValidator;
+import com.ota.domain.LayoverPolicy;
+import com.ota.domain.Markup;
+import com.ota.domain.Money;
+import com.ota.domain.OfferFilter;
+import com.ota.domain.PagedFlightSearcher;
+import com.ota.domain.PricedItinerary;
+import com.ota.domain.ProviderOffer;
+import com.ota.domain.ProviderOutcome;
+import com.sun.net.httpserver.HttpServer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end test of spec 012: the real application context with the result store enabled, a real Postgres
@@ -89,9 +92,9 @@ class CachedSearchEndToEndTest {
     /**
      * A route on which the seed 42 catalogue puts an invalid itinerary (a second leg that departs
      * before the first arrives). The catalogue holds only six invalid itineraries per day, so most
-     * routes, MAD to AMS among them, have none.
+     * routes, MAD to AMS among them, have none. Re-pick the route if the generator changes.
      */
-    private static final FlightSearch SEARCH = new FlightSearch("MAD", "FCO", LocalDate.parse(MOCK_DATE));
+    private static final FlightSearch SEARCH = new FlightSearch("ZRH", "FCO", LocalDate.parse(MOCK_DATE));
     private static final Instant T0 = Instant.parse("2030-01-01T10:00:00Z");
     private static final int BOUND = 25;
     private static final Path MOCK_JAR = Path.of("..", "mock", "target", "ota-mock-0.0.1-SNAPSHOT.jar");
@@ -269,9 +272,14 @@ class CachedSearchEndToEndTest {
         assertThat(storedIds).doesNotHaveDuplicates();
         assertThat(storedIds).doesNotContainAnyElementsOf(rejectedOnlyIds);
         assertThat(Set.copyOf(storedIds)).isEqualTo(validIds);
-        Markup markup = new Markup(new BigDecimal("5"));
+        // Spec 018: an itinerary with a budget carrier segment (id segments start with the carrier code) is at 12%.
+        Set<String> budgetCarriers = Set.of("FR", "U2", "VY");
         assertThat(stored).allSatisfy(offer -> {
-            assertThat(offer.markupPercent()).isEqualByComparingTo("5");
+            boolean budget = Stream.of(offer.id().split(">"))
+                    .anyMatch(segment -> budgetCarriers.contains(segment.substring(0, segment.indexOf('|'))));
+            String percent = budget ? "12" : "5";
+            Markup markup = new Markup(new BigDecimal(percent));
+            assertThat(offer.markupPercent()).isEqualByComparingTo(percent);
             assertThat(offer.finalPrice()).isEqualByComparingTo(
                     markup.applyTo(new Money(offer.basePrice(), offer.currency())).amount());
         });

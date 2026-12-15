@@ -59,7 +59,7 @@ class ItinerariesPricingApiTest {
                             selling(ProviderId.ALPHA, "A-1", "100.00"),
                             selling(ProviderId.BETA, "B-1", "120.00"),
                             FakeFlightProvider.returning(ProviderId.GAMMA, List.of())),
-                    executor, Duration.ofSeconds(2), new Markup(new BigDecimal("5")),
+                    executor, Duration.ofSeconds(2), com.ota.domain.TestPolicies.markup(new Markup(new BigDecimal("5"))),
                     com.ota.domain.TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
         }
     }

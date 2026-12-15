@@ -35,7 +35,7 @@ class LiveItinerariesApiTest {
 
     /** First day of the mock catalogue: {@code MOCK_START_DATE}, with the docker-compose value as fallback. */
     private static final String MOCK_DATE =
-            Optional.ofNullable(System.getenv("MOCK_START_DATE")).filter(v -> !v.isBlank()).orElse("2026-12-12");
+            Optional.ofNullable(System.getenv("MOCK_START_DATE")).filter(v -> !v.isBlank()).orElse("2026-12-14");
 
     private static String url(String variable, String fallback) {
         return Optional.ofNullable(System.getenv(variable)).filter(v -> !v.isBlank()).orElse(fallback);

@@ -87,7 +87,7 @@ class SearchKeepsOnlyValidOffersPropertyTest {
                 .<FlightProvider>mapToObj(i -> FakeFlightProvider.returning(ids.get(i),
                         validOnly ? stocks.get(i).valid() : stocks.get(i).all()))
                 .toList();
-        return new SearchFlights(providers, executor, TIMEOUT, MARKUP, validator, TestPolicies.noSurcharge()).search(SEARCH);
+        return new SearchFlights(providers, executor, TIMEOUT, TestPolicies.markup(MARKUP), validator, TestPolicies.noSurcharge()).search(SEARCH);
     }
 
     private static Stock stock(Random random, ValidationOfferGenerator generator, LayoverPolicy policy,

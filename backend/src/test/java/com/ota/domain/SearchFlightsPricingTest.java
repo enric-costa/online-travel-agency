@@ -131,7 +131,7 @@ class SearchFlightsPricingTest {
     }
 
     private AggregatedResult search(FlightProvider... providers) {
-        return new SearchFlights(List.of(providers), executor, TIMEOUT, MARKUP,
+        return new SearchFlights(List.of(providers), executor, TIMEOUT, TestPolicies.markup(MARKUP),
                 TestValidators.acceptAll(), TestPolicies.noSurcharge()).search(SEARCH);
     }
 

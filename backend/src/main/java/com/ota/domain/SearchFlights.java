@@ -36,19 +36,19 @@ public final class SearchFlights implements FlightSearcher {
     private final List<FlightProvider> providers;
     private final ExecutorService executor;
     private final Duration providerTimeout;
-    private final Markup markup;
+    private final MarkupPolicy markupPolicy;
     private final ItineraryValidator validator;
     private final FuelSurchargePolicy fuelSurchargePolicy;
     private final long maxInMemoryOffers;
 
     public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout,
-                         Markup markup, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy) {
-        this(providers, executor, providerTimeout, markup, validator, fuelSurchargePolicy,
+                         MarkupPolicy markupPolicy, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy) {
+        this(providers, executor, providerTimeout, markupPolicy, validator, fuelSurchargePolicy,
                 DEFAULT_MAX_IN_MEMORY_OFFERS);
     }
 
     public SearchFlights(List<FlightProvider> providers, ExecutorService executor, Duration providerTimeout,
-                         Markup markup, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy,
+                         MarkupPolicy markupPolicy, ItineraryValidator validator, FuelSurchargePolicy fuelSurchargePolicy,
                          long maxInMemoryOffers) {
         if (providers == null || providers.isEmpty() || providers.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("providers must not be empty or contain null");
@@ -65,8 +65,8 @@ public final class SearchFlights implements FlightSearcher {
         if (providerTimeout == null || providerTimeout.isZero() || providerTimeout.isNegative()) {
             throw new IllegalArgumentException("providerTimeout must be positive but was " + providerTimeout);
         }
-        if (markup == null) {
-            throw new IllegalArgumentException("markup must not be null");
+        if (markupPolicy == null) {
+            throw new IllegalArgumentException("markupPolicy must not be null");
         }
         if (validator == null) {
             throw new IllegalArgumentException("validator must not be null");
@@ -81,7 +81,7 @@ public final class SearchFlights implements FlightSearcher {
         this.providers = List.copyOf(providers);
         this.executor = executor;
         this.providerTimeout = providerTimeout;
-        this.markup = markup;
+        this.markupPolicy = markupPolicy;
         this.validator = validator;
         this.fuelSurchargePolicy = fuelSurchargePolicy;
     }
@@ -107,7 +107,8 @@ public final class SearchFlights implements FlightSearcher {
             }
         }
         List<PricedItinerary> itineraries = CheapestOffers.select(valid).stream()
-                .map(offer -> PricedItinerary.of(offer, markup, fuelSurchargePolicy.surchargeFor(offer)))
+                .map(offer -> PricedItinerary.of(
+                        offer, markupPolicy.markupFor(offer), fuelSurchargePolicy.surchargeFor(offer)))
                 .toList();
         LOG.log(System.Logger.Level.DEBUG, "Search %s: received %d offers, rejected %d invalid %s, dropped %d duplicates"
                 .formatted(search, run.stats().received, run.stats().rejected, run.stats().rejectedPerRule,

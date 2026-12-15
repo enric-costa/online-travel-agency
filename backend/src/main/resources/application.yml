@@ -12,6 +12,7 @@ search:
 
 pricing:
   markup-percent: ${PRICING_MARKUP_PERCENT:5}
+  budget-markup-percent: ${PRICING_BUDGET_MARKUP_PERCENT:12}
   fuel-surcharge:
     blocked-countries: ${PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES:}
     amount: ${PRICING_FUEL_SURCHARGE_AMOUNT:45.00}

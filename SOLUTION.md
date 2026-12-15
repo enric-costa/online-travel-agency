@@ -40,7 +40,7 @@ flowchart TD
 
   A & B & G -->|"one ProviderOffer at a time"| VAL["Validate: 6 rules<br/>(routes, overlaps, layover 30 min to 12 h)<br/>invalid offers dropped"]
   VAL --> MEM["In-memory intake per provider<br/>(limit: search.max-in-memory-offers)"]
-  MEM --> DEDUP["Cheapest per ItineraryKey in a hash map<br/>(ties: ALPHA, BETA, GAMMA), then apply 5% markup"]
+  MEM --> DEDUP["Cheapest per ItineraryKey in a hash map<br/>(ties: ALPHA, BETA, GAMMA), then apply markup<br/>(5%, or 12% if a segment is budget)"]
   DEDUP --> FIRSTLIVE["First page from the result<br/>sorted by price, then id"]
   DEDUP --> STORE[("Postgres result store<br/>winners only, TTL 5 min, partial 30 s")]
 
@@ -92,10 +92,10 @@ The per-spec record of prompts, agents used, what the AI got wrong, how it was c
 | Time | All times are UTC. Layovers and identity use instants, not local airport times. |
 | Identity | Two offers are the same itinerary if every segment has the same carrier code, flight number, origin, destination and departure instant, in order. Arrival, carrier name, price and provider are ignored. Matching is exact, with no tolerance. |
 | Cheapest | The lowest base price wins. Ties go to ALPHA, then BETA, then GAMMA, so the result does not depend on which call finished first. |
-| Markup | One global 5% (`pricing.markup-percent`), applied once to the winner, `BigDecimal`, rounded half up to two decimals. A flat fuel surcharge is added after the markup (see [Pricing rules](#pricing-rules)). The API shows only the final price. |
+| Markup | 5% by default (`pricing.markup-percent`), or 12% (`pricing.budget-markup-percent`) when any segment is flown by a budget carrier. It is applied once to the winner, `BigDecimal`, rounded half up to two decimals. A flat fuel surcharge is added after the markup (see [Pricing rules](#pricing-rules)). The API shows only the final price. |
 | Validation | An offer is rejected if a segment arrives before it departs, a segment has the same origin and destination, the route is broken, segments overlap, or a layover is under 30 minutes or over 12 hours. A connection is valid only at the same IATA airport. Validation runs before the cheapest selection, so an invalid cheap offer cannot hide a valid one. |
 | Providers | A partial answer is better than no answer. Total failure is a 503, not an empty 200. |
-| Freshness | A cached result may be up to 5 minutes old (30 seconds if a provider failed). Markup, surcharge and validation settings are baked into stored sets, so a changed blocklist reaches users only when the old sets expire. |
+| Freshness | A cached result may be up to 5 minutes old (30 seconds if a provider failed). Markup (both percentages), carrier types, surcharge and validation settings are baked into stored sets, so a changed blocklist reaches users only when the old sets expire. |
 | Search | Origin, destination and date are mandatory. Results are ordered by final price, then itinerary id. `maxPrice` is inclusive and on the final price. A carrier filter matches an offer if any of its segments is flown by that carrier. The page size is a server setting (25). |
 | Mocks | Deterministic by seed. A shared itinerary has identical segment data in every provider and differs only by price. They also emit deliberately invalid itineraries. |
 | Mocks are simple on purpose | Each mock generates its catalogue in memory at startup and has no database. It only filters by origin, destination and date. It does not filter by price or carrier and it has no pagination: it returns every match in one response. This keeps the mocks easy to write and to trust, and puts the complexity the assignment asks us to solve (large responses, filtering, keyset pagination, memory bounds) in the backend, where it is tested. Real providers may offer more, but the backend does not rely on it. |
@@ -106,6 +106,10 @@ The final price of an itinerary is:
 
 `final price = round_HALF_UP(base price × (1 + markup / 100)) + surcharge`
 
+- **Budget carrier markup.** The standard markup is 5%. If any segment of the itinerary is flown by a budget carrier, the budget markup of 12% is used instead, once, on the whole base price. The two are never added, so a mixed itinerary (for example `IB` then `VY`) costs 12%, not 17%. Example: base 100.00 gives 105.00 with `IB` and 112.00 with `FR`, and `FR` from a blocked origin gives 112.00 + 45.00 = 157.00.
+- **Two markup settings.** `pricing.markup-percent` (env `PRICING_MARKUP_PERCENT`, default 5) and `pricing.budget-markup-percent` (env `PRICING_BUDGET_MARKUP_PERCENT`, default 12). Each must be between 0 and 100, and a bad value stops the backend at startup with the setting name and the value. Both are read at startup, so a change needs a restart. `docker-compose.yml` passes the budget setting through with the default 12.
+- **Carrier file.** The type of each carrier comes from `reference/carriers.csv` (header `code,name,type`, type `BUDGET` or `FULL_SERVICE`, the 8 mock carriers). `FR`, `U2` and `VY` are budget, and `IB`, `BA`, `LH`, `AF` and `KL` are full service. The file is loaded and validated at startup, and a malformed row stops the backend with the file, line and value. The provider payloads carry no carrier type, so the mocks and parsers do not change.
+- **Unknown carrier.** A carrier that is not in the file counts as not budget, the search still works, and one warning per carrier code is logged so the file can be extended.
 - **Fuel surcharge.** A flat fee, 45.00 euros by default. It is charged once per itinerary, only when the origin of the first segment is in a blocked country. A blocked connection or destination does not trigger it, and the fee is not marked up. With no blocked country the price is the same as before. Example: base 224.67 gives 235.90 with no surcharge and 280.90 with it.
 - **Two settings.** `pricing.fuel-surcharge.blocked-countries` is a list of ISO country codes (env `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES`), and `pricing.fuel-surcharge.amount` is the fee (env `PRICING_FUEL_SURCHARGE_AMOUNT`, default `45.00`). A bad value stops the backend at startup. Both are read at startup, so a change needs a restart.
 - **Defaults differ on purpose.** The backend's own default blocklist is empty, so no surcharge is charged unless it is set. `docker-compose.yml` defaults it to `ES`, so in the demo stack itineraries from MAD and BCN carry the 45.00 surcharge.
@@ -113,7 +117,8 @@ The final price of an itinerary is:
 - **Unknown airport.** If the origin is not in the file, no surcharge is charged, the search still works, and one warning per airport code is logged so the file can be extended.
 - **API.** `price` is the final price and already includes the surcharge. The surcharge is not a separate field. `maxPrice`, ordering and pagination use the final price.
 - **Demo.** Start the stack with `PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES=PT docker compose up`, then search `LIS` to `FCO`. The prices are 45.00 higher than with the variable set to an empty value, and a search from `FCO` to `LIS` is unchanged.
-- **Staleness trade-off.** Stored result sets keep the prices they were built with until their TTL (5 minutes, 30 seconds for partial sets), so a new blocklist is seen in full only after the old sets expire. A change needs a restart. This is accepted because a hot reload would not show new prices sooner. See [ADR 0016](docs/adr/0016-fuel-surcharge-and-country-blocklist.md).
+- **Budget demo.** With the compose stack (mock seed 42, window 2026-12-14 to 2026-12-16), search `LIS` to `FCO` on 2026-12-14, 12-15 or 12-16. Pick an itinerary flown by `FR`, `U2` or `VY` (12%) and one flown by `IB`, `AF`, `LH`, `BA` or `KL` (5%), and compare `price` with the base price of the same itinerary id in the mock response. Remember the 45.00 surcharge for a blocked origin country (`ES` by default).
+- **Staleness trade-off.** Stored result sets keep the prices they were built with until their TTL (5 minutes, 30 seconds for partial sets), so a new blocklist, a new markup percentage or a changed carrier file is seen in full only after the old sets expire. A change needs a restart. This is accepted because a hot reload would not show new prices sooner. See [ADR 0016](docs/adr/0016-fuel-surcharge-and-country-blocklist.md) and [ADR 0017](docs/adr/0017-budget-carrier-markup.md).
 
 ### 1.4 Testing strategy
 

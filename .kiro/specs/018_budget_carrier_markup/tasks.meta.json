@@ -1,0 +1,453 @@
+{
+  "pbtResults": {
+    "5.1 Write property test: the store keeps the applied markup of each offer": {
+      "status": "passed",
+      "lastRunTimestamp": 1797347565809
+    }
+  },
+  "executionHistory": {
+    "1.1 Define `CarrierType` and `CarrierDirectory` in `com.ota.domain`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750784
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345758216
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345774269
+      }
+    ],
+    "1.2 Add `reference/carriers.csv` to `backend/src/main/resources`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750817
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345760017
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345774783
+      }
+    ],
+    "1.3 Extract the shared CSV reading and implement `ClasspathCarrierDirectory`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750845
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345778601
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345817530
+      }
+    ],
+    "1.4 Write property test: the carrier file is accepted or rejected as a whole": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750879
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345821641
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345876631
+      }
+    ],
+    "1.5 Write example tests for `ClasspathCarrierDirectory`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750916
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345823735
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345877462
+      }
+    ],
+    "2.1 Implement `MarkupPolicy` in `com.ota.domain`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750967
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345780658
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345818052
+      }
+    ],
+    "2.2 Write property test: the budget markup is chosen if and only if a segment is budget": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345750995
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345825872
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345878197
+      }
+    ],
+    "2.3 Write property test: the markup depends only on the carrier codes": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751019
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345827735
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345878987
+      }
+    ],
+    "2.4 Write example tests for `MarkupPolicy`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751051
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345829436
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345879365
+      }
+    ],
+    "2.5 Write property test: the final price follows the markup and surcharge formula": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751077
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345883020
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345914432
+      }
+    ],
+    "2.6 Write example tests for the pricing table": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751100
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345884780
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345913883
+      }
+    ],
+    "3. Checkpoint: domain rules": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751123
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345917054
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797346580201
+      }
+    ],
+    "4.1 Add the setting and the beans, and pass the policy to `SearchFlights`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751148
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797346589185
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347404059
+      }
+    ],
+    "4.2 Write configuration tests for the two markup settings": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751169
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347410543
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347578126
+      }
+    ],
+    "4.3 Check which carrier the compose demo catalogue uses": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751191
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797346592764
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347404579
+      }
+    ],
+    "4.4 Write property test: the use case prices every kept itinerary with the markup of its carriers": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751214
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347413577
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347578628
+      }
+    ],
+    "4.5 Write example tests for the use case and the API": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751236
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347417071
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347580381
+      }
+    ],
+    "5.1 Write property test: the store keeps the applied markup of each offer": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751259
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347420137
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347580073
+      }
+    ],
+    "6. Checkpoint: full backend suite": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751281
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347585214
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347997932
+      }
+    ],
+    "7.1 Write `docs/adr/0017-budget-carrier-markup.md` from the template and add it to the ADR index": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751302
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348004430
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348042019
+      }
+    ],
+    "7.2 Update `SOLUTION.md`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751326
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348008028
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348042994
+      }
+    ],
+    "7.3 Update `ROADMAP.md` and `README.md`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751348
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348010928
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348043995
+      }
+    ],
+    "7.4 Add the 018 entry to `docs/AI_WORKFLOW.md`": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751373
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348016511
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348044594
+      }
+    ],
+    "8. Final checkpoint: full verification": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345751396
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348050580
+      },
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348527683
+      }
+    ],
+    "1. Carrier reference data and the port": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345877503
+      }
+    ],
+    "2. Markup policy": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797345914459
+      }
+    ],
+    "5. Store check": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347580103
+      }
+    ],
+    "4. Wire the policy into the search and the configuration": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797347580446
+      }
+    ],
+    "7. Documentation": [
+      {
+        "executionId": "34e07220-1d33-492d-819d-604aca01d74c",
+        "chatSessionId": "sess_af81e0b5-b756-4fab-9505-85589473ada0",
+        "timestamp": 1797348044631
+      }
+    ]
+  }
+}

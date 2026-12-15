@@ -69,7 +69,7 @@ class ItinerariesSurchargeApiTest {
                                     ProviderId.ALPHA, "A-1", List.of(segment), new Money(new BigDecimal("100.00"), "EUR")))),
                             FakeFlightProvider.returning(ProviderId.BETA, List.of()),
                             FakeFlightProvider.returning(ProviderId.GAMMA, List.of())),
-                    executor, Duration.ofSeconds(2), new Markup(new BigDecimal("5")), TestValidators.acceptAll(),
+                    executor, Duration.ofSeconds(2), com.ota.domain.TestPolicies.markup(new Markup(new BigDecimal("5"))), TestValidators.acceptAll(),
                     new FuelSurchargePolicy(directory, blocked, new BigDecimal("45.00")));
         }
     }

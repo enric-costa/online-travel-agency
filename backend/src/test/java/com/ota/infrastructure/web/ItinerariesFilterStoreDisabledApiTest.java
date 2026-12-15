@@ -57,7 +57,7 @@ class ItinerariesFilterStoreDisabledApiTest {
                             FakeFlightProvider.returning(ProviderId.BETA, List.of(
                                     offer("B-AF", "AF", "AF3000", "300.00"))),
                             FakeFlightProvider.returning(ProviderId.GAMMA, List.of())),
-                    executor, Duration.ofSeconds(2), new Markup(BigDecimal.TEN), TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
+                    executor, Duration.ofSeconds(2), com.ota.domain.TestPolicies.markup(new Markup(BigDecimal.TEN)), TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
         }
 
         private static ProviderOffer offer(String id, String carrier, String flight, String amount) {

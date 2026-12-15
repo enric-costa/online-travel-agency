@@ -13,13 +13,16 @@ import org.springframework.context.annotation.Configuration;
 
 import com.ota.domain.AirportDirectory;
 import com.ota.domain.BlockedCountries;
+import com.ota.domain.CarrierDirectory;
 import com.ota.domain.FlightProvider;
 import com.ota.domain.FuelSurchargePolicy;
 import com.ota.domain.ItineraryValidator;
 import com.ota.domain.LayoverPolicy;
 import com.ota.domain.Markup;
+import com.ota.domain.MarkupPolicy;
 import com.ota.domain.SearchFlights;
 import com.ota.infrastructure.reference.ClasspathAirportDirectory;
+import com.ota.infrastructure.reference.ClasspathCarrierDirectory;
 import com.ota.infrastructure.reference.PropertiesBlockedCountries;
 
 /**
@@ -40,12 +43,12 @@ public class SearchConfiguration {
     SearchFlights searchFlights(
             List<FlightProvider> providers, ExecutorService providerCallExecutor,
             SearchProperties properties, PricingProperties pricing, ValidationProperties validation,
-            FuelSurchargePolicy fuelSurchargePolicy) {
+            FuelSurchargePolicy fuelSurchargePolicy, MarkupPolicy markupPolicy) {
         Duration timeout = validated("search.provider-timeout", properties.providerTimeout());
         List<FlightProvider> ordered = providers.stream()
                 .sorted(Comparator.comparing(FlightProvider::id))
                 .toList();
-        return new SearchFlights(ordered, providerCallExecutor, timeout, markup(pricing.markupPercent()),
+        return new SearchFlights(ordered, providerCallExecutor, timeout, markupPolicy,
                 ItineraryValidator.standard(layoverPolicy(validation.minLayover(), validation.maxLayover())),
                 fuelSurchargePolicy, maxInMemoryOffers(properties.maxInMemoryOffers()));
     }
@@ -82,8 +85,7 @@ public class SearchConfiguration {
         }
     }
 
-    static Markup markup(BigDecimal percent) {
-        String setting = "pricing.markup-percent";
+    static Markup markup(String setting, BigDecimal percent) {
         if (percent == null) {
             throw new IllegalStateException(setting + " must be set to a number between 0 and 100 but was missing");
         }
@@ -122,6 +124,19 @@ public class SearchConfiguration {
     @Bean
     AirportDirectory airportDirectory() {
         return new ClasspathAirportDirectory("reference/airports.csv");
+    }
+
+    @Bean
+    CarrierDirectory carrierDirectory() {
+        return new ClasspathCarrierDirectory("reference/carriers.csv");
+    }
+
+    @Bean
+    MarkupPolicy markupPolicy(PricingProperties pricing, CarrierDirectory carrierDirectory) {
+        return new MarkupPolicy(
+                markup("pricing.markup-percent", pricing.markupPercent()),
+                markup("pricing.budget-markup-percent", pricing.budgetMarkupPercent()),
+                carrierDirectory);
     }
 
     @Bean

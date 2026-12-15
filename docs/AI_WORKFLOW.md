@@ -686,3 +686,49 @@ Only what is visible in the files is listed. The sub-agents' own reports were no
 - Use case and API: an integration test through `SearchFlights` with fake providers and a fake directory, and API tests of the 45.00 difference and of the surcharge being absent from the JSON.
 - Full backend suite, with `ArchitectureTest` unchanged. The one failure is the pre-existing `CachedSearchEndToEndTest` described above.
 - Not verified: the stack by hand with `docker compose up --build` and the `ES` default in a browser, and several backend instances. Cached result sets keep their old prices until their TTL expires, which is the documented trade-off and was not exercised.
+
+## Entry 018: budget_carrier_markup
+
+### Spec
+
+`.kiro/specs/018_budget_carrier_markup/`. Itineraries with a budget carrier are priced with a 12% markup instead of the standard 5%. If any segment of an itinerary is flown by a budget carrier, the budget markup applies to the whole itinerary and replaces the standard one. The carrier type comes from a classpath file, `reference/carriers.csv`, read through the `CarrierDirectory` port. `MarkupPolicy` and `CarrierType` live in `com.ota.domain`, and `SearchFlights` now takes the policy instead of a single `Markup`. The new setting is `pricing.budget-markup-percent` (default 12, `PRICING_BUDGET_MARKUP_PERCENT` in compose). `PricedItinerary`, the store, the API and the frontend are unchanged. The decisions are in ADR 0017, and `SOLUTION.md`, `ROADMAP.md` and `README.md` were updated.
+
+### Prompts used
+
+- Spec creation: a prompt asking for a budget carrier markup rule, based on `docs/ASSIGNMENT.md`, `ROADMAP.md` and spec 017. It went through requirements, design and tasks, which were reviewed before execution.
+- Questions asked during spec creation, and the answers that shaped the rule:
+  - What happens with a mixed itinerary, with budget and full-service segments? The answer was that any budget segment gives the budget markup, and it replaces the standard one. It is not added to it and not weighted by segment.
+  - Where should the carrier type come from? The answer was a classpath carrier file in the backend, with no change to the mocks or the provider payloads, behind a port so it can be replaced later.
+  - What happens with an unknown carrier? The answer was that it is not budget, so the standard markup applies, with one warning per carrier code.
+- Execution: a "run all tasks" prompt on spec 018. The Kiro orchestrator dispatched `spec-task-execution` sub-agents following the dependency graph in `tasks.md`, with the tasks of one wave running in parallel.
+- Task 7.4 (this entry) was a task prompt that listed the real incidents of the run so that the entry reflects what happened.
+
+### Agents and steering involved
+
+- The Kiro run-all-tasks orchestrator owned task status and sequencing. `spec-task-execution` sub-agents implemented each task and reported back, in waves.
+- `.kiro/steering/architecture.md`: `CarrierType`, `CarrierDirectory` and `MarkupPolicy` are in `com.ota.domain` with no framework or file types. The CSV adapter and the setting binding are in `com.ota.infrastructure` and wired at the composition root. `ArchitectureTest` passed.
+- `.kiro/steering/engineering.md`: decimal arithmetic only, small increments, seeded property tests with at least 100 seeds and no new library, and startup failure that names the setting and the value.
+- `.kiro/steering/spec_convention.md`: spec naming `NNN_short_name`.
+- `.kiro/steering/git.md`: work on `main`, commit prefix `018`, no commits unless asked.
+- `AGENTS.md`: workspace-only guidance, global agents and steering ignored.
+
+### What the AI got wrong and how it was corrected
+
+- Parallel sub-agents ran Maven in `backend/` at the same time and shared `target/`. This caused transient `NoClassDefFoundError` failures and a stale compiled class, which showed as a duplicate-key failure in the store property test. This is the same pattern as in entries 003, 014, 016 and 017. It was noticed because the failures disappeared on a re-run with nothing changed, and it was resolved by rerunning.
+- Checkpoint 3 found three failures that were already there before this spec:
+  - `LiveSearchFlightsTest` and `LiveItinerariesApiTest` searched 2026-12-12, but `MOCK_START_DATE` had moved to 2026-12-14 in commit 667892e.
+  - `CachedSearchEndToEndTest` used a hard-coded `MAD`->`FCO` route that lost its defect after the generator change in commit 2e94707.
+  
+  The user chose to triage them instead of leaving them. A test-only fix was applied: the fallback date is now 2026-12-14 and the route is `ZRH`->`FCO`. No production code was changed for this.
+- Task 4.3 had outdated assumptions about the compose demo (one itinerary per day, date 2026-01-01). The agent checked the real generator and compose settings and found a large catalogue where budget carriers already appear, so no catalogue change or stub was needed. The task notes were updated with the real demo steps.
+- After the rule was in place, the `CachedSearchEndToEndTest` expectation had to be updated to 12% for rows with a budget carrier, since it assumed 5% for every row.
+
+### How the output was verified
+
+- Reference file tests: the shipped `carriers.csv`, a malformed row, a duplicate code, an invalid type, a blank name, a bad code and a missing file, plus a seeded property test that the file is accepted or rejected as a whole.
+- Domain tests: unit and seeded property tests that the budget markup is chosen if and only if a segment is budget, that the markup depends only on the carrier codes, and that the final price follows the formula, including the pricing table (`IB` 100.00 gives 105.00, `FR` 100.00 gives 112.00, `FR` with a 45.00 surcharge gives 157.00).
+- Configuration tests: the defaults (5 and 12), a configured value, and startup failure for `-1`, `100.01` and `abc` that names the setting.
+- Use case and API: tests through `SearchFlights` with fake providers and a fake directory, and API tests that `price` is 112.00 for an `FR` itinerary at 100.00, that `maxPrice` filters on the final price, and that the JSON has no markup or surcharge field.
+- Result store: a Testcontainers property test that the applied markup of each offer is kept. No migration was added.
+- Full backend suite: `mvn test` ran 13613 tests with 0 failures and 1 skipped (`LiveMockProvidersTest`, which is gated by an environment variable), with `ArchitectureTest` passing.
+- Not verified yet: the stack by hand with `docker compose up --build` (task 8), where a budget itinerary should show 12% and a full-service one 5%. Also not verified: several backend instances, and cached result sets keeping their old prices until their TTL expires, which is the documented trade-off.

@@ -66,7 +66,7 @@ class SearchRepeatedDeterminismPropertyTest {
                 .<FlightProvider>mapToObj(i -> FakeFlightProvider.returningAfter(
                         ids[i], Duration.ofMillis(random.nextInt(30)), offersPerProvider.get(i)))
                 .toList();
-        return new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.TEN), validator, TestPolicies.noSurcharge()).search(SEARCH);
+        return new SearchFlights(providers, executor, TIMEOUT, TestPolicies.markup(new Markup(BigDecimal.TEN)), validator, TestPolicies.noSurcharge()).search(SEARCH);
     }
 
     /** One generated offer (valid or broken) plus clones with the same segments at other prices and offer ids. */

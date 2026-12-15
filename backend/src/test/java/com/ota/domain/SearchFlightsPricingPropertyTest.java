@@ -58,7 +58,7 @@ class SearchFlightsPricingPropertyTest {
                 .toList();
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            SearchFlights searchFlights = new SearchFlights(providers, executor, TIMEOUT, markup,
+            SearchFlights searchFlights = new SearchFlights(providers, executor, TIMEOUT, TestPolicies.markup(markup),
                     TestValidators.acceptAll(), TestPolicies.noSurcharge());
             List<PricedItinerary> first = searchFlights.search(SEARCH).itineraries();
             List<PricedItinerary> second = searchFlights.search(SEARCH).itineraries();

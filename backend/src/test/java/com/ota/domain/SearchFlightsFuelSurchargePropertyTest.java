@@ -77,7 +77,7 @@ class SearchFlightsFuelSurchargePropertyTest {
                 .toList();
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            SearchFlights searchFlights = new SearchFlights(providers, executor, TIMEOUT, markup,
+            SearchFlights searchFlights = new SearchFlights(providers, executor, TIMEOUT, TestPolicies.markup(markup),
                     rejecting(rejectedOfferIds), policy);
             List<PricedItinerary> first = searchFlights.search(SEARCH).itineraries();
             List<PricedItinerary> second = searchFlights.search(SEARCH).itineraries();

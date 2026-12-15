@@ -64,7 +64,7 @@ class SearchFlightsOutcomesPropertyTest {
 
         AggregatedResult result;
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            result = new SearchFlights(providers, executor, TIMEOUT, new Markup(BigDecimal.ZERO),
+            result = new SearchFlights(providers, executor, TIMEOUT, TestPolicies.markup(new Markup(BigDecimal.ZERO)),
                     TestValidators.acceptAll(), TestPolicies.noSurcharge()).search(SEARCH);
         }
 

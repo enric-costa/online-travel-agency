@@ -53,7 +53,7 @@ class SearchFlightsIsolationPropertyTest {
 
         try (ExecutorService providerExecutor = Executors.newVirtualThreadPerTaskExecutor();
                 ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
-            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT, new Markup(new BigDecimal("5")),
+            SearchFlights useCase = new SearchFlights(providers, providerExecutor, TIMEOUT, TestPolicies.markup(new Markup(new BigDecimal("5"))),
                     TestValidators.acceptAll(), TestPolicies.noSurcharge());
 
             List<Observed> alone = searches.stream().map(s -> Observed.of(useCase.search(s))).toList();

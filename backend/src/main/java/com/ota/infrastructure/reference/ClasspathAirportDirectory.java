@@ -1,17 +1,13 @@
 package com.ota.infrastructure.reference;
 
-import com.ota.domain.AirportDirectory;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+
+import com.ota.domain.AirportDirectory;
 
 /**
  * Airport countries read once from a classpath CSV (header {@code iata,country}).
@@ -37,65 +33,23 @@ public final class ClasspathAirportDirectory implements AirportDirectory {
     }
 
     private static Map<String, String> load(String resourcePath) {
-        try (InputStream stream = ClasspathAirportDirectory.class.getClassLoader().getResourceAsStream(resourcePath)) {
-            if (stream == null) {
-                throw new IllegalStateException("Airport file not found on the classpath: " + resourcePath);
-            }
-            return parse(resourcePath, new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot read airport file " + resourcePath + ": " + e.getMessage(), e);
-        }
-    }
-
-    private static Map<String, String> parse(String file, BufferedReader reader) throws IOException {
         Map<String, String> result = new HashMap<>();
-        boolean headerSeen = false;
-        int lineNumber = 0;
-        String line;
-        while ((line = reader.readLine()) != null) {
-            lineNumber++;
-            if (line.isBlank()) {
-                continue;
-            }
-            if (!headerSeen) {
-                requireHeader(file, lineNumber, line);
-                headerSeen = true;
-                continue;
-            }
-            addRow(file, lineNumber, line, result);
-        }
-        if (!headerSeen) {
-            throw new IllegalStateException(file + ": missing header '" + HEADER + "'");
-        }
+        ReferenceCsv.read("Airport", resourcePath, HEADER).forEach(row -> addRow(row, result));
         return result;
     }
 
-    private static void requireHeader(String file, int lineNumber, String line) {
-        if (!HEADER.equals(line.strip().toLowerCase(Locale.ROOT).replace(" ", ""))) {
-            throw new IllegalStateException(
-                    file + ", line " + lineNumber + ": expected header '" + HEADER + "' but was '" + line + "'");
-        }
-    }
-
-    private static void addRow(String file, int lineNumber, String line, Map<String, String> result) {
-        String[] fields = line.split(",", -1);
-        if (fields.length != 2) {
-            throw new IllegalStateException(
-                    file + ", line " + lineNumber + ": expected 2 fields but found " + fields.length + " in '" + line + "'");
-        }
-        String iata = normalise(fields[0]);
-        String country = normalise(fields[1]);
+    private static void addRow(ReferenceCsv.Row row, Map<String, String> result) {
+        row.requireFieldCount(2);
+        String iata = normalise(row.fields()[0]);
+        String country = normalise(row.fields()[1]);
         if (!IATA.matcher(iata).matches()) {
-            throw new IllegalStateException(
-                    file + ", line " + lineNumber + ": invalid IATA code '" + fields[0] + "'");
+            throw row.fail("invalid IATA code '" + row.fields()[0] + "'");
         }
         if (!ISO_COUNTRIES.contains(country)) {
-            throw new IllegalStateException(
-                    file + ", line " + lineNumber + ": invalid country code '" + fields[1] + "'");
+            throw row.fail("invalid country code '" + row.fields()[1] + "'");
         }
         if (result.putIfAbsent(iata, country) != null) {
-            throw new IllegalStateException(
-                    file + ", line " + lineNumber + ": duplicate IATA code '" + iata + "'");
+            throw row.fail("duplicate IATA code '" + iata + "'");
         }
     }
 

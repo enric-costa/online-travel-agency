@@ -38,7 +38,7 @@ class LiveSearchFlightsTest {
 
     /** First day of the mock catalogue: {@code MOCK_START_DATE}, with the docker-compose value as fallback. */
     private static final LocalDate MOCK_DATE = LocalDate.parse(
-            Optional.ofNullable(System.getenv("MOCK_START_DATE")).filter(v -> !v.isBlank()).orElse("2026-12-12"));
+            Optional.ofNullable(System.getenv("MOCK_START_DATE")).filter(v -> !v.isBlank()).orElse("2026-12-14"));
     private static final FlightSearch SEARCH = new FlightSearch("LIS", "FCO", MOCK_DATE);
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
 
@@ -71,7 +71,7 @@ class LiveSearchFlightsTest {
                 new HttpFlightProvider(new GammaCsvParser(), ProvidersConfiguration.api(gammaUrl, TIMEOUT)));
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, new Markup(new BigDecimal("5")),
+            AggregatedResult result = new SearchFlights(providers, executor, TIMEOUT, com.ota.domain.TestPolicies.markup(new Markup(new BigDecimal("5"))),
                     com.ota.domain.TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge()).search(SEARCH);
 
             // Injected failures make a provider status vary between runs, so only the providers are checked.

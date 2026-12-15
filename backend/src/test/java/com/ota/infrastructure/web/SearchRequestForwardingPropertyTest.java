@@ -67,7 +67,7 @@ class SearchRequestForwardingPropertyTest {
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
             SearchFlights searchFlights = new SearchFlights(List.of(recording), executor, Duration.ofSeconds(5),
-                    new Markup(java.math.BigDecimal.ZERO),
+                    com.ota.domain.TestPolicies.markup(new Markup(java.math.BigDecimal.ZERO)),
                     com.ota.domain.TestValidators.acceptAll(), com.ota.domain.TestPolicies.noSurcharge());
             MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ItinerariesController(new com.ota.domain.UnpagedFlightSearch(searchFlights), new CursorCodec("test-secret"))).build();
 

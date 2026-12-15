@@ -61,7 +61,7 @@ class ItinerariesValidationApiTest {
                             FakeFlightProvider.answering(ProviderId.BETA, Duration.ZERO, search -> betaOffers(search.date().toString())),
                             FakeFlightProvider.throwing(ProviderId.GAMMA, new ProviderCommunicationException(
                                     ProviderId.GAMMA, OptionalInt.empty(), "gamma down", null))),
-                    executor, Duration.ofSeconds(2), new Markup(new BigDecimal("5")),
+                    executor, Duration.ofSeconds(2), com.ota.domain.TestPolicies.markup(new Markup(new BigDecimal("5"))),
                     ItineraryValidator.standard(LayoverPolicy.defaults()), com.ota.domain.TestPolicies.noSurcharge());
         }
 

@@ -88,6 +88,29 @@ class SearchWiringTest {
                         .hasStackTraceContaining(value));
     }
 
+    @Test
+    void budgetMarkupDefaultsToTwelvePercentAndCanBeOverridden() {
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA).run(context ->
+                assertThat(budgetMarkupOf(context.getBean(SearchFlights.class)).percent()).isEqualByComparingTo("12"));
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA)
+                .withPropertyValues("pricing.budget-markup-percent=15")
+                .run(context -> {
+                    SearchFlights searchFlights = context.getBean(SearchFlights.class);
+                    assertThat(budgetMarkupOf(searchFlights).percent()).isEqualByComparingTo("15");
+                    assertThat(markupOf(searchFlights).percent()).isEqualByComparingTo("5");
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "100.01", "abc"})
+    void startupFailsNamingTheSettingWhenTheBudgetMarkupIsInvalid(String value) {
+        runner(ProviderId.ALPHA, ProviderId.BETA, ProviderId.GAMMA)
+                .withPropertyValues("pricing.budget-markup-percent=" + value)
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasStackTraceContaining("pricing.budget-markup-percent")
+                        .hasStackTraceContaining(value));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"PT0S", "-PT1S"})
     void startupFailsNamingTheSettingWhenTheTimeoutIsNotPositive(String value) {
@@ -126,7 +149,13 @@ class SearchWiringTest {
     }
 
     private static Markup markupOf(SearchFlights searchFlights) {
-        return (Markup) ReflectionTestUtils.getField(searchFlights, "markup");
+        Object policy = ReflectionTestUtils.getField(searchFlights, "markupPolicy");
+        return (Markup) ReflectionTestUtils.getField(policy, "standard");
+    }
+
+    private static Markup budgetMarkupOf(SearchFlights searchFlights) {
+        Object policy = ReflectionTestUtils.getField(searchFlights, "markupPolicy");
+        return (Markup) ReflectionTestUtils.getField(policy, "budget");
     }
 
     private static Duration timeoutOf(SearchFlights searchFlights) {
