@@ -9,11 +9,11 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * Optional narrowing of a stored result set: a maximum final price and a set of carrier codes.
- * An offer matches when its final price is at most the maximum (when present) and at least one of
- * its segments is flown by a carrier in the set (when not empty). Carrier codes are upper-cased
- * and kept in a sorted immutable set; the maximum price is rescaled to two decimals, so
- * {@code 200} and {@code 200.00} give equal filters.
+ * Optional narrowing of the offers of a search: a maximum price and a set of carrier codes. An offer matches
+ * when its price is at most the maximum (when present) and at least one of its segments is flown by a carrier
+ * in the set (when not empty). The price compared is the one the offer carries, which after the business rules
+ * is the one shown to the user. Carrier codes are upper-cased, so {@code ib} and {@code IB} are the same. The
+ * maximum price is rescaled to two decimals, so {@code 250} and {@code 250.00} give equal filters.
  */
 public record OfferFilter(Optional<BigDecimal> maxPrice, Set<String> carriers) {
 
@@ -23,30 +23,13 @@ public record OfferFilter(Optional<BigDecimal> maxPrice, Set<String> carriers) {
         if (maxPrice == null) {
             throw new IllegalArgumentException("maxPrice must not be null");
         }
-        if (carriers == null || carriers.stream().anyMatch(c -> c == null || c.isBlank())) {
+        maxPrice = maxPrice.map(OfferFilter::normalisedMaxPrice);
+        if (carriers == null || carriers.stream().anyMatch(code -> code == null || code.isBlank())) {
             throw new IllegalArgumentException("carriers must not be null or contain blank codes");
         }
-        maxPrice = maxPrice.map(OfferFilter::normalisedMaxPrice);
         carriers = Collections.unmodifiableSortedSet(carriers.stream()
-                .map(c -> c.trim().toUpperCase(Locale.ROOT))
+                .map(code -> code.trim().toUpperCase(Locale.ROOT))
                 .collect(Collectors.toCollection(TreeSet::new)));
-    }
-
-    public boolean matches(PricedItinerary offer) {
-        return withinMaxPrice(offer) && flownByAnyCarrier(offer);
-    }
-
-    public boolean isEmpty() {
-        return maxPrice.isEmpty() && carriers.isEmpty();
-    }
-
-    private boolean withinMaxPrice(PricedItinerary offer) {
-        return maxPrice.map(max -> offer.finalPrice().amount().compareTo(max) <= 0).orElse(true);
-    }
-
-    private boolean flownByAnyCarrier(PricedItinerary offer) {
-        return carriers.isEmpty()
-                || offer.offer().segments().stream().anyMatch(s -> carriers.contains(s.carrierCode()));
     }
 
     private static BigDecimal normalisedMaxPrice(BigDecimal value) {

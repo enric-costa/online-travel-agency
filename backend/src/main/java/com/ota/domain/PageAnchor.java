@@ -1,14 +1,14 @@
 package com.ota.domain;
 
-import java.util.UUID;
-
-/** What a cursor stands for: a stored set, the search it belongs to, a direction, a position and the filter of the page. */
-public record PageAnchor(UUID resultSetId, SearchKey key, Direction direction, SortPosition position,
-        OfferFilter filter) {
+/**
+ * What a cursor stands for: a position in the order of a result and the direction to read from it.
+ * {@link Direction#FORWARD} means the offers after the position, {@link Direction#BACKWARD} the offers before it.
+ */
+public record PageAnchor(Direction direction, SortPosition position) {
 
     public PageAnchor {
-        if (resultSetId == null || key == null || direction == null || position == null || filter == null) {
-            throw new IllegalArgumentException("resultSetId, key, direction, position and filter must not be null");
+        if (direction == null || position == null) {
+            throw new IllegalArgumentException("direction and position must not be null");
         }
     }
 }

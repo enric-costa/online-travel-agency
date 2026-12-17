@@ -1,16 +1,16 @@
 package com.ota.infrastructure.web;
 
-/**
- * A cursor that cannot be used: malformed, wrongly signed, of another version or search, or sent while
- * results are not stored. The message never holds cursor content.
- */
-public class InvalidCursorException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
-    public InvalidCursorException(String message) {
+/** The cursor of a request is malformed, was modified, or belongs to another search or filter. Answered as 400. */
+@ResponseStatus(HttpStatus.BAD_REQUEST)
+class InvalidCursorException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    /** The message never holds the content of the cursor. */
+    InvalidCursorException(String message) {
         super(message);
-    }
-
-    public InvalidCursorException(String message, Throwable cause) {
-        super(message, cause);
     }
 }

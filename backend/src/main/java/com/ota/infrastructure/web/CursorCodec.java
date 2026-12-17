@@ -1,10 +1,5 @@
 package com.ota.infrastructure.web;
 
-import com.ota.domain.Direction;
-import com.ota.domain.OfferFilter;
-import com.ota.domain.PageAnchor;
-import com.ota.domain.SearchKey;
-import com.ota.domain.SortPosition;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -12,27 +7,44 @@ import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Optional;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.stereotype.Component;
+
+import com.ota.domain.Direction;
+import com.ota.domain.FlightSearch;
+import com.ota.domain.OfferFilter;
+import com.ota.domain.PageAnchor;
+import com.ota.domain.SortPosition;
+import com.ota.infrastructure.search.SearchProperties;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Turns a {@link PageAnchor} into an opaque cursor and back. A cursor is
- * {@code base64url(payload) + "." + base64url(HMAC-SHA256(secret, payload))}, where the payload is compact
- * JSON {@code {"v":1,"d":"F|B","s":"<uuid>","k":"2027-03-01|LIS|AMS","p":"123.45","i":"<itinerary id>",
- * "m":"<max price>"|null,"c":["<sorted carrier codes>"]}}. Version 1 cursors are rejected.
- * The cursor is tamper-evident, not secret. The signature is checked in constant time before the payload is
- * parsed. Every failure is an {@link InvalidCursorException} whose message holds no cursor content.
+ * {@code base64url(payload) + "." + base64url(HMAC-SHA256(secret, payload))}, where the payload is compact JSON
+ * with the direction, the sort position, the search it belongs to and the filter of the page.
+ *
+ * <p>The cursor is tamper-evident, not secret: the payload is only encoded, so a client can read it, and nothing
+ * in it is confidential. The signature is checked in constant time before the payload is parsed. Carrying the
+ * search and the filter lets the controller reject a cursor used with another search or filter. Every failure is
+ * an {@link InvalidCursorException} whose message holds no cursor content.
  */
-final class CursorCodec {
+@Component
+class CursorCodec {
 
-    private static final int VERSION = 2;
+    /** What a cursor holds. */
+    record Cursor(PageAnchor anchor, FlightSearch search, OfferFilter filter) {
+    }
+
     private static final String MAC_ALGORITHM = "HmacSHA256";
     private static final String INVALID = "The cursor is not valid";
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -41,42 +53,36 @@ final class CursorCodec {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final SecretKeySpec key;
 
-    CursorCodec(String secret) {
+    CursorCodec(SearchProperties properties) {
+        String secret = properties.cursorSecret();
         if (secret == null || secret.isBlank()) {
-            throw new IllegalStateException("result-store.cursor-secret must not be blank");
+            throw new IllegalStateException("search.cursor-secret must not be blank");
         }
         this.key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), MAC_ALGORITHM);
     }
 
-    String encode(PageAnchor anchor) {
+    String encode(PageAnchor anchor, FlightSearch search, OfferFilter filter) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("v", VERSION);
         payload.put("d", anchor.direction() == Direction.FORWARD ? "F" : "B");
-        payload.put("s", anchor.resultSetId().toString());
-        payload.put("k", anchor.key().date() + "|" + anchor.key().origin() + "|" + anchor.key().destination());
-        // Plain string keeps the scale, so the decoded position equals the encoded one.
+        // Plain strings keep the scale, so the decoded position equals the encoded one.
         payload.put("p", anchor.position().price().toPlainString());
         payload.put("i", anchor.position().itineraryId());
-        payload.put("m", anchor.filter().maxPrice().map(BigDecimal::toPlainString).orElse(null));
-        payload.put("c", List.copyOf(anchor.filter().carriers()));
+        payload.put("k", search.date() + "|" + search.origin() + "|" + search.destination());
+        payload.put("m", filter.maxPrice().map(BigDecimal::toPlainString).orElse(null));
+        payload.put("c", java.util.List.copyOf(filter.carriers()));
         byte[] bytes = mapper.writeValueAsBytes(payload);
         return ENCODER.encodeToString(bytes) + "." + ENCODER.encodeToString(sign(bytes));
     }
 
-    PageAnchor decode(String cursor) {
-        if (cursor == null) {
-            throw new InvalidCursorException(INVALID);
-        }
+    Cursor decode(String cursor) {
         int dot = cursor.indexOf('.');
         if (dot <= 0 || dot != cursor.lastIndexOf('.')) {
             throw new InvalidCursorException(INVALID);
         }
-        String payloadPart = cursor.substring(0, dot);
-        String signaturePart = cursor.substring(dot + 1);
-        byte[] payload = verifiedPayload(payloadPart, signaturePart);
+        byte[] payload = verifiedPayload(cursor.substring(0, dot), cursor.substring(dot + 1));
         try {
             return parse(mapper.readTree(payload));
-        } catch (JacksonException | IllegalArgumentException | IllegalStateException e) {
+        } catch (JacksonException | IllegalArgumentException | java.time.DateTimeException e) {
             throw new InvalidCursorException(INVALID);
         }
     }
@@ -98,13 +104,9 @@ final class CursorCodec {
         return payload;
     }
 
-    private static PageAnchor parse(JsonNode node) {
-        if (!node.isObject() || node.size() != 8) {
+    private static Cursor parse(JsonNode node) {
+        if (!node.isObject() || node.size() != 6) {
             throw new IllegalArgumentException("unexpected payload");
-        }
-        JsonNode version = node.get("v");
-        if (version == null || !version.isInt() || version.intValue() != VERSION) {
-            throw new IllegalArgumentException("unsupported version");
         }
         Direction direction = switch (text(node, "d")) {
             case "F" -> Direction.FORWARD;
@@ -115,39 +117,24 @@ final class CursorCodec {
         if (searchKey.length != 3) {
             throw new IllegalArgumentException("bad key");
         }
-        return new PageAnchor(
-                UUID.fromString(text(node, "s")),
-                new SearchKey(LocalDate.parse(searchKey[0]), searchKey[1], searchKey[2]),
-                direction,
-                new SortPosition(new BigDecimal(text(node, "p")), text(node, "i")),
-                filter(node));
-    }
-
-    private static OfferFilter filter(JsonNode node) {
         JsonNode max = node.get("m");
-        JsonNode carriers = node.get("c");
-        if (max == null || carriers == null || !carriers.isArray() || !(max.isNull() || max.isString())) {
-            throw new IllegalArgumentException("bad filter");
+        Optional<BigDecimal> maxPrice = max != null && max.isString() ? Optional.of(new BigDecimal(max.stringValue())) : Optional.empty();
+        JsonNode carrierNode = node.get("c");
+        if (carrierNode == null || !carrierNode.isArray()) {
+            throw new IllegalArgumentException("bad carriers");
         }
-        List<String> codes = carriers.valueStream().map(c -> {
-            if (!c.isString()) {
-                throw new IllegalArgumentException("bad carrier");
-            }
-            return c.stringValue();
-        }).toList();
-        OfferFilter filter = new OfferFilter(
-                max.isNull() ? Optional.empty() : Optional.of(new BigDecimal(max.stringValue())),
-                java.util.Set.copyOf(codes));
-        if (!List.copyOf(filter.carriers()).equals(codes)) {
-            throw new IllegalArgumentException("carriers are not canonical");
-        }
-        return filter;
+        Set<String> carriers = new TreeSet<>();
+        carrierNode.forEach(carrier -> carriers.add(carrier.asString()));
+        return new Cursor(
+                new PageAnchor(direction, new SortPosition(new BigDecimal(text(node, "p")), text(node, "i"))),
+                new FlightSearch(searchKey[1], searchKey[2], LocalDate.parse(searchKey[0])),
+                new OfferFilter(maxPrice, carriers));
     }
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isString()) {
-            throw new IllegalArgumentException("missing field");
+            throw new IllegalArgumentException("missing " + field);
         }
         return value.stringValue();
     }

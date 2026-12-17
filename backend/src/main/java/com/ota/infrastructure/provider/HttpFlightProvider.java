@@ -12,7 +12,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-import com.ota.domain.FlightProvider;
+import com.ota.domain.FlightProviderPort;
 import com.ota.domain.FlightSearch;
 import com.ota.domain.ProviderCommunicationException;
 import com.ota.domain.ProviderId;
@@ -26,7 +26,7 @@ import com.ota.domain.ProviderOffer;
  * <p>The response is closed when the call ends, including when the calling thread is interrupted
  * by a cancellation, which aborts the transfer.
  */
-public final class HttpFlightProvider implements FlightProvider {
+public final class HttpFlightProvider implements FlightProviderPort {
 
     private final ProviderPayloadParser parser;
     private final RestClient client;
@@ -36,7 +36,6 @@ public final class HttpFlightProvider implements FlightProvider {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    @Override
     public ProviderId id() {
         return parser.providerId();
     }

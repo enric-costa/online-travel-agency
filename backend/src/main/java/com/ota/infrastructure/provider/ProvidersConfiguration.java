@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -12,15 +13,29 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-import com.ota.domain.FlightProvider;
+import com.ota.domain.ArrivalAfterDepartureRule;
+import com.ota.domain.ContinuousRouteRule;
+import com.ota.domain.DeduplicationRule;
+import com.ota.domain.DifferentAirportsRule;
+import com.ota.domain.FuelSurchargeRule;
+import com.ota.domain.Markup;
+import com.ota.domain.MarkupRule;
+import com.ota.domain.MaximumLayoverRule;
+import com.ota.domain.MinimumLayoverRule;
+import com.ota.domain.NoOverlappingSegmentsRule;
+import com.ota.domain.RuleEngine;
+import com.ota.infrastructure.reference.ClasspathAirportDirectory;
+import com.ota.infrastructure.reference.ClasspathCarrierDirectory;
+import com.ota.infrastructure.reference.PropertiesBlockedCountries;
+import com.ota.infrastructure.search.PricingProperties;
 import com.ota.infrastructure.search.SearchProperties;
 
 /**
- * Wires one {@link FlightProvider} per provider: a {@link RestClient} on the configured base URL,
+ * Wires one {@link HttpFlightProvider} per provider: a {@link RestClient} on the configured base URL,
  * and the provider's payload parser.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({ProvidersProperties.class, SearchProperties.class})
+@EnableConfigurationProperties({ProvidersProperties.class, SearchProperties.class, PricingProperties.class})
 public class ProvidersConfiguration {
 
     /**
@@ -30,22 +45,57 @@ public class ProvidersConfiguration {
      */
     static final Duration HTTP_TIMEOUT_MARGIN = Duration.ofSeconds(2);
 
+    /** Layover bounds of the business rules: 30 minutes to 12 hours, both inclusive. */
+    static final Duration MIN_LAYOVER = Duration.ofMinutes(30);
+    static final Duration MAX_LAYOVER = Duration.ofHours(12);
+
     @Bean
-    FlightProvider alphaFlightProvider(ProvidersProperties properties, SearchProperties search) {
+    HttpFlightProvider alphaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.alpha-base-url", properties.alphaBaseUrl());
         return new HttpFlightProvider(new AlphaJsonParser(), api(url, search.providerTimeout()));
     }
 
     @Bean
-    FlightProvider betaFlightProvider(ProvidersProperties properties, SearchProperties search) {
+    HttpFlightProvider betaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.beta-base-url", properties.betaBaseUrl());
         return new HttpFlightProvider(new BetaXmlParser(), api(url, search.providerTimeout()));
     }
 
     @Bean
-    FlightProvider gammaFlightProvider(ProvidersProperties properties, SearchProperties search) {
+    HttpFlightProvider gammaFlightProvider(ProvidersProperties properties, SearchProperties search) {
         String url = validated("providers.gamma-base-url", properties.gammaBaseUrl());
         return new HttpFlightProvider(new GammaCsvParser(), api(url, search.providerTimeout()));
+    }
+
+    /** Asks alpha, beta and gamma in that order. */
+    @Bean
+    CompositeFlightProvider compositeFlightProvider(
+            HttpFlightProvider alphaFlightProvider, HttpFlightProvider betaFlightProvider,
+            HttpFlightProvider gammaFlightProvider) {
+        return new CompositeFlightProvider(List.of(alphaFlightProvider, betaFlightProvider, gammaFlightProvider));
+    }
+
+    /** The composite with the {@link RuleEngine} applied to what it returns. The domain decides the order of the rules. */
+    @Bean
+    RuleApplyingFlightProvider ruleApplyingFlightProvider(
+            CompositeFlightProvider compositeFlightProvider, PricingProperties pricing) {
+        RuleEngine ruleEngine = new RuleEngine(
+                new ArrivalAfterDepartureRule(),
+                new DifferentAirportsRule(),
+                new ContinuousRouteRule(),
+                new NoOverlappingSegmentsRule(),
+                new MinimumLayoverRule(MIN_LAYOVER),
+                new MaximumLayoverRule(MAX_LAYOVER),
+                new DeduplicationRule(),
+                new MarkupRule(
+                        new Markup(pricing.markupPercent()),
+                        new Markup(pricing.budgetMarkupPercent()),
+                        new ClasspathCarrierDirectory("reference/carriers.csv")),
+                new FuelSurchargeRule(
+                        new ClasspathAirportDirectory("reference/airports.csv"),
+                        new PropertiesBlockedCountries(pricing.fuelSurcharge().blockedCountries()),
+                        pricing.fuelSurcharge().amount()));
+        return new RuleApplyingFlightProvider(compositeFlightProvider, ruleEngine);
     }
 
     /**

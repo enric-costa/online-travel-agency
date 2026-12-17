@@ -1,35 +1,23 @@
 server:
   port: ${SERVER_PORT:8080}
-
 providers:
   alpha-base-url: ${PROVIDERS_ALPHA_BASE_URL:http://localhost:8081}
   beta-base-url: ${PROVIDERS_BETA_BASE_URL:http://localhost:8082}
   gamma-base-url: ${PROVIDERS_GAMMA_BASE_URL:http://localhost:8083}
-
 search:
   provider-timeout: ${SEARCH_PROVIDER_TIMEOUT:PT6S}
-  max-in-memory-offers: ${SEARCH_MAX_IN_MEMORY_OFFERS:500000}
-
+  page-size: ${SEARCH_PAGE_SIZE:25}
+  cursor-secret: ${SEARCH_CURSOR_SECRET:dev-only-change-me-cursor-secret}
+cache:
+  ttl: ${CACHE_TTL:PT5M}
+  database:
+    url: ${RESULT_STORE_DB_URL:jdbc:postgresql://localhost:5432/ota}
+    username: ${RESULT_STORE_DB_USER:ota}
+    password: ${RESULT_STORE_DB_PASSWORD:ota}
+    pool-size: ${RESULT_STORE_POOL_SIZE:10}
 pricing:
   markup-percent: ${PRICING_MARKUP_PERCENT:5}
   budget-markup-percent: ${PRICING_BUDGET_MARKUP_PERCENT:12}
   fuel-surcharge:
     blocked-countries: ${PRICING_FUEL_SURCHARGE_BLOCKED_COUNTRIES:}
     amount: ${PRICING_FUEL_SURCHARGE_AMOUNT:45.00}
-validation:
-  min-layover: ${VALIDATION_MIN_LAYOVER:PT30M}
-  max-layover: ${VALIDATION_MAX_LAYOVER:PT12H}
-result-store:
-  enabled: ${RESULT_STORE_ENABLED:true}
-  complete-ttl: ${RESULT_STORE_COMPLETE_TTL:PT5M}
-  partial-ttl: ${RESULT_STORE_PARTIAL_TTL:PT30S}
-  page-size: ${RESULT_STORE_PAGE_SIZE:25}
-  cursor-secret: ${RESULT_STORE_CURSOR_SECRET:dev-only-change-me-cursor-secret}
-  cleanup-interval: ${RESULT_STORE_CLEANUP_INTERVAL:PT1M}
-  stale-window: ${RESULT_STORE_STALE_WINDOW:PT10M}
-  single-flight-wait: ${RESULT_STORE_SINGLE_FLIGHT_WAIT:PT15S}
-  database:
-    pool-size: ${RESULT_STORE_POOL_SIZE:10}
-    url: ${RESULT_STORE_DB_URL:jdbc:postgresql://localhost:5432/ota?reWriteBatchedInserts=true}
-    username: ${RESULT_STORE_DB_USER:ota}
-    password: ${RESULT_STORE_DB_PASSWORD:ota}
